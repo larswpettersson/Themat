@@ -5,6 +5,6 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   // Relativa sökvägar, så att appen fungerar under en undermapp
-  // som https://larswpettersson.github.io/themat/
+  // som https://larswpettersson.github.io/Themat/
   base: './',
 })

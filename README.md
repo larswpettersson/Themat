@@ -15,7 +15,7 @@ npm run dev        # öppna http://localhost:5173
 
 ### Publicering (GitHub Pages)
 
-Appen publiceras automatiskt på **https://larswpettersson.github.io/themat/** vid varje push till `main` (se `.github/workflows/deploy.yml`). En gång måste Pages slås på i repot: **Settings → Pages → Source: GitHub Actions**.
+Appen publiceras automatiskt på **https://larswpettersson.github.io/Themat/** vid varje push till `main` (se `.github/workflows/deploy.yml`). En gång måste Pages slås på i repot: **Settings → Pages → Source: GitHub Actions**.
 
 Det är ingen fara att appen ligger öppet. Nyckeln finns inte i koden utan läggs in under ⚙ på varje dator och sparas bara där. Använd gärna en separat nyckel med låg månadsgräns för en skol-Chromebook.
 
