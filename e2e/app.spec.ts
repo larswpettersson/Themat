@@ -310,3 +310,10 @@ test("K-ROT-01: Rotera vrider skärmen eller visar kortkommandot", async ({ page
   await page.getByRole("button", { name: "Rotera" }).click();
   await expect(page.getByRole("status").filter({ hasText: /Ctrl \+ Shift|vreds/ })).toBeVisible();
 });
+
+test("K-FS-01: Helskärm-knappen slår på och av helskärm", async ({ page }) => {
+  await page.getByRole("button", { name: "Helskärm" }).click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+  await page.getByRole("button", { name: "Lämna helskärm" }).click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+});

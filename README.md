@@ -37,6 +37,7 @@ Saker att kontrollera på en skol-Chromebook:
 | Dämpa tips | Visar alla tips med 30 % opacitet. Äldre tips dämpas automatiskt när nya kommer. |
 | Spara | Välj ämne och namn. Filnamnet blir `ämne_ÅÅMMDD_namn`, till exempel `matte_261214_uppgift`. **Spara i Google Docs** lägger ett dokument i mappen *Themat* i Drive. **Skriv ut / PDF** öppnar utskriftsrutan med filnamnet ifyllt, och där kan du välja *Spara på Google Drive* eller *Spara som PDF*. |
 | Från Drive | Öppnar ett block som sparats i Google Drive. Knappen syns när ett Google klient-ID är inlagt. |
+| Helskärm | Helskärm av/på. Behövs i surfplattläge, där tangentbordet är avstängt. Med tangentbord: tangenten med en ruta med hörn (ovanför 5) eller F11. |
 | Rotera | Vrider skärmen om enheten tillåter det, annars visas kortkommandot **Ctrl + Shift + ⟳** (uppdatera-tangenten). |
 
 Allt sparas automatiskt i webbläsaren (IndexedDB). Du kan ha flera block.
@@ -105,6 +106,7 @@ Ritytan är byggd med [perfect-freehand](https://github.com/steveruizok/perfect-
 | K-SAVE-03 | Från Drive öppnar ett sparat block (Google mockat) | e2e |
 | K-SAVE-04 | Utan klient-ID: utskrift med filnamnet som förslag | e2e |
 | K-ROT-01 | Rotera vrider skärmen eller visar kortkommandot | e2e |
+| K-FS-01 | Helskärm-knappen slår på och av helskärm | e2e |
 | K-EDIT-01 | Sudd och ångra fungerar | e2e |
 | K-PERSIST-01 | Blocket finns kvar efter omladdning | e2e |
 | K-ERR-01 | Fel nyckel ger ett begripligt felmeddelande | e2e |

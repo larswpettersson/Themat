@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { readAsDataUrl } from "../images";
+import { toggleFullscreen, useIsFullscreen } from "../fullscreen";
 import { rotateScreen } from "../rotate";
 import { CameraDialog } from "./CameraDialog";
 import { useStore } from "../store";
@@ -25,6 +26,7 @@ export function Toolbar() {
   const s = useStore();
   const fileInput = useRef<HTMLInputElement>(null);
   const nb = s.notebook;
+  const fullscreen = useIsFullscreen();
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -118,6 +120,14 @@ export function Toolbar() {
         </button>
         <button onClick={() => s.setSaveOpen(true)} title="Spara i Google Docs, som PDF eller skriv ut">
           Spara
+        </button>
+        <button
+          className={fullscreen ? "active" : ""}
+          aria-pressed={fullscreen}
+          onClick={() => void toggleFullscreen()}
+          title="Helskärm av/på (tangenten ovanför 5, eller F11)"
+        >
+          {fullscreen ? "Lämna helskärm" : "Helskärm"}
         </button>
         <button onClick={() => void rotateScreen()} title="Vrid skärmen (Ctrl + Shift + ⟳)">
           Rotera
