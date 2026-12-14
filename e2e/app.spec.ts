@@ -195,11 +195,11 @@ test("K-TASK-03: Kamera öppnar en kameravy i appen, och bilden går vidare till
   await expect(page.getByTestId("task-image")).toHaveCount(1);
 });
 
-test("K-PAGE-02: sidan har ett svagt blått rutnät på 5 mm", async ({ page }) => {
+test("K-PAGE-02: sidan har ett svagt blått rutnät på 7 mm", async ({ page }) => {
   const grid = page.getByTestId("grid");
   await expect(grid).toHaveCount(1);
   const size = await page.locator("pattern").first().getAttribute("width");
-  expect(Number(size)).toBeCloseTo(18.9, 1);
+  expect(Number(size)).toBeCloseTo((794 / 210) * 7, 1);
 });
 
 test("K-SET-01: inställningarna visar fast modell, inget modellval", async ({ page }) => {
@@ -207,4 +207,106 @@ test("K-SET-01: inställningarna visar fast modell, inget modellval", async ({ p
   const dialog = page.getByRole("dialog", { name: "Inställningar" });
   await expect(dialog).toContainText("Claude Haiku 5.5");
   await expect(dialog.locator("select")).toHaveCount(0);
+});
+
+/** Falsk Google-inloggning och Drive, så att sparandet kan testas utan konto. */
+async function mockGoogle(page: Page) {
+  const uploads: { method: string; url: string; body: string }[] = [];
+  await page.route("https://accounts.google.com/gsi/client", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `window.google = { accounts: { oauth2: { initTokenClient: (c) => ({
+        requestAccessToken: () => setTimeout(() => c.callback({ access_token: "tok", expires_in: 3600 }), 0) }) } } };`,
+    }),
+  );
+  await page.route("https://www.googleapis.com/**", async (route) => {
+    const req = route.request();
+    const url = req.url();
+    const body = req.postDataBuffer()?.toString("latin1") ?? "";
+    expect(req.headers()["authorization"]).toBe("Bearer tok");
+    if (url.includes("/upload/")) {
+      uploads.push({ method: req.method(), url, body });
+      const isDoc = body.includes("application/vnd.google-apps.document");
+      return route.fulfill({
+        json: isDoc ? { id: "doc1", webViewLink: "https://docs.google.com/document/d/doc1/edit" } : { id: "json1" },
+      });
+    }
+    if (url.includes("alt=media")) {
+      return route.fulfill({
+        json: { id: "nb-drive", title: "fysik_261201_lab", pages: [{ id: "p1", elements: [] }], updatedAt: 1, round: 0, lastAskAt: 0 },
+      });
+    }
+    if (req.method() === "GET" && url.includes("appProperties")) {
+      return route.fulfill({ json: { files: [{ id: "json9", name: "fysik_261201_lab.themat.json", modifiedTime: "2026-12-01T10:00:00Z" }] } });
+    }
+    if (req.method() === "GET") return route.fulfill({ json: { files: [] } }); // ingen mapp än
+    if (req.method() === "POST") return route.fulfill({ json: { id: "folder1" } }); // skapa mappen
+    return route.fulfill({ status: 204, body: "" });
+  });
+  return uploads;
+}
+
+test("K-SAVE-02: Spara i Google Docs skapar dokument och JSON i mappen Themat med rätt filnamn", async ({ page }) => {
+  // Körs efter beforeEach-skriptet och vinner därför vid omladdning.
+  await page.addInitScript(() =>
+    localStorage.setItem("themat.settings", JSON.stringify({ apiKey: "sk-ant-test", googleClientId: "test.apps.googleusercontent.com" })),
+  );
+  await page.reload();
+  const uploads = await mockGoogle(page);
+  await draw(page, [100, 100], [300, 140]);
+
+  await page.getByRole("button", { name: "Spara", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Spara" });
+  await dialog.getByLabel("Ämne").selectOption("matte");
+  await dialog.getByLabel("Namn").fill("uppgift");
+  await expect(dialog.getByTestId("file-name")).toHaveText(/^matte_\d{6}_uppgift$/);
+  const name = await dialog.getByTestId("file-name").textContent();
+  await dialog.getByRole("button", { name: "Spara i Google Docs" }).click();
+
+  await expect(page.getByRole("status").filter({ hasText: "Sparat i Google Drive" })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("link", { name: "Öppna i Google Docs" })).toHaveAttribute("href", /docs\.google\.com/);
+
+  expect(uploads).toHaveLength(2);
+  expect(uploads[0].body).toContain(`"name":"${name}"`);
+  expect(uploads[0].body).toContain('"parents":["folder1"]');
+  expect(uploads[0].body).toContain("wordprocessingml"); // Word-fil som Drive gör om till Google Docs
+  expect(uploads[1].body).toContain(`"name":"${name}.themat.json"`);
+  expect(uploads[1].body).toContain('"author":"student"');
+  // Blocket får samma namn som filen
+  await expect(page.getByLabel("Välj block")).toContainText(name!);
+});
+
+test("K-SAVE-03: Från Drive öppnar ett sparat block", async ({ page }) => {
+  // Körs efter beforeEach-skriptet och vinner därför vid omladdning.
+  await page.addInitScript(() =>
+    localStorage.setItem("themat.settings", JSON.stringify({ apiKey: "sk-ant-test", googleClientId: "test.apps.googleusercontent.com" })),
+  );
+  await page.reload();
+  await mockGoogle(page);
+  await page.getByRole("button", { name: "Från Drive" }).click();
+  await page.getByRole("button", { name: /fysik_261201_lab/ }).click();
+  await expect(page.getByLabel("Välj block")).toContainText("fysik_261201_lab");
+});
+
+test("K-SAVE-04: utan klient-ID går det att spara via utskrift med filnamnet som förslag", async ({ page }) => {
+  await page.evaluate(() => {
+    (window as unknown as { printedTitle: string }).printedTitle = "";
+    window.print = () => {
+      (window as unknown as { printedTitle: string }).printedTitle = document.title;
+    };
+  });
+  await page.getByRole("button", { name: "Spara", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Spara" });
+  await expect(dialog.getByRole("button", { name: "Spara i Google Docs" })).toBeDisabled();
+  await dialog.getByLabel("Ämne").selectOption("fysik");
+  await dialog.getByLabel("Namn").fill("labb 2");
+  await dialog.getByRole("button", { name: "Skriv ut / PDF" }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { printedTitle: string }).printedTitle))
+    .toMatch(/^fysik_\d{6}_labb-2$/);
+});
+
+test("K-ROT-01: Rotera vrider skärmen eller visar kortkommandot", async ({ page }) => {
+  await page.getByRole("button", { name: "Rotera" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /Ctrl \+ Shift|vreds/ })).toBeVisible();
 });

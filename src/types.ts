@@ -78,6 +78,18 @@ export interface Notebook {
   round: number;
   /** Tidpunkt för senaste frågan – drag efter den markeras som "nya" för AI:n. */
   lastAskAt: number;
+  /** Var blocket senast sparades i Google Drive. */
+  drive?: DriveLink;
+}
+
+export interface DriveLink {
+  subject: string;
+  name: string;
+  /** ÅÅMMDD, sätts första gången blocket sparas och behålls sedan. */
+  date: string;
+  docId?: string;
+  docUrl?: string;
+  jsonId?: string;
 }
 
 export interface NotebookIndexEntry {
@@ -87,6 +99,12 @@ export interface NotebookIndexEntry {
 }
 
 export type Tool = "pen" | "eraser" | "select" | "pan";
+
+/** Rutor på 7 mm (A4 = 210 mm = 794 px). */
+export const GRID = (PAGE_W / 210) * 7;
+/** Svagt blått. Rutnätet skickas inte med i bilden till Claude. */
+export const GRID_COLOR = "#a8cdfa";
+export const GRID_WIDTH = 0.6;
 
 export const HINT_COLOR = "#0f766e";
 export const HINT_FONT_SIZE = 24;

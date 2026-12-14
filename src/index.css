@@ -109,6 +109,43 @@ button.danger {
   background: #e0f2f1;
   color: #115e59;
 }
+.status.info {
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+.status a {
+  color: inherit;
+  font-weight: 600;
+}
+.camera-video {
+  width: 100%;
+  max-height: 60vh;
+  background: #000;
+  border-radius: 8px;
+}
+.camera-error {
+  color: #991b1b;
+}
+.file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.file-list button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+}
+.file-list span {
+  color: #78716c;
+}
 .status.error {
   background: #fef2f2;
   color: #991b1b;

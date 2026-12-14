@@ -2,11 +2,13 @@ import { del, get as idbGet, set as idbSet } from "idb-keyval";
 import { create } from "zustand";
 import { boundsOf, strokeHit } from "./geometry";
 import { measureHintText } from "./measure";
+import { fileName, yymmdd } from "./google/fileName";
 import { layoutNotes } from "./tutor/layout";
 import {
   PAGE_H,
   PAGE_W,
   type Box,
+  type DriveLink,
   type El,
   type HintEl,
   type ImageEl,
@@ -35,18 +37,23 @@ const SETTINGS_KEY = "themat.settings";
 
 export interface Settings {
   apiKey: string;
+  /** OAuth-klient-ID från Google Cloud, för att spara i Google Drive. Inte hemligt. */
+  googleClientId: string;
 }
 
 function loadSettings(): Settings {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
-    return { apiKey: s.apiKey ?? "" };
+    return { apiKey: s.apiKey ?? "", googleClientId: s.googleClientId ?? "" };
   } catch {
-    return { apiKey: "" };
+    return { apiKey: "", googleClientId: "" };
   }
 }
 
 export type TutorStatus = { kind: "idle" } | { kind: "thinking" } | { kind: "error"; message: string };
+
+/** Kort meddelande högst upp (sparat, tips, fel). */
+export type Notice = { kind: "info" | "error" | "busy"; message: string; link?: { href: string; label: string } } | null;
 
 export interface PendingImage {
   src: string;
@@ -68,6 +75,9 @@ interface State {
   selectedId: string | null;
   activePage: number;
   tutor: TutorStatus;
+  notice: Notice;
+  saveOpen: boolean;
+  driveOpen: boolean;
   settings: Settings;
   settingsOpen: boolean;
   pendingImage: PendingImage | null;
@@ -103,6 +113,14 @@ interface State {
   saveSettings(s: Settings): void;
   setSettingsOpen(open: boolean): void;
   clearTutorStatus(): void;
+  setNotice(n: Notice): void;
+  setSaveOpen(open: boolean): void;
+  setDriveOpen(open: boolean): void;
+  /** Sparar i Google Drive som Google-dokument + JSON för att kunna öppnas igen. */
+  saveToDrive(subject: string, name: string): Promise<void>;
+  /** Öppnar utskriftsdialogen med filnamnet som förslag (t.ex. Spara på Google Drive som PDF). */
+  printAs(subject: string, name: string): void;
+  importNotebook(json: string): Promise<void>;
   askTutor(): Promise<void>;
 }
 
@@ -132,7 +150,7 @@ export const useStore = create<State>()((set, get) => ({
   history: [],
   tool: "pen",
   penColor: "#1f2937",
-  penSize: 4,
+  penSize: 3,
   penSeen: false,
   hintsDimmed: false,
   selectedId: null,
@@ -140,6 +158,9 @@ export const useStore = create<State>()((set, get) => ({
   tutor: { kind: "idle" },
   settings: loadSettings(),
   settingsOpen: false,
+  notice: null,
+  saveOpen: false,
+  driveOpen: false,
   pendingImage: null,
   cameraOpen: false,
 
@@ -314,6 +335,80 @@ export const useStore = create<State>()((set, get) => ({
   },
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
   clearTutorStatus: () => set({ tutor: { kind: "idle" } }),
+  setNotice: (notice) => set({ notice }),
+  setSaveOpen: (saveOpen) => set({ saveOpen }),
+  setDriveOpen: (driveOpen) => set({ driveOpen }),
+
+  async saveToDrive(subject, name) {
+    const { notebook, settings } = get();
+    if (!notebook) return;
+    if (!settings.googleClientId) {
+      set({ settingsOpen: true, notice: { kind: "error", message: "Lägg in Googles klient-ID under Inställningar först." } });
+      return;
+    }
+    const drive = driveLinkFor(notebook, subject, name);
+    const title = fileName(drive.subject, drive.date, drive.name);
+    set({ saveOpen: false, notice: { kind: "busy", message: `Sparar ${title} i Google Drive…` } });
+    try {
+      const [{ buildDocx }, g] = await Promise.all([import("./google/docx"), import("./google/drive")]);
+      const docx = await buildDocx(notebook, title);
+      const saved = { ...notebook, title, drive };
+      const res = await g.saveToDrive({
+        clientId: settings.googleClientId,
+        name: title,
+        docx,
+        json: JSON.stringify(saved),
+        previous: notebook.drive,
+      });
+      const cur = get().notebook;
+      if (cur?.id === notebook.id) {
+        set({ notebook: { ...cur, title, drive: { ...drive, docId: res.docId, docUrl: res.docUrl, jsonId: res.jsonId } } });
+      }
+      set({
+        notice: {
+          kind: "info",
+          message: `Sparat i Google Drive, mappen Themat: ${title}`,
+          link: { href: res.docUrl, label: "Öppna i Google Docs" },
+        },
+      });
+    } catch (e) {
+      console.error(e);
+      set({ notice: { kind: "error", message: e instanceof Error ? e.message : String(e) } });
+    }
+  },
+
+  printAs(subject, name) {
+    const nb = get().notebook;
+    if (!nb) return;
+    const drive = driveLinkFor(nb, subject, name);
+    const title = fileName(drive.subject, drive.date, drive.name);
+    set({ notebook: { ...nb, title, drive }, saveOpen: false });
+    // Chrome föreslår dokumentets titel som filnamn i utskriftsdialogen.
+    const old = document.title;
+    document.title = title;
+    window.addEventListener("afterprint", () => (document.title = old), { once: true });
+    setTimeout(() => window.print(), 50);
+  },
+
+  async importNotebook(json) {
+    let nb: Notebook;
+    try {
+      nb = JSON.parse(json);
+      if (!nb.id || !Array.isArray(nb.pages)) throw new Error();
+    } catch {
+      set({ notice: { kind: "error", message: "Filen är inte ett Themat-block." } });
+      return;
+    }
+    await idbSet(nbKey(nb.id), nb);
+    set((s) => ({
+      index: s.index.some((e) => e.id === nb.id)
+        ? s.index.map((e) => (e.id === nb.id ? { id: nb.id, title: nb.title, updatedAt: nb.updatedAt } : e))
+        : [...s.index, { id: nb.id, title: nb.title, updatedAt: nb.updatedAt }],
+      driveOpen: false,
+    }));
+    await get().openNotebook(nb.id);
+    set({ notice: { kind: "info", message: `Öppnade ${nb.title} från Google Drive.` } });
+  },
 
   async askTutor() {
     const { notebook, activePage, settings, tutor } = get();
@@ -360,6 +455,11 @@ export const useStore = create<State>()((set, get) => ({
     }
   },
 }));
+
+/** Ämne och namn från dialogen; datumet sätts första gången och behålls. */
+function driveLinkFor(nb: Notebook, subject: string, name: string): DriveLink {
+  return { ...nb.drive, subject, name, date: nb.drive?.date ?? yymmdd(new Date()) };
+}
 
 export const hintsOf = (page: Page): HintEl[] => page.elements.filter((e): e is HintEl => e.type === "hint");
 

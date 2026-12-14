@@ -186,3 +186,17 @@ describe("handledarens svar blir låsta AI-element (K-HINT-01, K-HINT-05)", () =
     expect(markupPath("none", { x: 0, y: 0, w: 1, h: 1 }, { x: 0, y: 0, w: 1, h: 1 }, "s")).toBeNull();
   });
 });
+
+import { fileName, slug, yymmdd } from "./google/fileName";
+
+describe("filnamn för sparade block (K-SAVE-01)", () => {
+  it("följer ämne_ÅÅMMDD_namn", () => {
+    expect(yymmdd(new Date(2026, 11, 14))).toBe("261214");
+    expect(fileName("matte", "261214", "uppgift")).toBe("matte_261214_uppgift");
+  });
+  it("gör namnet säkert men behåller åäö", () => {
+    expect(slug("  Prov på Fredag ")).toBe("prov-på-fredag");
+    expect(fileName("Fysik", "261214", "kap_3/övn")).toBe("fysik_261214_kap-3-övn");
+    expect(fileName("matte", "261214", "")).toBe("matte_261214_uppgift");
+  });
+});

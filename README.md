@@ -2,7 +2,7 @@
 
 Ett handskrivet anteckningsblock där AI:n ställer frågor i marginalen i stället för att ge svaren.
 
-Eleven skriver för hand på rutade A4-sidor (5 mm, svagt blått). När hon trycker **Fråga handledaren** tittar Claude på sidan och skriver en kort ledtråd eller motfråga i turkos handstil bredvid hennes uträkning, ibland med en handritad ring eller pil. Handledaren ger aldrig svaret.
+Eleven skriver för hand på rutade A4-sidor (7 mm, svagt blått). När hon trycker **Fråga handledaren** tittar Claude på sidan och skriver en kort ledtråd eller motfråga i turkos handstil bredvid hennes uträkning, ibland med en handritad ring eller pil. Handledaren ger aldrig svaret.
 
 ## Kom igång
 
@@ -30,14 +30,33 @@ Saker att kontrollera på en skol-Chromebook:
 | ● ● ● | Penna i svart, blått eller rött. Tryckkänslig med penna. När en penna har använts ritar fingrar inte längre, som skydd mot handflatan. |
 | Sudd | Tar bort hela penndrag. Påverkar aldrig uppgifter eller tips. |
 | Markera | Flytta och ändra storlek på uppgiftsbilder. Klicka på ett tips för att dämpa det, × tar bort det. |
-| Bläddra | Scrolla med fingret. Mushjul och styrplatta fungerar alltid. |
+| Bläddra | Scrolla med fingret. Mushjul och styrplatta fungerar alltid. När en penna (stylus) har använts scrollar fingret även i pennläget, medan pennan skriver. |
 | Infoga uppgift / Ctrl+V / dra in | Lägger in en bild på uppgiften. Du beskär den först. Bilden är låst, så du kan skriva rakt på den. |
 | Kamera | Öppnar kameran i appen. *Byt kamera* växlar mellan fram- och bakkamera. Tillåt kameran i webbläsaren första gången. |
 | Fråga handledaren | Skickar sidan som syns mest (markerad med en turkos ram) till Claude. |
 | Dämpa tips | Visar alla tips med 30 % opacitet. Äldre tips dämpas automatiskt när nya kommer. |
-| Skriv ut | En A4 per sida. Välj "Spara som PDF" för att få en PDF. |
+| Spara | Välj ämne och namn. Filnamnet blir `ämne_ÅÅMMDD_namn`, till exempel `matte_261214_uppgift`. **Spara i Google Docs** lägger ett dokument i mappen *Themat* i Drive. **Skriv ut / PDF** öppnar utskriftsrutan med filnamnet ifyllt, och där kan du välja *Spara på Google Drive* eller *Spara som PDF*. |
+| Från Drive | Öppnar ett block som sparats i Google Drive. Knappen syns när ett Google klient-ID är inlagt. |
+| Rotera | Vrider skärmen om enheten tillåter det, annars visas kortkommandot **Ctrl + Shift + ⟳** (uppdatera-tangenten). |
 
 Allt sparas automatiskt i webbläsaren (IndexedDB). Du kan ha flera block.
+
+## Spara i Google Docs: engångsinställning
+
+Appen loggar in mot Google direkt i webbläsaren och begär bara rättigheten `drive.file`. Den ser alltså enbart filer som den själv har skapat. För varje block sparas två filer i mappen **Themat**:
+
+- `matte_261214_uppgift`: ett Google-dokument med en bild per sida och handledarens frågor som text.
+- `matte_261214_uppgift.themat.json`: blocket i appens format, så att det kan öppnas igen med **Från Drive**.
+
+Så här skapar du klient-ID:t:
+
+1. Gå till [console.cloud.google.com](https://console.cloud.google.com) och skapa ett projekt, till exempel "Themat".
+2. Gå till **APIs & Services → Library** och slå på **Google Drive API**.
+3. Gå till **APIs & Services → OAuth consent screen**. Välj User type **External** och fyll i appnamn och din e-post. Under **Test users**, lägg till kontot som ska spara. Läget kan stå kvar på *Testing*.
+4. Gå till **APIs & Services → Credentials → Create credentials → OAuth client ID**. Välj typen **Web application** och lägg till `https://larswpettersson.github.io` under *Authorized JavaScript origins*.
+5. Kopiera klient-ID:t (`…apps.googleusercontent.com`) och klistra in det under ⚙ i appen. Det är inte hemligt.
+
+**Skolkonton:** På Google Workspace for Education kan skolan blockera appar som IT inte har godkänt, särskilt för elever under 18. Då nekas inloggningen, och appen visar ett felmeddelande om det. Lösningen är att IT godkänner appen, eller att du använder ett privat Google-konto. *Skriv ut / PDF → Spara på Google Drive* fungerar däremot alltid med kontot som är inloggat i Chrome.
 
 ## Hur det fungerar
 
@@ -79,8 +98,13 @@ Ritytan är byggd med [perfect-freehand](https://github.com/steveruizok/perfect-
 | K-TASK-01 | Inklistrad bild får `author: "task"`, är låst och påverkas inte av suddet | e2e |
 | K-TASK-02 | Uppgiften skickas separat i full upplösning och märkt som uppgift | e2e |
 | K-TASK-03 | Kamera öppnar en kameravy i appen (inte en filväljare) | e2e |
-| K-PAGE-02 | Sidan har ett svagt blått rutnät på 5 mm, som inte skickas med till Claude | e2e |
+| K-PAGE-02 | Sidan har ett svagt blått rutnät på 7 mm, som inte skickas med till Claude | e2e |
 | K-SET-01 | Modellen är fast Claude Haiku 5.5 | e2e |
+| K-SAVE-01 | Filnamnet är `ämne_ÅÅMMDD_namn` och säkert för Drive | enhet |
+| K-SAVE-02 | Spara i Google Docs skapar dokument och JSON i mappen Themat (Google mockat) | e2e |
+| K-SAVE-03 | Från Drive öppnar ett sparat block (Google mockat) | e2e |
+| K-SAVE-04 | Utan klient-ID: utskrift med filnamnet som förslag | e2e |
+| K-ROT-01 | Rotera vrider skärmen eller visar kortkommandot | e2e |
 | K-EDIT-01 | Sudd och ångra fungerar | e2e |
 | K-PERSIST-01 | Blocket finns kvar efter omladdning | e2e |
 | K-ERR-01 | Fel nyckel ger ett begripligt felmeddelande | e2e |
@@ -110,6 +134,5 @@ Skriptet kontrollerar att inget i `forbidden` står i tipset och kontrollerar an
 
 ## Idéer framåt
 
-- Synk mellan enheter via elevens Google Drive (`drive.file`).
 - En andra kontroll av varje tips ("avslöjar det svaret?") innan det visas.
 - Rutat eller linjerat papper som bakgrund.

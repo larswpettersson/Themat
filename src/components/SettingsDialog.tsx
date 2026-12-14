@@ -15,6 +15,7 @@ function SettingsForm() {
   const deleteNotebook = useStore((s) => s.deleteNotebook);
   const title = useStore((s) => s.notebook?.title);
   const [apiKey, setApiKey] = useState(settings.apiKey);
+  const [googleClientId, setGoogleClientId] = useState(settings.googleClientId);
 
   return (
     <div className="modal-backdrop" role="dialog" aria-label="Inställningar">
@@ -22,7 +23,7 @@ function SettingsForm() {
         className="modal"
         onSubmit={(e) => {
           e.preventDefault();
-          save({ apiKey: apiKey.trim() });
+          save({ apiKey: apiKey.trim(), googleClientId: googleClientId.trim() });
         }}
       >
         <h2>Inställningar</h2>
@@ -42,6 +43,18 @@ function SettingsForm() {
         </p>
         <p className="hint-text">
           Modell: {MODEL_LABEL}, den billigaste. Varje fråga kostar ungefär ett par öre.
+        </p>
+        <label>
+          Google klient-ID (för att spara i Google Drive)
+          <input
+            value={googleClientId}
+            onChange={(e) => setGoogleClientId(e.target.value)}
+            placeholder="123…apps.googleusercontent.com"
+            autoComplete="off"
+          />
+        </label>
+        <p className="hint-text">
+          Skapas en gång i Google Cloud Console, se README. Appen får bara se filer som den själv har sparat.
         </p>
         <div className="modal-actions">
           <button

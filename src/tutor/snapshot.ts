@@ -1,6 +1,16 @@
 import { markupPath } from "../hints/markup";
 import { strokePath } from "../ink";
-import { HINT_COLOR, HINT_FONT, HINT_LINE_HEIGHT, PAGE_H, PAGE_W, type Page } from "../types";
+import {
+  GRID,
+  GRID_COLOR,
+  GRID_WIDTH,
+  HINT_COLOR,
+  HINT_FONT,
+  HINT_LINE_HEIGHT,
+  PAGE_H,
+  PAGE_W,
+  type Page,
+} from "../types";
 import { snapshotSize } from "./imageSize";
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -12,13 +22,12 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-/**
- * Ritar en A4-sida till PNG i den största upplösning som Claude tar emot utan
- * att skala om. Vit bakgrund och samma rendering som på skärmen, så att Claude
- * ser exakt det eleven ser.
- */
-export async function renderPagePng(page: Page): Promise<{ base64: string; w: number; h: number; scale: number }> {
-  const { w, h, scale } = snapshotSize(PAGE_W, PAGE_H);
+/** Ritar en A4-sida på en canvas med samma rendering som på skärmen. */
+export async function renderPageCanvas(
+  page: Page,
+  opts: { w: number; h: number; scale: number; grid: boolean },
+): Promise<HTMLCanvasElement> {
+  const { w, h, scale } = opts;
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -26,6 +35,21 @@ export async function renderPagePng(page: Page): Promise<{ base64: string; w: nu
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, w, h);
   ctx.scale(scale, scale);
+
+  if (opts.grid) {
+    ctx.strokeStyle = GRID_COLOR;
+    ctx.lineWidth = GRID_WIDTH;
+    ctx.beginPath();
+    for (let x = 0; x <= PAGE_W; x += GRID) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, PAGE_H);
+    }
+    for (let y = 0; y <= PAGE_H; y += GRID) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(PAGE_W, y);
+    }
+    ctx.stroke();
+  }
 
   await document.fonts.load(HINT_FONT);
 
@@ -51,7 +75,16 @@ export async function renderPagePng(page: Page): Promise<{ base64: string; w: nu
       ctx.globalAlpha = 1;
     }
   }
+  return canvas;
+}
 
+/**
+ * PNG till Claude: största upplösning som tas emot utan omskalning, vit
+ * bakgrund utan rutnät (högsta kontrast för handstilen).
+ */
+export async function renderPagePng(page: Page): Promise<{ base64: string; w: number; h: number; scale: number }> {
+  const { w, h, scale } = snapshotSize(PAGE_W, PAGE_H);
+  const canvas = await renderPageCanvas(page, { w, h, scale, grid: false });
   const dataUrl = canvas.toDataURL("image/png");
   return { base64: dataUrl.slice(dataUrl.indexOf(",") + 1), w, h, scale };
 }

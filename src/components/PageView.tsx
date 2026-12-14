@@ -3,6 +3,9 @@ import { markupPath } from "../hints/markup";
 import { strokePath } from "../ink";
 import { useStore } from "../store";
 import {
+  GRID,
+  GRID_COLOR,
+  GRID_WIDTH,
   HINT_COLOR,
   HINT_FONT_SIZE,
   HINT_LINE_HEIGHT,
@@ -17,10 +20,7 @@ import {
 } from "../types";
 
 const ERASER_RADIUS = 10;
-/** Rutor på 5 mm, som i ett vanligt rutat mattehäfte (A4 = 210 mm = 794 px). */
-const GRID = (PAGE_W / 210) * 5;
-/** Svagt blått. Rutnätet ritas inte med i bilden som skickas till Claude. */
-const GRID_COLOR = "#a8cdfa";
+
 
 /** Elevens färdiga drag. Memoiserad så att den inte ritas om vid varje pennrörelse. */
 const StrokeLayer = memo(function StrokeLayer({ elements }: { elements: El[] }) {
@@ -183,6 +183,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const livePoints = useRef<Pt[]>([]);
   const livePressure = useRef(false);
   const raf = useRef(0);
+  const fingerScroll = useRef<{ id: number; y: number } | null>(null);
 
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
 
@@ -195,8 +196,13 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     const s = useStore.getState();
     if (tool === "pan") return;
     if (e.pointerType === "pen") s.setPenSeen();
-    // Handflatsskydd: när en penna har använts ritar fingrar inte längre.
-    if (e.pointerType === "touch" && s.penSeen) return;
+    // När en penna har använts ritar fingrar inte längre (handflatsskydd),
+    // i stället scrollar ett finger sidan. Pennan skriver, fingret bläddrar.
+    if (e.pointerType === "touch" && s.penSeen) {
+      svgRef.current!.setPointerCapture(e.pointerId);
+      fingerScroll.current = { id: e.pointerId, y: e.clientY };
+      return;
+    }
     if (e.pointerType === "mouse" && e.button !== 0) return;
     s.setActivePage(index);
     if (tool === "select") {
@@ -217,6 +223,12 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   };
 
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const fs = fingerScroll.current;
+    if (fs && fs.id === e.pointerId) {
+      window.scrollBy(0, fs.y - e.clientY);
+      fs.y = e.clientY;
+      return;
+    }
     if (activePointer.current !== e.pointerId) return;
     const events = e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent];
     if (tool === "pen") {
@@ -238,6 +250,10 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   };
 
   const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (fingerScroll.current?.id === e.pointerId) {
+      fingerScroll.current = null;
+      return;
+    }
     if (activePointer.current !== e.pointerId) return;
     activePointer.current = null;
     if (tool === "pen" && livePoints.current.length) {
@@ -271,7 +287,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       >
         <defs>
           <pattern id={`grid-${index}`} width={GRID} height={GRID} patternUnits="userSpaceOnUse">
-            <path d={`M${GRID} 0 L0 0 0 ${GRID}`} fill="none" stroke={GRID_COLOR} strokeWidth={0.8} />
+            <path d={`M${GRID} 0 L0 0 0 ${GRID}`} fill="none" stroke={GRID_COLOR} strokeWidth={GRID_WIDTH} />
           </pattern>
         </defs>
         <rect width={PAGE_W} height={PAGE_H} fill="#fff" />

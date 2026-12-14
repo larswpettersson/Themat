@@ -1,10 +1,38 @@
 import { useEffect, useRef } from "react";
 import { CropDialog } from "./components/CropDialog";
+import { DriveOpenDialog } from "./components/DriveOpenDialog";
+import { SaveDialog } from "./components/SaveDialog";
 import { PageView } from "./components/PageView";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { Toolbar } from "./components/Toolbar";
 import { imageFromDataTransfer, readAsDataUrl } from "./images";
 import { useStore } from "./store";
+
+function NoticeBanner() {
+  const notice = useStore((s) => s.notice);
+  const setNotice = useStore((s) => s.setNotice);
+  if (!notice) return null;
+  return (
+    <div className={`status ${notice.kind === "error" ? "error" : notice.kind === "busy" ? "thinking" : "info"} no-print`} role={notice.kind === "error" ? "alert" : "status"}>
+      <span>
+        {notice.message}
+        {notice.link && (
+          <>
+            {" "}
+            <a href={notice.link.href} target="_blank" rel="noreferrer">
+              {notice.link.label}
+            </a>
+          </>
+        )}
+      </span>
+      {notice.kind !== "busy" && (
+        <button onClick={() => setNotice(null)} aria-label="Stäng">
+          ×
+        </button>
+      )}
+    </div>
+  );
+}
 
 function StatusBanner() {
   const tutor = useStore((s) => s.tutor);
@@ -102,6 +130,7 @@ export default function App() {
     <>
       <Toolbar />
       <StatusBanner />
+      <NoticeBanner />
       <main ref={mainRef} className="pages" onDragOver={(e) => e.preventDefault()} onDrop={(e) => void onDrop(e)}>
         {pages.map((p, i) => (
           <div key={p.id} className={i === activePage ? "page-slot active" : "page-slot"}>
@@ -114,6 +143,8 @@ export default function App() {
       </main>
       <CropDialog />
       <SettingsDialog />
+      <SaveDialog />
+      <DriveOpenDialog />
     </>
   );
 }

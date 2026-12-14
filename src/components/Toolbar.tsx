@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { readAsDataUrl } from "../images";
+import { rotateScreen } from "../rotate";
 import { CameraDialog } from "./CameraDialog";
 import { useStore } from "../store";
 import type { Tool } from "../types";
@@ -60,6 +61,11 @@ export function Toolbar() {
         >
           Byt namn
         </button>
+        {s.settings.googleClientId && (
+          <button title="Öppna ett block som sparats i Google Drive" onClick={() => s.setDriveOpen(true)}>
+            Från Drive
+          </button>
+        )}
       </div>
 
       <div className="group">
@@ -110,8 +116,11 @@ export function Toolbar() {
         <button className={s.hintsDimmed ? "active" : ""} aria-pressed={s.hintsDimmed} onClick={s.toggleDimAll}>
           Dämpa tips
         </button>
-        <button onClick={() => window.print()} title="Skriv ut eller spara som PDF">
-          Skriv ut
+        <button onClick={() => s.setSaveOpen(true)} title="Spara i Google Docs, som PDF eller skriv ut">
+          Spara
+        </button>
+        <button onClick={() => void rotateScreen()} title="Vrid skärmen (Ctrl + Shift + ⟳)">
+          Rotera
         </button>
         <button onClick={() => s.setSettingsOpen(true)} title="Inställningar" aria-label="Inställningar">
           ⚙
