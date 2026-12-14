@@ -426,7 +426,7 @@ export const useStore = create<State>()((set, get) => ({
     try {
       tutorModule = await import("./tutor/client");
     } catch {
-      set({ tutor: { kind: "error", message: "Kunde inte ladda handledaren. Är datorn uppkopplad?" } });
+      set({ tutor: { kind: "error", message: "Appen har uppdaterats. Ladda om sidan med Ctrl + Shift + R och fråga igen." } });
       return;
     }
     const { askTutor, describeError } = tutorModule;

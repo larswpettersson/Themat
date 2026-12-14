@@ -78,7 +78,7 @@ export function describeError(e: unknown): string {
   if (e instanceof Anthropic.PermissionDeniedError) return "Nyckeln saknar behörighet till modellen.";
   if (e instanceof Anthropic.RateLimitError) return "För många frågor på kort tid, eller så är kostnadsgränsen nådd. Vänta en stund.";
   if (e instanceof Anthropic.BadRequestError) return `Claude kunde inte ta emot frågan: ${e.message}`;
-  if (e instanceof Anthropic.APIConnectionError) return "Ingen kontakt med Claude. Är datorn uppkopplad?";
+  if (e instanceof Anthropic.APIConnectionError) return "Ingen kontakt med Claude (api.anthropic.com). Om annat på nätet fungerar kan skolans nätverk blockera adressen. Prova hemma eller via mobilens hotspot.";
   if (e instanceof Anthropic.APIError) return `Något gick fel hos Claude (${e.status ?? "okänt"}). Försök igen.`;
   return e instanceof Error ? e.message : String(e);
 }
