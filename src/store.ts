@@ -120,7 +120,8 @@ interface State {
   saveToDrive(subject: string, name: string): Promise<void>;
   /** Öppnar utskriftsdialogen med filnamnet som förslag (t.ex. Spara på Google Drive som PDF). */
   printAs(subject: string, name: string): void;
-  importNotebook(json: string): Promise<void>;
+  saveFile(subject: string, name: string): Promise<void>;
+  importNotebook(json: string, source?: string): Promise<void>;
   askTutor(): Promise<void>;
 }
 
@@ -390,7 +391,24 @@ export const useStore = create<State>()((set, get) => ({
     setTimeout(() => window.print(), 50);
   },
 
-  async importNotebook(json) {
+  async saveFile(subject, name) {
+    const nb = get().notebook;
+    if (!nb) return;
+    const drive = driveLinkFor(nb, subject, name);
+    const title = fileName(drive.subject, drive.date, drive.name);
+    const next = { ...nb, title, drive };
+    set((s) => ({
+      notebook: next,
+      index: s.index.map((e) => (e.id === nb.id ? { ...e, title } : e)),
+      saveOpen: false,
+    }));
+    const { saveNotebookFile } = await import("./localFile");
+    if (await saveNotebookFile(next, title)) {
+      set({ notice: { kind: "info", message: `Sparade ${title}. Öppna den igen med mappikonen.` } });
+    }
+  },
+
+  async importNotebook(json, source = "Google Drive") {
     let nb: Notebook;
     try {
       nb = JSON.parse(json);
@@ -407,7 +425,7 @@ export const useStore = create<State>()((set, get) => ({
       driveOpen: false,
     }));
     await get().openNotebook(nb.id);
-    set({ notice: { kind: "info", message: `Öppnade ${nb.title} från Google Drive.` } });
+    set({ notice: { kind: "info", message: `Öppnade ${nb.title} från ${source}.` } });
   },
 
   async askTutor() {

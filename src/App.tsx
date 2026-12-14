@@ -6,6 +6,7 @@ import { PageView } from "./components/PageView";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { Toolbar } from "./components/Toolbar";
 import { imageFromDataTransfer, readAsDataUrl } from "./images";
+import { isNotebookFile } from "./localFile";
 import { useStore } from "./store";
 
 function NoticeBanner() {
@@ -116,6 +117,12 @@ export default function App() {
   }, [pages?.length, pages]);
 
   const onDrop = async (e: React.DragEvent) => {
+    const nbFile = Array.from(e.dataTransfer.files).find(isNotebookFile);
+    if (nbFile) {
+      e.preventDefault();
+      await useStore.getState().importNotebook(await nbFile.text(), "filen");
+      return;
+    }
     const file = imageFromDataTransfer(e.dataTransfer);
     if (!file) return;
     e.preventDefault();

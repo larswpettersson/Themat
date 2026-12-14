@@ -4,6 +4,7 @@ import {
   Eraser,
   EyeOff,
   FilePlus,
+  FolderOpen,
   Hand,
   ImagePlus,
   Maximize,
@@ -72,6 +73,7 @@ const Sep = (): ReactNode => <span className="sep" aria-hidden />;
 export function Toolbar() {
   const s = useStore();
   const fileInput = useRef<HTMLInputElement>(null);
+  const nbInput = useRef<HTMLInputElement>(null);
   const nb = s.notebook;
   const fullscreen = useIsFullscreen();
 
@@ -80,6 +82,12 @@ export function Toolbar() {
     e.target.value = "";
     if (!file) return;
     s.setPendingImage({ src: await readAsDataUrl(file), pageIndex: s.activePage });
+  };
+
+  const onNotebookFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) await s.importNotebook(await file.text(), "filen");
   };
 
   return (
@@ -102,6 +110,20 @@ export function Toolbar() {
           const t = prompt("Nytt namn på blocket:", nb?.title);
           if (t) s.renameNotebook(t);
         }}
+      />
+      <IconButton
+        icon={FolderOpen}
+        label="Öppna fil"
+        title="Öppna ett block som du sparat som fil"
+        onClick={() => nbInput.current?.click()}
+      />
+      <input
+        ref={nbInput}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={onNotebookFile}
+        data-testid="notebook-input"
       />
       {s.settings.googleClientId && (
         <IconButton

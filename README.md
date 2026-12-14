@@ -21,7 +21,7 @@ Det är ingen fara att appen ligger öppet. Nyckeln finns inte i koden utan läg
 
 Saker att kontrollera på en skol-Chromebook:
 - Skolans webbfilter kan blockera `github.io` eller `api.anthropic.com`.
-- Anteckningarna sparas i webbläsarprofilen och försvinner om profilen rensas. Spara viktiga sidor med *Skriv ut → Spara som PDF*.
+- Anteckningarna sparas i webbläsarprofilen och försvinner om profilen rensas. Spara blocken med **Spara som fil** (gärna i Google Drive) så att de går att öppna igen.
 
 ## Så används den
 
@@ -35,7 +35,8 @@ Saker att kontrollera på en skol-Chromebook:
 | Kamera | Öppnar kameran i appen. *Byt kamera* växlar mellan fram- och bakkamera. Tillåt kameran i webbläsaren första gången. |
 | ✋ Fråga | Skickar sidan som syns mest (markerad med en turkos ram) till Claude. |
 | Dämpa tips | Visar alla tips med 30 % opacitet. Äldre tips dämpas automatiskt när nya kommer. |
-| Spara | Välj ämne och namn. Filnamnet blir `ämne_ÅÅMMDD_namn`, till exempel `matte_261214_uppgift`. **Spara i Google Docs** lägger ett dokument i mappen *Themat* i Drive. **Skriv ut / PDF** öppnar utskriftsrutan med filnamnet ifyllt, och där kan du välja *Spara på Google Drive* eller *Spara som PDF*. |
+| Spara | Välj ämne och namn. Filnamnet blir `ämne_ÅÅMMDD_namn`, till exempel `matte_261214_uppgift`. **Spara som fil** sparar blocket i appens format (`.themat.json`); i Filer-rutan kan du välja Google Drive. **Spara i Google Docs** lägger ett dokument i mappen *Themat* i Drive. **Skriv ut / PDF** öppnar utskriftsrutan med filnamnet ifyllt, och där kan du välja *Spara på Google Drive* eller *Spara som PDF*. |
+| Öppna fil | Öppnar ett block som sparats med *Spara som fil*. Det går också att dra in filen på sidan. |
 | Från Drive | Öppnar ett block som sparats i Google Drive. Knappen syns när ett Google klient-ID är inlagt. |
 | Helskärm | Helskärm av/på. Behövs i surfplattläge, där tangentbordet är avstängt. Med tangentbord: tangenten med en ruta med hörn (ovanför 5) eller F11. |
 | Rotera | Vrider skärmen om enheten tillåter det, annars visas kortkommandot **Ctrl + Shift + ⟳** (uppdatera-tangenten). |
@@ -105,6 +106,7 @@ Ritytan är byggd med [perfect-freehand](https://github.com/steveruizok/perfect-
 | K-SAVE-02 | Spara i Google Docs skapar dokument och JSON i mappen Themat (Google mockat) | e2e |
 | K-SAVE-03 | Från Drive öppnar ett sparat block (Google mockat) | e2e |
 | K-SAVE-04 | Utan klient-ID: utskrift med filnamnet som förslag | e2e |
+| K-SAVE-05 | Spara som fil och Öppna fil ger tillbaka blocket | e2e |
 | K-ROT-01 | Rotera vrider skärmen eller visar kortkommandot | e2e |
 | K-FS-01 | Helskärm-knappen slår på och av helskärm | e2e |
 | K-EDIT-01 | Sudd och ångra fungerar | e2e |

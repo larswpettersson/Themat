@@ -297,13 +297,40 @@ test("K-SAVE-04: utan klient-ID går det att spara via utskrift med filnamnet so
   });
   await page.getByRole("button", { name: "Spara", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Spara" });
-  await expect(dialog.getByRole("button", { name: "Spara i Google Docs" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Spara i Google Docs" })).toHaveCount(0);
   await dialog.getByLabel("Ämne").selectOption("fysik");
   await dialog.getByLabel("Namn").fill("labb 2");
   await dialog.getByRole("button", { name: "Skriv ut / PDF" }).click();
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { printedTitle: string }).printedTitle))
     .toMatch(/^fysik_\d{6}_labb-2$/);
+});
+
+test("K-SAVE-05: Spara som fil och Öppna fil ger tillbaka blocket med dragen", async ({ page }) => {
+  await page.evaluate(() => {
+    delete (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+  });
+  await draw(page, [100, 100], [300, 140]);
+  await draw(page, [100, 200], [300, 240]);
+  await page.getByRole("button", { name: "Spara", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Spara" });
+  await dialog.getByLabel("Ämne").selectOption("matte");
+  await dialog.getByLabel("Namn").fill("ekvationer");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    dialog.getByRole("button", { name: "Spara som fil" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^matte_\d{6}_ekvationer\.themat\.json$/);
+  const path = await download.path();
+
+  // Radera blocket lokalt och öppna filen igen.
+  page.on("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Inställningar" }).click();
+  await page.getByRole("button", { name: "Radera blocket" }).click();
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(0);
+  await page.getByTestId("notebook-input").setInputFiles(path);
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(2);
+  await expect(page.getByLabel("Välj block")).toContainText(/matte_\d{6}_ekvationer/);
 });
 
 test("K-ROT-01: Rotera vrider skärmen eller visar kortkommandot", async ({ page }) => {
