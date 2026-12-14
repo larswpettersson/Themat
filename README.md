@@ -13,7 +13,15 @@ npm run dev        # öppna http://localhost:5173
 
 Öppna ⚙ **Inställningar** och klistra in en API-nyckel från [Anthropic Console](https://console.anthropic.com). Sätt en **månadsgräns för kostnaden** där. Nyckeln sparas bara i webbläsaren och skickas direkt till Anthropic, så appen behöver ingen server. Det är rimligt för en app som bara används i familjen, men publicera den inte öppet med nyckeln inlagd.
 
-Använd en vanlig statisk webbhost om du vill ha appen på en Chromebook utan att köra `npm run dev`. Kör `npm run build` och lägg mappen `dist/` på till exempel GitHub Pages eller Firebase Hosting.
+### Publicering (GitHub Pages)
+
+Appen publiceras automatiskt på **https://larswpettersson.github.io/themat/** vid varje push till `main` (se `.github/workflows/deploy.yml`). En gång måste Pages slås på i repot: **Settings → Pages → Source: GitHub Actions**.
+
+Det är ingen fara att appen ligger öppet. Nyckeln finns inte i koden utan läggs in under ⚙ på varje dator och sparas bara där. Använd gärna en separat nyckel med låg månadsgräns för en skol-Chromebook.
+
+Saker att kontrollera på en skol-Chromebook:
+- Skolans webbfilter kan blockera `github.io` eller `api.anthropic.com`.
+- Anteckningarna sparas i webbläsarprofilen och försvinner om profilen rensas. Spara viktiga sidor med *Skriv ut → Spara som PDF*.
 
 ## Så används den
 
