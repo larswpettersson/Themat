@@ -2,7 +2,7 @@
 
 Ett handskrivet anteckningsblock där AI:n ställer frågor i marginalen i stället för att ge svaren.
 
-Eleven skriver för hand på A4-sidor. När hon trycker **Fråga handledaren** tittar Claude på sidan och skriver en kort ledtråd eller motfråga i turkos handstil bredvid hennes uträkning, ibland med en handritad ring eller pil. Handledaren ger aldrig svaret.
+Eleven skriver för hand på rutade A4-sidor (5 mm, svagt blått). När hon trycker **Fråga handledaren** tittar Claude på sidan och skriver en kort ledtråd eller motfråga i turkos handstil bredvid hennes uträkning, ibland med en handritad ring eller pil. Handledaren ger aldrig svaret.
 
 ## Kom igång
 
@@ -31,7 +31,8 @@ Saker att kontrollera på en skol-Chromebook:
 | Sudd | Tar bort hela penndrag. Påverkar aldrig uppgifter eller tips. |
 | Markera | Flytta och ändra storlek på uppgiftsbilder. Klicka på ett tips för att dämpa det, × tar bort det. |
 | Bläddra | Scrolla med fingret. Mushjul och styrplatta fungerar alltid. |
-| Infoga uppgift / Kamera / Ctrl+V / dra in | Lägger in en bild på uppgiften. Du beskär den först. Bilden är låst, så du kan skriva rakt på den. |
+| Infoga uppgift / Ctrl+V / dra in | Lägger in en bild på uppgiften. Du beskär den först. Bilden är låst, så du kan skriva rakt på den. |
+| Kamera | Öppnar kameran i appen. *Byt kamera* växlar mellan fram- och bakkamera. Tillåt kameran i webbläsaren första gången. |
 | Fråga handledaren | Skickar sidan som syns mest (markerad med en turkos ram) till Claude. |
 | Dämpa tips | Visar alla tips med 30 % opacitet. Äldre tips dämpas automatiskt när nya kommer. |
 | Skriv ut | En A4 per sida. Välj "Spara som PDF" för att få en PDF. |
@@ -46,7 +47,7 @@ Fråga handledaren
   → JSON med elevens skrift (regioner, "new" = skrivet sedan förra frågan),
     uppgiftsbilder och AI:ns egna tidigare anteckningar, åtskilda via meta.author
   → varje uppgiftsbild skickas också separat i full upplösning
-  → Claude svarar med strukturerad JSON: { seen, notes: [{ text, target, markup }] }
+  → Claude Haiku 5.5 (fast vald, billigast) svarar med strukturerad JSON: { seen, notes: [{ text, target, markup }] }
   → appen radbryter texten, placerar den utan att täcka något och låser den på sidan
 ```
 
@@ -77,6 +78,9 @@ Ritytan är byggd med [perfect-freehand](https://github.com/steveruizok/perfect-
 | K-HINT-05 | "Dämpa tips" ger 30 % opacitet | e2e |
 | K-TASK-01 | Inklistrad bild får `author: "task"`, är låst och påverkas inte av suddet | e2e |
 | K-TASK-02 | Uppgiften skickas separat i full upplösning och märkt som uppgift | e2e |
+| K-TASK-03 | Kamera öppnar en kameravy i appen (inte en filväljare) | e2e |
+| K-PAGE-02 | Sidan har ett svagt blått rutnät på 5 mm, som inte skickas med till Claude | e2e |
+| K-SET-01 | Modellen är fast Claude Haiku 5.5 | e2e |
 | K-EDIT-01 | Sudd och ångra fungerar | e2e |
 | K-PERSIST-01 | Blocket finns kvar efter omladdning | e2e |
 | K-ERR-01 | Fel nyckel ger ett begripligt felmeddelande | e2e |

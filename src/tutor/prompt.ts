@@ -45,10 +45,6 @@ export const TutorReplySchema = z.object({
 export type TutorReply = z.infer<typeof TutorReplySchema>;
 export type TutorNote = z.infer<typeof NoteSchema>;
 
-export const DEFAULT_MODEL = "claude-opus-5-5";
-
-export const MODELS: { id: string; label: string }[] = [
-  { id: "claude-opus-5-5", label: "Claude Opus 5.5 (bäst, standard)" },
-  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 (snabbare, billigare)" },
-  { id: "claude-haiku-5-5", label: "Claude Haiku 5.5 (snabbast, billigast)" },
-];
+/** Appen använder alltid Haiku: billigast och snabbast, och räcker för korta ledtrådar. */
+export const MODEL = "claude-haiku-5-5";
+export const MODEL_LABEL = "Claude Haiku 5.5";

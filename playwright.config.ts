@@ -13,7 +13,12 @@ export default defineConfig({
     baseURL: "http://localhost:5199",
     viewport: { width: 1000, height: 900 },
     trace: "off",
-    launchOptions: { executablePath },
+    // Falsk kamera, så att kameradialogen kan testas utan riktig hårdvara.
+    permissions: ["camera"],
+    launchOptions: {
+      executablePath,
+      args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+    },
   },
   webServer: {
     command: "npx vite --port 5199 --strictPort",

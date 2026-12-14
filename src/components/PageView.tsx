@@ -17,6 +17,10 @@ import {
 } from "../types";
 
 const ERASER_RADIUS = 10;
+/** Rutor på 5 mm, som i ett vanligt rutat mattehäfte (A4 = 210 mm = 794 px). */
+const GRID = (PAGE_W / 210) * 5;
+/** Svagt blått. Rutnätet ritas inte med i bilden som skickas till Claude. */
+const GRID_COLOR = "#a8cdfa";
 
 /** Elevens färdiga drag. Memoiserad så att den inte ritas om vid varje pennrörelse. */
 const StrokeLayer = memo(function StrokeLayer({ elements }: { elements: El[] }) {
@@ -265,7 +269,13 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
+        <defs>
+          <pattern id={`grid-${index}`} width={GRID} height={GRID} patternUnits="userSpaceOnUse">
+            <path d={`M${GRID} 0 L0 0 0 ${GRID}`} fill="none" stroke={GRID_COLOR} strokeWidth={0.8} />
+          </pattern>
+        </defs>
         <rect width={PAGE_W} height={PAGE_H} fill="#fff" />
+        <rect width={PAGE_W} height={PAGE_H} fill={`url(#grid-${index})`} data-testid="grid" />
         {images.map((img) => (
           <ImageView key={img.id} img={img} selected={selectedId === img.id} interactive={tool === "select"} toPage={toPage} />
         ))}

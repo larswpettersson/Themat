@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useStore } from "../store";
-import { MODELS } from "../tutor/prompt";
+import { MODEL_LABEL } from "../tutor/prompt";
 
 export function SettingsDialog() {
   const open = useStore((s) => s.settingsOpen);
@@ -15,7 +15,6 @@ function SettingsForm() {
   const deleteNotebook = useStore((s) => s.deleteNotebook);
   const title = useStore((s) => s.notebook?.title);
   const [apiKey, setApiKey] = useState(settings.apiKey);
-  const [model, setModel] = useState(settings.model);
 
   return (
     <div className="modal-backdrop" role="dialog" aria-label="Inställningar">
@@ -23,7 +22,7 @@ function SettingsForm() {
         className="modal"
         onSubmit={(e) => {
           e.preventDefault();
-          save({ apiKey: apiKey.trim(), model });
+          save({ apiKey: apiKey.trim() });
         }}
       >
         <h2>Inställningar</h2>
@@ -41,16 +40,9 @@ function SettingsForm() {
           Nyckeln sparas bara i den här webbläsaren och skickas direkt till Anthropic. Sätt en månadsgräns för
           kostnaden i Anthropic Console.
         </p>
-        <label>
-          Modell
-          <select value={model} onChange={(e) => setModel(e.target.value)}>
-            {MODELS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <p className="hint-text">
+          Modell: {MODEL_LABEL}, den billigaste. Varje fråga kostar ungefär ett par öre.
+        </p>
         <div className="modal-actions">
           <button
             type="button"

@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { readAsDataUrl } from "../images";
+import { CameraDialog } from "./CameraDialog";
 import { useStore } from "../store";
 import type { Tool } from "../types";
 
@@ -22,7 +23,6 @@ function ToolButton({ tool, label, title }: { tool: Tool; label: string; title: 
 export function Toolbar() {
   const s = useStore();
   const fileInput = useRef<HTMLInputElement>(null);
-  const cameraInput = useRef<HTMLInputElement>(null);
   const nb = s.notebook;
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -86,11 +86,16 @@ export function Toolbar() {
         <button title="Klistra in med Ctrl+V, dra in en bild eller välj en fil" onClick={() => fileInput.current?.click()}>
           Infoga uppgift
         </button>
-        <button title="Fota uppgiften" onClick={() => cameraInput.current?.click()}>
+        <button
+          title="Fota uppgiften"
+          onClick={() =>
+            "mediaDevices" in navigator ? s.setCameraOpen(true) : fileInput.current?.click()
+          }
+        >
           Kamera
         </button>
         <input ref={fileInput} type="file" accept="image/*" hidden onChange={onFile} data-testid="file-input" />
-        <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
+        <CameraDialog onFallback={() => fileInput.current?.click()} />
       </div>
 
       <div className="group">

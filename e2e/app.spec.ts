@@ -25,7 +25,7 @@ function mockReply(notes: unknown[]) {
     id: "msg_test",
     type: "message",
     role: "assistant",
-    model: "claude-opus-5-5",
+    model: "claude-haiku-5-5",
     content: [{ type: "text", text: JSON.stringify({ seen: "x² + y² = 3", notes }) }],
     stop_reason: "end_turn",
     stop_sequence: null,
@@ -35,7 +35,7 @@ function mockReply(notes: unknown[]) {
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("themat.settings", JSON.stringify({ apiKey: "sk-ant-test", model: "claude-opus-5-5" }));
+    localStorage.setItem("themat.settings", JSON.stringify({ apiKey: "sk-ant-test" }));
   });
   await page.goto("/");
   await expect(page.getByTestId("page")).toHaveCount(1);
@@ -79,7 +79,7 @@ test("K-HINT-01/03/05: handledarens tips hamnar på sidan, taggade, utan att tä
   // Rätt modell, bild + JSON skickas, och elevskrift skiljs från AI-anteckningar.
   expect(request).not.toBeNull();
   const body = request!.body as { model: string; messages: { content: { type: string; text?: string }[] }[] };
-  expect(body.model).toBe("claude-opus-5-5");
+  expect(body.model).toBe("claude-haiku-5-5"); // fast på billigaste modellen
   const parts = body.messages[0].content;
   expect(parts.some((p) => p.type === "image")).toBe(true);
   const json = parts.find((p) => p.type === "text" && p.text?.includes("student_regions"));
@@ -182,4 +182,29 @@ test("K-ERR-01: fel nyckel ger ett begripligt meddelande", async ({ page }) => {
   );
   await page.getByRole("button", { name: "Fråga handledaren" }).click();
   await expect(page.getByRole("alert")).toContainText("API-nyckeln fungerar inte");
+});
+
+test("K-TASK-03: Kamera öppnar en kameravy i appen, och bilden går vidare till beskärning", async ({ page }) => {
+  await page.getByRole("button", { name: "Kamera" }).click();
+  const dialog = page.getByRole("dialog", { name: "Kamera" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Ta bild" })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Ta bild" }).click();
+  await expect(page.getByRole("dialog", { name: "Beskär uppgiften" })).toBeVisible();
+  await page.getByRole("button", { name: "Använd hela" }).click();
+  await expect(page.getByTestId("task-image")).toHaveCount(1);
+});
+
+test("K-PAGE-02: sidan har ett svagt blått rutnät på 5 mm", async ({ page }) => {
+  const grid = page.getByTestId("grid");
+  await expect(grid).toHaveCount(1);
+  const size = await page.locator("pattern").first().getAttribute("width");
+  expect(Number(size)).toBeCloseTo(18.9, 1);
+});
+
+test("K-SET-01: inställningarna visar fast modell, inget modellval", async ({ page }) => {
+  await page.getByRole("button", { name: "Inställningar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Inställningar" });
+  await expect(dialog).toContainText("Claude Haiku 5.5");
+  await expect(dialog.locator("select")).toHaveCount(0);
 });

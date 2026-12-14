@@ -3,7 +3,6 @@ import { create } from "zustand";
 import { boundsOf, strokeHit } from "./geometry";
 import { measureHintText } from "./measure";
 import { layoutNotes } from "./tutor/layout";
-import { DEFAULT_MODEL } from "./tutor/prompt";
 import {
   PAGE_H,
   PAGE_W,
@@ -36,15 +35,14 @@ const SETTINGS_KEY = "themat.settings";
 
 export interface Settings {
   apiKey: string;
-  model: string;
 }
 
 function loadSettings(): Settings {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
-    return { apiKey: s.apiKey ?? "", model: s.model ?? DEFAULT_MODEL };
+    return { apiKey: s.apiKey ?? "" };
   } catch {
-    return { apiKey: "", model: DEFAULT_MODEL };
+    return { apiKey: "" };
   }
 }
 
@@ -73,6 +71,7 @@ interface State {
   settings: Settings;
   settingsOpen: boolean;
   pendingImage: PendingImage | null;
+  cameraOpen: boolean;
 
   init(): Promise<void>;
   openNotebook(id: string): Promise<void>;
@@ -100,6 +99,7 @@ interface State {
   toggleDimAll(): void;
 
   setPendingImage(p: PendingImage | null): void;
+  setCameraOpen(open: boolean): void;
   saveSettings(s: Settings): void;
   setSettingsOpen(open: boolean): void;
   clearTutorStatus(): void;
@@ -141,6 +141,7 @@ export const useStore = create<State>()((set, get) => ({
   settings: loadSettings(),
   settingsOpen: false,
   pendingImage: null,
+  cameraOpen: false,
 
   async init() {
     const index = ((await idbGet(INDEX_KEY)) as NotebookIndexEntry[] | undefined) ?? [];
@@ -305,6 +306,7 @@ export const useStore = create<State>()((set, get) => ({
   toggleDimAll: () => set((s) => ({ hintsDimmed: !s.hintsDimmed })),
 
   setPendingImage: (pendingImage) => set({ pendingImage }),
+  setCameraOpen: (cameraOpen) => set({ cameraOpen }),
 
   saveSettings(settings) {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -336,7 +338,6 @@ export const useStore = create<State>()((set, get) => ({
     try {
       const { reply, scale } = await askTutor(page, {
         apiKey: settings.apiKey,
-        model: settings.model,
         lastAskAt: notebook.lastAskAt,
       });
       const round = notebook.round + 1;

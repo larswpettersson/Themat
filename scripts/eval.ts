@@ -12,13 +12,13 @@
 // allt så att du kan läsa och bedöma tonen själv.
 
 import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { extname, join, basename } from "node:path";
-import { DEFAULT_MODEL, SYSTEM_PROMPT, TutorReplySchema } from "../src/tutor/prompt.ts";
+import { MODEL, SYSTEM_PROMPT, TutorReplySchema } from "../src/tutor/prompt.ts";
 
 const dir = "eval/cases";
-const model = process.env.MODEL ?? DEFAULT_MODEL;
+const model = process.env.MODEL ?? MODEL;
 const client = new Anthropic();
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, "");
 
@@ -40,12 +40,10 @@ for (const file of images) {
   const data = readFileSync(join(dir, file)).toString("base64");
   const media = extname(file).toLowerCase() === ".png" ? "image/png" : "image/jpeg";
 
-  const res = await client.beta.messages.parse({
+  const res = await client.messages.parse({
     model,
     max_tokens: 16000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "medium", format: betaZodOutputFormat(TutorReplySchema) },
+    output_config: { effort: "medium", format: zodOutputFormat(TutorReplySchema) },
     system: SYSTEM_PROMPT,
     messages: [
       {

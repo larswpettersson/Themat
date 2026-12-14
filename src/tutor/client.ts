@@ -1,8 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { Page } from "../types";
 import { buildContext } from "./context";
-import { SYSTEM_PROMPT, TutorReplySchema, type TutorReply } from "./prompt";
+import { MODEL, SYSTEM_PROMPT, TutorReplySchema, type TutorReply } from "./prompt";
 import { renderPagePng } from "./snapshot";
 
 export class TutorError extends Error {}
@@ -29,13 +29,13 @@ function dataUrlParts(dataUrl: string): { media: "image/jpeg" | "image/png" | "i
  */
 export async function askTutor(
   page: Page,
-  opts: { apiKey: string; model: string; lastAskAt: number },
+  opts: { apiKey: string; lastAskAt: number },
 ): Promise<TutorResult> {
   const snap = await renderPagePng(page);
   const context = buildContext(page, snap.scale, { w: snap.w, h: snap.h }, opts.lastAskAt);
 
   const taskImages = page.elements.flatMap((e) => (e.type === "image" ? [e] : []));
-  const content: Anthropic.Beta.BetaContentBlockParam[] = [
+  const content: Anthropic.ContentBlockParam[] = [
     { type: "text", text: "Elevens sida:" },
     { type: "image", source: { type: "base64", media_type: "image/png", data: snap.base64 } },
   ];
@@ -53,14 +53,10 @@ export async function askTutor(
   });
 
   const client = new Anthropic({ apiKey: opts.apiKey, dangerouslyAllowBrowser: true });
-  const res = await client.beta.messages.parse({
-    model: opts.model,
+  const res = await client.messages.parse({
+    model: MODEL,
     max_tokens: 16000,
-    // Om modellen av säkerhetsskäl avböjer (t.ex. ett falsklarm) körs samma
-    // begäran om på serverns standardreserv i stället för att bara stoppa.
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "medium", format: betaZodOutputFormat(TutorReplySchema) },
+    output_config: { effort: "medium", format: zodOutputFormat(TutorReplySchema) },
     system: SYSTEM_PROMPT,
     messages: [{ role: "user", content }],
   });
