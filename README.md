@@ -2,7 +2,7 @@
 
 Ett handskrivet anteckningsblock där AI:n ställer frågor i marginalen i stället för att ge svaren.
 
-Eleven skriver för hand på rutade A4-sidor (7 mm, svagt blått). När hon trycker **Fråga handledaren** tittar Claude på sidan och skriver en kort ledtråd eller motfråga i turkos handstil bredvid hennes uträkning, ibland med en handritad ring eller pil. Handledaren ger aldrig svaret.
+Eleven skriver för hand på rutade A4-sidor (7 mm, svagt blått). När hon trycker **Fråga** (den uppräckta handen) tittar Claude på sidan och skriver en kort ledtråd eller motfråga i turkos handstil bredvid hennes uträkning, ibland med en handritad ring eller pil. Handledaren ger aldrig svaret.
 
 ## Kom igång
 
@@ -33,7 +33,7 @@ Saker att kontrollera på en skol-Chromebook:
 | Bläddra | Scrolla med fingret. Mushjul och styrplatta fungerar alltid. När en penna (stylus) har använts scrollar fingret även i pennläget, medan pennan skriver. |
 | Infoga uppgift / Ctrl+V / dra in | Lägger in en bild på uppgiften. Du beskär den först. Bilden är låst, så du kan skriva rakt på den. |
 | Kamera | Öppnar kameran i appen. *Byt kamera* växlar mellan fram- och bakkamera. Tillåt kameran i webbläsaren första gången. |
-| Fråga handledaren | Skickar sidan som syns mest (markerad med en turkos ram) till Claude. |
+| ✋ Fråga | Skickar sidan som syns mest (markerad med en turkos ram) till Claude. |
 | Dämpa tips | Visar alla tips med 30 % opacitet. Äldre tips dämpas automatiskt när nya kommer. |
 | Spara | Välj ämne och namn. Filnamnet blir `ämne_ÅÅMMDD_namn`, till exempel `matte_261214_uppgift`. **Spara i Google Docs** lägger ett dokument i mappen *Themat* i Drive. **Skriv ut / PDF** öppnar utskriftsrutan med filnamnet ifyllt, och där kan du välja *Spara på Google Drive* eller *Spara som PDF*. |
 | Från Drive | Öppnar ett block som sparats i Google Drive. Knappen syns när ett Google klient-ID är inlagt. |

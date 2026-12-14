@@ -9,6 +9,7 @@ import {
   Maximize,
   Minimize,
   MousePointer2,
+  MoveVertical,
   PencilLine,
   RotateCw,
   Save,
@@ -124,7 +125,7 @@ export function Toolbar() {
       ))}
       <ToolButton tool="eraser" icon={Eraser} label="Sudd" title="Sudd: tar bort dina penndrag" />
       <ToolButton tool="select" icon={MousePointer2} label="Markera" title="Markera: flytta uppgifter, dämpa eller ta bort tips" />
-      <ToolButton tool="pan" icon={Hand} label="Bläddra" title="Bläddra: scrolla med fingret" />
+      <ToolButton tool="pan" icon={MoveVertical} label="Bläddra" title="Bläddra: scrolla med fingret" />
       <IconButton icon={Undo2} label="Ångra" title="Ångra (Ctrl+Z)" onClick={s.undo} disabled={s.history.length === 0} />
       <Sep />
       <IconButton
@@ -144,11 +145,13 @@ export function Toolbar() {
       <Sep />
       <button
         className="ask"
+        aria-label="Fråga handledaren"
         onClick={() => void s.askTutor()}
         disabled={s.tutor.kind === "thinking"}
-        title={`Handledaren tittar på sida ${s.activePage + 1}`}
+        title={`Räck upp handen: handledaren tittar på sida ${s.activePage + 1}`}
       >
-        {s.tutor.kind === "thinking" ? "Tänker…" : "Fråga handledaren"}
+        <Hand size={18} strokeWidth={2} aria-hidden />
+        {s.tutor.kind === "thinking" ? "Tänker…" : "Fråga"}
       </button>
       <IconButton icon={EyeOff} label="Dämpa tips" active={s.hintsDimmed} onClick={s.toggleDimAll} />
       <span className="grow" />

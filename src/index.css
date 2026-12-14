@@ -101,6 +101,9 @@ button.icon {
 .toolbar button.ask {
   height: 36px;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .swatch {
   width: 36px;
