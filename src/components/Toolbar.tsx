@@ -1,4 +1,22 @@
-import { useRef } from "react";
+import {
+  Camera,
+  CloudDownload,
+  Eraser,
+  EyeOff,
+  FilePlus,
+  Hand,
+  ImagePlus,
+  Maximize,
+  Minimize,
+  MousePointer2,
+  PencilLine,
+  RotateCw,
+  Save,
+  Settings,
+  Undo2,
+  type LucideIcon,
+} from "lucide-react";
+import { useRef, type ReactNode } from "react";
 import { readAsDataUrl } from "../images";
 import { toggleFullscreen, useIsFullscreen } from "../fullscreen";
 import { rotateScreen } from "../rotate";
@@ -12,15 +30,43 @@ const PEN_COLORS = [
   { color: "#b91c1c", label: "Röd" },
 ];
 
-function ToolButton({ tool, label, title }: { tool: Tool; label: string; title: string }) {
-  const active = useStore((s) => s.tool === tool);
-  const setTool = useStore((s) => s.setTool);
+/** Ikonknapp: aria-label ger namnet för skärmläsare och tester, title visar ett tips. */
+function IconButton({
+  icon: Icon,
+  label,
+  title,
+  onClick,
+  active,
+  disabled,
+}: {
+  icon: LucideIcon;
+  label: string;
+  title?: string;
+  onClick: () => void;
+  active?: boolean;
+  disabled?: boolean;
+}) {
   return (
-    <button className={active ? "active" : ""} aria-pressed={active} title={title} onClick={() => setTool(tool)}>
-      {label}
+    <button
+      className={`icon${active ? " active" : ""}`}
+      aria-label={label}
+      aria-pressed={active}
+      title={title ?? label}
+      onClick={onClick}
+      disabled={disabled}
+    >
+      <Icon size={20} strokeWidth={1.8} aria-hidden />
     </button>
   );
 }
+
+function ToolButton({ tool, icon, label, title }: { tool: Tool; icon: LucideIcon; label: string; title: string }) {
+  const active = useStore((s) => s.tool === tool);
+  const setTool = useStore((s) => s.setTool);
+  return <IconButton icon={icon} label={label} title={title} active={active} onClick={() => setTool(tool)} />;
+}
+
+const Sep = (): ReactNode => <span className="sep" aria-hidden />;
 
 export function Toolbar() {
   const s = useStore();
@@ -37,105 +83,85 @@ export function Toolbar() {
 
   return (
     <header className="toolbar no-print">
-      <div className="group">
-        <select
-          aria-label="Välj block"
-          value={nb?.id ?? ""}
-          onChange={(e) => void s.openNotebook(e.target.value)}
-        >
-          {[...s.index]
-            .sort((a, b) => b.updatedAt - a.updatedAt)
-            .map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.id === nb?.id ? nb.title : e.title}
-              </option>
-            ))}
-        </select>
-        <button title="Nytt block" onClick={s.createNotebook}>
-          + Nytt
-        </button>
+      <select aria-label="Välj block" value={nb?.id ?? ""} onChange={(e) => void s.openNotebook(e.target.value)}>
+        {[...s.index]
+          .sort((a, b) => b.updatedAt - a.updatedAt)
+          .map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.id === nb?.id ? nb.title : e.title}
+            </option>
+          ))}
+      </select>
+      <IconButton icon={FilePlus} label="Nytt block" onClick={s.createNotebook} />
+      <IconButton
+        icon={PencilLine}
+        label="Byt namn"
+        title="Byt namn på blocket"
+        onClick={() => {
+          const t = prompt("Nytt namn på blocket:", nb?.title);
+          if (t) s.renameNotebook(t);
+        }}
+      />
+      {s.settings.googleClientId && (
+        <IconButton
+          icon={CloudDownload}
+          label="Från Drive"
+          title="Öppna ett block som sparats i Google Drive"
+          onClick={() => s.setDriveOpen(true)}
+        />
+      )}
+      <Sep />
+      {PEN_COLORS.map((p) => (
         <button
-          title="Byt namn på blocket"
-          onClick={() => {
-            const t = prompt("Nytt namn på blocket:", nb?.title);
-            if (t) s.renameNotebook(t);
-          }}
+          key={p.color}
+          className={`swatch ${s.tool === "pen" && s.penColor === p.color ? "active" : ""}`}
+          title={`Penna, ${p.label.toLowerCase()}`}
+          aria-label={`Penna ${p.label}`}
+          onClick={() => s.setPen(p.color)}
         >
-          Byt namn
+          <span style={{ background: p.color }} />
         </button>
-        {s.settings.googleClientId && (
-          <button title="Öppna ett block som sparats i Google Drive" onClick={() => s.setDriveOpen(true)}>
-            Från Drive
-          </button>
-        )}
-      </div>
-
-      <div className="group">
-        {PEN_COLORS.map((p) => (
-          <button
-            key={p.color}
-            className={`swatch ${s.tool === "pen" && s.penColor === p.color ? "active" : ""}`}
-            title={`Penna, ${p.label.toLowerCase()}`}
-            aria-label={`Penna ${p.label}`}
-            onClick={() => s.setPen(p.color)}
-          >
-            <span style={{ background: p.color }} />
-          </button>
-        ))}
-        <ToolButton tool="eraser" label="Sudd" title="Sudda bort dina penndrag" />
-        <ToolButton tool="select" label="Markera" title="Flytta uppgiftsbilder, dämpa eller ta bort anteckningar" />
-        <ToolButton tool="pan" label="Bläddra" title="Scrolla med fingret" />
-        <button title="Ångra (Ctrl+Z)" onClick={s.undo} disabled={s.history.length === 0}>
-          Ångra
-        </button>
-      </div>
-
-      <div className="group">
-        <button title="Klistra in med Ctrl+V, dra in en bild eller välj en fil" onClick={() => fileInput.current?.click()}>
-          Infoga uppgift
-        </button>
-        <button
-          title="Fota uppgiften"
-          onClick={() =>
-            "mediaDevices" in navigator ? s.setCameraOpen(true) : fileInput.current?.click()
-          }
-        >
-          Kamera
-        </button>
-        <input ref={fileInput} type="file" accept="image/*" hidden onChange={onFile} data-testid="file-input" />
-        <CameraDialog onFallback={() => fileInput.current?.click()} />
-      </div>
-
-      <div className="group">
-        <button
-          className="ask"
-          onClick={() => void s.askTutor()}
-          disabled={s.tutor.kind === "thinking"}
-          title={`Handledaren tittar på sida ${s.activePage + 1}`}
-        >
-          {s.tutor.kind === "thinking" ? "Tänker…" : "Fråga handledaren"}
-        </button>
-        <button className={s.hintsDimmed ? "active" : ""} aria-pressed={s.hintsDimmed} onClick={s.toggleDimAll}>
-          Dämpa tips
-        </button>
-        <button onClick={() => s.setSaveOpen(true)} title="Spara i Google Docs, som PDF eller skriv ut">
-          Spara
-        </button>
-        <button
-          className={fullscreen ? "active" : ""}
-          aria-pressed={fullscreen}
-          onClick={() => void toggleFullscreen()}
-          title="Helskärm av/på (tangenten ovanför 5, eller F11)"
-        >
-          {fullscreen ? "Lämna helskärm" : "Helskärm"}
-        </button>
-        <button onClick={() => void rotateScreen()} title="Vrid skärmen (Ctrl + Shift + ⟳)">
-          Rotera
-        </button>
-        <button onClick={() => s.setSettingsOpen(true)} title="Inställningar" aria-label="Inställningar">
-          ⚙
-        </button>
-      </div>
+      ))}
+      <ToolButton tool="eraser" icon={Eraser} label="Sudd" title="Sudd: tar bort dina penndrag" />
+      <ToolButton tool="select" icon={MousePointer2} label="Markera" title="Markera: flytta uppgifter, dämpa eller ta bort tips" />
+      <ToolButton tool="pan" icon={Hand} label="Bläddra" title="Bläddra: scrolla med fingret" />
+      <IconButton icon={Undo2} label="Ångra" title="Ångra (Ctrl+Z)" onClick={s.undo} disabled={s.history.length === 0} />
+      <Sep />
+      <IconButton
+        icon={ImagePlus}
+        label="Infoga uppgift"
+        title="Infoga uppgift (eller Ctrl+V, eller dra in en bild)"
+        onClick={() => fileInput.current?.click()}
+      />
+      <IconButton
+        icon={Camera}
+        label="Kamera"
+        title="Fota uppgiften"
+        onClick={() => ("mediaDevices" in navigator ? s.setCameraOpen(true) : fileInput.current?.click())}
+      />
+      <input ref={fileInput} type="file" accept="image/*" hidden onChange={onFile} data-testid="file-input" />
+      <CameraDialog onFallback={() => fileInput.current?.click()} />
+      <Sep />
+      <button
+        className="ask"
+        onClick={() => void s.askTutor()}
+        disabled={s.tutor.kind === "thinking"}
+        title={`Handledaren tittar på sida ${s.activePage + 1}`}
+      >
+        {s.tutor.kind === "thinking" ? "Tänker…" : "Fråga handledaren"}
+      </button>
+      <IconButton icon={EyeOff} label="Dämpa tips" active={s.hintsDimmed} onClick={s.toggleDimAll} />
+      <span className="grow" />
+      <IconButton icon={Save} label="Spara" title="Spara i Google Docs, som PDF eller skriv ut" onClick={() => s.setSaveOpen(true)} />
+      <IconButton
+        icon={fullscreen ? Minimize : Maximize}
+        label={fullscreen ? "Lämna helskärm" : "Helskärm"}
+        title={fullscreen ? "Lämna helskärm" : "Helskärm (tangenten ovanför 5, eller F11)"}
+        active={fullscreen}
+        onClick={() => void toggleFullscreen()}
+      />
+      <IconButton icon={RotateCw} label="Rotera" title="Rotera skärmen (Ctrl + Shift + ⟳)" onClick={() => void rotateScreen()} />
+      <IconButton icon={Settings} label="Inställningar" onClick={() => s.setSettingsOpen(true)} />
     </header>
   );
 }
