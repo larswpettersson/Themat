@@ -1,0 +1,119 @@
+import { useEffect, useRef } from "react";
+import { CropDialog } from "./components/CropDialog";
+import { PageView } from "./components/PageView";
+import { SettingsDialog } from "./components/SettingsDialog";
+import { Toolbar } from "./components/Toolbar";
+import { imageFromDataTransfer, readAsDataUrl } from "./images";
+import { useStore } from "./store";
+
+function StatusBanner() {
+  const tutor = useStore((s) => s.tutor);
+  const clear = useStore((s) => s.clearTutorStatus);
+  if (tutor.kind === "idle") return null;
+  if (tutor.kind === "thinking") {
+    return (
+      <div className="status thinking no-print" role="status">
+        Handledaren tittar på din sida…
+      </div>
+    );
+  }
+  return (
+    <div className="status error no-print" role="alert">
+      {tutor.message}
+      <button onClick={clear} aria-label="Stäng">
+        ×
+      </button>
+    </div>
+  );
+}
+
+export default function App() {
+  const ready = useStore((s) => s.ready);
+  const pages = useStore((s) => s.notebook?.pages);
+  const activePage = useStore((s) => s.activePage);
+  const addPage = useStore((s) => s.addPage);
+  const mainRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    void useStore.getState().init();
+  }, []);
+
+  // Ctrl+V med en bild, Ctrl+Z för ångra.
+  useEffect(() => {
+    const onPaste = async (e: ClipboardEvent) => {
+      const file = imageFromDataTransfer(e.clipboardData);
+      if (!file) return;
+      e.preventDefault();
+      const s = useStore.getState();
+      s.setPendingImage({ src: await readAsDataUrl(file), pageIndex: s.activePage });
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.closest("input, textarea, select")) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        useStore.getState().undo();
+      }
+    };
+    window.addEventListener("paste", onPaste);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("paste", onPaste);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  // Aktiv sida = den som syns mest. Det är den handledaren tittar på.
+  useEffect(() => {
+    const root = mainRef.current;
+    if (!root || !pages) return;
+    const ratios = new Map<number, number>();
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const en of entries) ratios.set(Number((en.target as HTMLElement).dataset.pageIndex), en.intersectionRatio);
+        let best = 0;
+        let bestRatio = -1;
+        ratios.forEach((r, i) => {
+          if (r > bestRatio) {
+            best = i;
+            bestRatio = r;
+          }
+        });
+        useStore.getState().setActivePage(best);
+      },
+      { threshold: [0, 0.25, 0.5, 0.75, 1] },
+    );
+    root.querySelectorAll<SVGSVGElement>("svg.page").forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [pages?.length, pages]);
+
+  const onDrop = async (e: React.DragEvent) => {
+    const file = imageFromDataTransfer(e.dataTransfer);
+    if (!file) return;
+    e.preventDefault();
+    const target = (e.target as Element).closest<SVGSVGElement>("svg.page");
+    const pageIndex = target ? Number(target.dataset.pageIndex) : useStore.getState().activePage;
+    useStore.getState().setPendingImage({ src: await readAsDataUrl(file), pageIndex });
+  };
+
+  if (!ready || !pages) return <div className="loading">Laddar…</div>;
+
+  return (
+    <>
+      <Toolbar />
+      <StatusBanner />
+      <main ref={mainRef} className="pages" onDragOver={(e) => e.preventDefault()} onDrop={(e) => void onDrop(e)}>
+        {pages.map((p, i) => (
+          <div key={p.id} className={i === activePage ? "page-slot active" : "page-slot"}>
+            <PageView index={i} elements={p.elements} />
+          </div>
+        ))}
+        <button className="add-page no-print" onClick={addPage}>
+          + Ny sida
+        </button>
+      </main>
+      <CropDialog />
+      <SettingsDialog />
+    </>
+  );
+}

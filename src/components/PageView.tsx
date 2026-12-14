@@ -1,0 +1,281 @@
+import { memo, useEffect, useRef, useState } from "react";
+import { markupPath } from "../hints/markup";
+import { strokePath } from "../ink";
+import { useStore } from "../store";
+import {
+  HINT_COLOR,
+  HINT_FONT_SIZE,
+  HINT_LINE_HEIGHT,
+  PAGE_H,
+  PAGE_W,
+  type Box,
+  type El,
+  type HintEl,
+  type ImageEl,
+  type Pt,
+  type StrokeEl,
+} from "../types";
+
+const ERASER_RADIUS = 10;
+
+/** Elevens färdiga drag. Memoiserad så att den inte ritas om vid varje pennrörelse. */
+const StrokeLayer = memo(function StrokeLayer({ elements }: { elements: El[] }) {
+  return (
+    <g>
+      {elements
+        .filter((e): e is StrokeEl => e.type === "stroke")
+        .map((s) => (
+          <path
+            key={s.id}
+            d={strokePath(s.points, s.size, s.pressure)}
+            fill={s.color}
+            data-author={s.meta.author}
+            data-id={s.id}
+          />
+        ))}
+    </g>
+  );
+});
+
+function HintView({ hint, dimAll, interactive }: { hint: HintEl; dimAll: boolean; interactive: boolean }) {
+  const toggleHint = useStore((s) => s.toggleHint);
+  const removeElement = useStore((s) => s.removeElement);
+  const d = markupPath(hint.markup, hint.box, hint.target, hint.id);
+  const opacity = dimAll || hint.dimmed ? 0.3 : 1;
+  return (
+    <g
+      className={`hint${interactive ? " interactive" : ""}`}
+      data-author={hint.meta.author}
+      data-hint-group={hint.meta.hintGroupId}
+      data-testid="hint"
+      opacity={opacity}
+      onClick={interactive ? () => toggleHint(hint.id) : undefined}
+    >
+      <title>{interactive ? "Klicka för att dämpa eller visa" : hint.text}</title>
+      {d && <path d={d} fill="none" stroke={HINT_COLOR} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />}
+      <rect className="hint-hit" x={hint.box.x - 4} y={hint.box.y - 4} width={hint.box.w + 8} height={hint.box.h + 8} />
+      <text fill={HINT_COLOR} fontFamily="Caveat, cursive" fontSize={HINT_FONT_SIZE}>
+        {hint.lines.map((line, i) => (
+          <tspan key={i} x={hint.box.x} y={hint.box.y + (i + 1) * HINT_LINE_HEIGHT - 6}>
+            {line}
+          </tspan>
+        ))}
+      </text>
+      {interactive && (
+        <g
+          className="hint-close no-print"
+          onClick={(e) => {
+            e.stopPropagation();
+            removeElement(hint.id);
+          }}
+        >
+          <title>Ta bort anteckningen</title>
+          <circle cx={hint.box.x + hint.box.w + 10} cy={hint.box.y - 2} r={10} />
+          <path
+            d={`M${hint.box.x + hint.box.w + 6} ${hint.box.y - 6} l8 8 m0 -8 l-8 8`}
+            stroke="#fff"
+            strokeWidth={2}
+          />
+        </g>
+      )}
+    </g>
+  );
+}
+
+function ImageView({
+  img,
+  selected,
+  interactive,
+  toPage,
+}: {
+  img: ImageEl;
+  selected: boolean;
+  interactive: boolean;
+  toPage: (e: React.PointerEvent) => [number, number];
+}) {
+  const { select, updateBox, removeElement, checkpoint } = useStore.getState();
+  const drag = useRef<{ mode: "move" | "resize"; start: [number, number]; orig: Box } | null>(null);
+
+  const begin = (mode: "move" | "resize") => (e: React.PointerEvent) => {
+    if (!interactive) return;
+    e.stopPropagation();
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    select(img.id);
+    checkpoint();
+    drag.current = { mode, start: toPage(e), orig: img.box };
+  };
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const [x, y] = toPage(e);
+    const dx = x - d.start[0];
+    const dy = y - d.start[1];
+    if (d.mode === "move") {
+      updateBox(img.id, { ...d.orig, x: d.orig.x + dx, y: d.orig.y + dy });
+    } else {
+      const w = Math.max(60, d.orig.w + dx);
+      updateBox(img.id, { ...d.orig, w, h: (w * d.orig.h) / d.orig.w });
+    }
+  };
+  const end = () => {
+    drag.current = null;
+  };
+
+  const { x, y, w, h } = img.box;
+  return (
+    <g data-author={img.meta.author} data-testid="task-image" className={interactive ? "task interactive" : "task"}>
+      <image
+        href={img.src}
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        preserveAspectRatio="none"
+        onPointerDown={begin("move")}
+        onPointerMove={move}
+        onPointerUp={end}
+        onPointerCancel={end}
+      />
+      {selected && interactive && (
+        <g className="no-print">
+          <rect x={x - 2} y={y - 2} width={w + 4} height={h + 4} fill="none" stroke="#2563eb" strokeDasharray="6 4" />
+          <rect
+            className="resize-handle"
+            x={x + w - 8}
+            y={y + h - 8}
+            width={16}
+            height={16}
+            onPointerDown={begin("resize")}
+            onPointerMove={move}
+            onPointerUp={end}
+          >
+            <title>Dra för att ändra storlek</title>
+          </rect>
+          <g className="image-delete" onClick={() => removeElement(img.id)}>
+            <title>Ta bort uppgiften</title>
+            <circle cx={x + w} cy={y} r={12} />
+            <path d={`M${x + w - 5} ${y - 5} l10 10 m0 -10 l-10 10`} stroke="#fff" strokeWidth={2} />
+          </g>
+        </g>
+      )}
+    </g>
+  );
+}
+
+/** Pågående penndrag: egen komponent så att bara den ritas om under ritandet. */
+function LiveStroke({ points, color, size, pressure }: { points: Pt[]; color: string; size: number; pressure: boolean }) {
+  return <path d={strokePath(points, size, pressure, false)} fill={color} />;
+}
+
+export const PageView = memo(function PageView({ index, elements }: { index: number; elements: El[] }) {
+  const tool = useStore((s) => s.tool);
+  const penColor = useStore((s) => s.penColor);
+  const penSize = useStore((s) => s.penSize);
+  const hintsDimmed = useStore((s) => s.hintsDimmed);
+  const selectedId = useStore((s) => s.selectedId);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [live, setLive] = useState<{ points: Pt[]; pressure: boolean } | null>(null);
+  const activePointer = useRef<number | null>(null);
+  const livePoints = useRef<Pt[]>([]);
+  const livePressure = useRef(false);
+  const raf = useRef(0);
+
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+
+  const toPage = (e: { clientX: number; clientY: number }): [number, number] => {
+    const r = svgRef.current!.getBoundingClientRect();
+    return [((e.clientX - r.left) * PAGE_W) / r.width, ((e.clientY - r.top) * PAGE_H) / r.height];
+  };
+
+  const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    const s = useStore.getState();
+    if (tool === "pan") return;
+    if (e.pointerType === "pen") s.setPenSeen();
+    // Handflatsskydd: när en penna har använts ritar fingrar inte längre.
+    if (e.pointerType === "touch" && s.penSeen) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    s.setActivePage(index);
+    if (tool === "select") {
+      s.select(null);
+      return;
+    }
+    svgRef.current!.setPointerCapture(e.pointerId);
+    activePointer.current = e.pointerId;
+    const [x, y] = toPage(e);
+    if (tool === "pen") {
+      livePressure.current = e.pointerType === "pen" && e.pressure > 0;
+      livePoints.current = [[x, y, livePressure.current ? e.pressure : 0.5]];
+      setLive({ points: livePoints.current, pressure: livePressure.current });
+    } else if (tool === "eraser") {
+      s.checkpoint();
+      s.eraseAt(index, x, y, ERASER_RADIUS);
+    }
+  };
+
+  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (activePointer.current !== e.pointerId) return;
+    const events = e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent];
+    if (tool === "pen") {
+      for (const ev of events.length ? events : [e.nativeEvent]) {
+        const [x, y] = toPage(ev);
+        livePoints.current.push([x, y, livePressure.current ? ev.pressure : 0.5]);
+      }
+      // Rita om högst en gång per bildruta.
+      if (!raf.current) {
+        raf.current = requestAnimationFrame(() => {
+          raf.current = 0;
+          setLive({ points: livePoints.current.slice(), pressure: livePressure.current });
+        });
+      }
+    } else if (tool === "eraser") {
+      const [x, y] = toPage(e);
+      useStore.getState().eraseAt(index, x, y, ERASER_RADIUS);
+    }
+  };
+
+  const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (activePointer.current !== e.pointerId) return;
+    activePointer.current = null;
+    if (tool === "pen" && livePoints.current.length) {
+      useStore.getState().addStroke(index, livePoints.current, livePressure.current);
+    }
+    livePoints.current = [];
+    cancelAnimationFrame(raf.current);
+    raf.current = 0;
+    setLive(null);
+  };
+
+  const drawing = tool === "pen" || tool === "eraser";
+  const images = elements.filter((e): e is ImageEl => e.type === "image");
+  const hints = elements.filter((e): e is HintEl => e.type === "hint");
+
+  return (
+    <div className="page-wrap">
+      <svg
+        ref={svgRef}
+        className={`page tool-${tool}`}
+        data-testid="page"
+        data-page-index={index}
+        viewBox={`0 0 ${PAGE_W} ${PAGE_H}`}
+        // Penna och sudd: "none" så att webbläsaren inte scrollar mitt i ett drag.
+        // Använd verktyget Bläddra, mushjulet eller styrplattan för att scrolla.
+        style={{ touchAction: drawing ? "none" : "pan-x pan-y" }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        <rect width={PAGE_W} height={PAGE_H} fill="#fff" />
+        {images.map((img) => (
+          <ImageView key={img.id} img={img} selected={selectedId === img.id} interactive={tool === "select"} toPage={toPage} />
+        ))}
+        <StrokeLayer elements={elements} />
+        {hints.map((h) => (
+          <HintView key={h.id} hint={h} dimAll={hintsDimmed} interactive={tool === "select"} />
+        ))}
+        {live && <LiveStroke points={live.points} color={penColor} size={penSize} pressure={live.pressure} />}
+      </svg>
+      <div className="page-number no-print">{index + 1}</div>
+    </div>
+  );
+});

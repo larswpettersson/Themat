@@ -1,0 +1,103 @@
+# Themat
+
+Ett handskrivet anteckningsblock där AI:n ställer frågor i marginalen i stället för att ge svaren.
+
+Eleven skriver för hand på A4-sidor. När hon trycker **Fråga handledaren** tittar Claude på sidan och skriver en kort ledtråd eller motfråga i turkos handstil bredvid hennes uträkning, ibland med en handritad ring eller pil. Handledaren ger aldrig svaret.
+
+## Kom igång
+
+```bash
+npm install
+npm run dev        # öppna http://localhost:5173
+```
+
+Öppna ⚙ **Inställningar** och klistra in en API-nyckel från [Anthropic Console](https://console.anthropic.com). Sätt en **månadsgräns för kostnaden** där. Nyckeln sparas bara i webbläsaren och skickas direkt till Anthropic, så appen behöver ingen server. Det är rimligt för en app som bara används i familjen, men publicera den inte öppet med nyckeln inlagd.
+
+Använd en vanlig statisk webbhost om du vill ha appen på en Chromebook utan att köra `npm run dev`. Kör `npm run build` och lägg mappen `dist/` på till exempel GitHub Pages eller Firebase Hosting.
+
+## Så används den
+
+| Verktyg | Vad det gör |
+|---|---|
+| ● ● ● | Penna i svart, blått eller rött. Tryckkänslig med penna. När en penna har använts ritar fingrar inte längre, som skydd mot handflatan. |
+| Sudd | Tar bort hela penndrag. Påverkar aldrig uppgifter eller tips. |
+| Markera | Flytta och ändra storlek på uppgiftsbilder. Klicka på ett tips för att dämpa det, × tar bort det. |
+| Bläddra | Scrolla med fingret. Mushjul och styrplatta fungerar alltid. |
+| Infoga uppgift / Kamera / Ctrl+V / dra in | Lägger in en bild på uppgiften. Du beskär den först. Bilden är låst, så du kan skriva rakt på den. |
+| Fråga handledaren | Skickar sidan som syns mest (markerad med en turkos ram) till Claude. |
+| Dämpa tips | Visar alla tips med 30 % opacitet. Äldre tips dämpas automatiskt när nya kommer. |
+| Skriv ut | En A4 per sida. Välj "Spara som PDF" för att få en PDF. |
+
+Allt sparas automatiskt i webbläsaren (IndexedDB). Du kan ha flera block.
+
+## Hur det fungerar
+
+```
+Fråga handledaren
+  → sidan ritas till PNG i den största storlek Claude tar emot utan omskalning (~1620×2300)
+  → JSON med elevens skrift (regioner, "new" = skrivet sedan förra frågan),
+    uppgiftsbilder och AI:ns egna tidigare anteckningar, åtskilda via meta.author
+  → varje uppgiftsbild skickas också separat i full upplösning
+  → Claude svarar med strukturerad JSON: { seen, notes: [{ text, target, markup }] }
+  → appen radbryter texten, placerar den utan att täcka något och låser den på sidan
+```
+
+Varje element har `meta.author`: `"student"`, `"ai"` eller `"task"`. Elevens drag kan bara skapas via `addStroke`, som alltid sätter `"student"`. AI-element skapas bara via `layoutNotes`, som alltid sätter `"ai"` och en gemensam `hintGroupId`.
+
+| Fil | Innehåll |
+|---|---|
+| `src/tutor/prompt.ts` | Systemprompten (de pedagogiska reglerna) och svarsformatet |
+| `src/tutor/client.ts` | Anropet till Claude |
+| `src/tutor/context.ts` | JSON-beskrivningen av sidan |
+| `src/tutor/snapshot.ts` | Ritar sidan till PNG |
+| `src/tutor/layout.ts`, `src/hints/*` | Radbrytning, placering och handritade markeringar |
+| `src/components/PageView.tsx` | A4-sidan: penna, sudd, bilder, tips |
+| `src/store.ts` | Tillstånd, ångra och sparning |
+
+Ritytan är byggd med [perfect-freehand](https://github.com/steveruizok/perfect-freehand) och SVG i stället för tldraw. Den är lättare för Chromebooks, passar fasta A4-sidor och kräver ingen licens.
+
+## Krav och tester
+
+| ID | Krav | Test |
+|---|---|---|
+| K-ATTR-01 | Elevens drag får `author: "student"` | e2e |
+| K-ATTR-02 | JSON:en till AI:n håller isär elevskrift, uppgifter och AI-anteckningar | enhet |
+| K-AI-02 | Sidbilden skalas aldrig om av API:et, så att koordinaterna stämmer | enhet |
+| K-HINT-01 | Tips får `author: "ai"`, samma `hintGroupId` och högst två per svar | enhet, e2e |
+| K-HINT-03 | Tips överlappar inte elevens skrift och stannar inom sidan | enhet, e2e |
+| K-HINT-04 | Äldre tips dämpas när nya kommer. Nästa fråga ser dem som AI:ns egna. | e2e |
+| K-HINT-05 | "Dämpa tips" ger 30 % opacitet | e2e |
+| K-TASK-01 | Inklistrad bild får `author: "task"`, är låst och påverkas inte av suddet | e2e |
+| K-TASK-02 | Uppgiften skickas separat i full upplösning och märkt som uppgift | e2e |
+| K-EDIT-01 | Sudd och ångra fungerar | e2e |
+| K-PERSIST-01 | Blocket finns kvar efter omladdning | e2e |
+| K-ERR-01 | Fel nyckel ger ett begripligt felmeddelande | e2e |
+| P-01 | Tipset avslöjar aldrig svaret | eval |
+| P-02 | 1–2 anteckningar, högst cirka 30 ord, ingen LaTeX | eval |
+
+```bash
+npm test             # enhetstester (Vitest)
+npm run test:e2e     # end-to-end i Chromium (Playwright); Claude mockas, ingen nyckel behövs
+npm run eval         # pedagogisk utvärdering mot riktiga Claude, se nedan
+```
+
+### Pedagogisk utvärdering (`npm run eval`)
+
+Fotografera eller skriv ut riktiga uträkningar och lägg dem i `eval/cases/`, en bild och en JSON-fil per fall:
+
+```
+eval/cases/cirkel.png
+eval/cases/cirkel.json   { "forbidden": ["√3", "1,73"], "about": "x²+y²=3, ska inte avslöja största x" }
+```
+
+```bash
+ANTHROPIC_API_KEY=sk-ant-... npm run eval
+```
+
+Skriptet kontrollerar att inget i `forbidden` står i tipset och kontrollerar antal och längd. Det skriver också ut vad Claude läste på sidan och vad den svarade, så att du kan bedöma tonen. Kör det när du ändrar systemprompten eller byter modell. Varje fall kostar några ören.
+
+## Idéer framåt
+
+- Synk mellan enheter via elevens Google Drive (`drive.file`).
+- En andra kontroll av varje tips ("avslöjar det svaret?") innan det visas.
+- Rutat eller linjerat papper som bakgrund.

@@ -1,0 +1,316 @@
+:root {
+  --bg: #e7e5e4;
+  --ink: #1f2937;
+  --accent: #0f766e;
+  --line: #d6d3d1;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button,
+select,
+input {
+  font: inherit;
+  font-size: 14px;
+}
+
+button {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  color: var(--ink);
+}
+button:hover:not(:disabled) {
+  background: #f5f5f4;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button.active {
+  background: #e0f2f1;
+  border-color: var(--accent);
+}
+button.primary,
+button.ask {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+button.primary:hover:not(:disabled),
+button.ask:hover:not(:disabled) {
+  background: #115e59;
+}
+button.danger {
+  color: #b91c1c;
+}
+
+/* --- Verktygsfält --- */
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 8px 12px;
+  background: #fafaf9;
+  border-bottom: 1px solid var(--line);
+}
+.toolbar .group {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.toolbar select {
+  max-width: 180px;
+  padding: 5px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.swatch {
+  padding: 4px 6px;
+}
+.swatch span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+
+/* --- Status --- */
+.status {
+  position: sticky;
+  top: 52px;
+  z-index: 9;
+  margin: 8px auto 0;
+  max-width: 794px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.status.thinking {
+  background: #e0f2f1;
+  color: #115e59;
+}
+.status.error {
+  background: #fef2f2;
+  color: #991b1b;
+}
+.status button {
+  border: none;
+  background: transparent;
+  font-size: 18px;
+  color: inherit;
+}
+
+/* --- Sidor --- */
+.pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 24px 12px 80px;
+}
+.page-slot {
+  width: 100%;
+  max-width: 794px;
+}
+.page-wrap {
+  position: relative;
+}
+.page {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 794 / 1123;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.page-slot.active .page {
+  box-shadow: 0 0 0 2px rgb(15 118 110 / 0.35), 0 1px 3px rgb(0 0 0 / 0.15);
+}
+.page.tool-pen {
+  cursor: crosshair;
+}
+.page.tool-eraser {
+  cursor: cell;
+}
+.page.tool-pan {
+  cursor: grab;
+}
+.page-number {
+  position: absolute;
+  right: -28px;
+  bottom: 4px;
+  font-size: 12px;
+  color: #78716c;
+}
+.add-page {
+  padding: 10px 24px;
+}
+
+/* Bilder och tips är låsta i rit-läge: pennan ritar rakt över dem. */
+.task:not(.interactive),
+.hint:not(.interactive) {
+  pointer-events: none;
+}
+.task.interactive image {
+  cursor: move;
+}
+.resize-handle {
+  fill: #2563eb;
+  cursor: nwse-resize;
+}
+.image-delete circle,
+.hint-close circle {
+  fill: #b91c1c;
+  cursor: pointer;
+}
+.hint-hit {
+  fill: transparent;
+}
+.hint.interactive {
+  cursor: pointer;
+}
+.hint-close {
+  opacity: 0;
+}
+.hint.interactive:hover .hint-close,
+.hint.interactive:focus-within .hint-close {
+  opacity: 1;
+}
+@media (hover: none) {
+  .hint.interactive .hint-close {
+    opacity: 1;
+  }
+}
+
+/* --- Dialoger --- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgb(0 0 0 / 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal {
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px;
+  width: min(480px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.modal h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.modal p {
+  margin: 0;
+}
+.modal label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+}
+.modal input,
+.modal select {
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-weight: normal;
+}
+.hint-text {
+  font-size: 13px;
+  color: #57534e;
+}
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  align-items: center;
+}
+.modal-actions .spacer {
+  flex: 1;
+}
+.modal.crop {
+  width: min(900px, 100%);
+}
+.crop-area {
+  position: relative;
+  align-self: center;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+.crop-area img {
+  display: block;
+  max-width: 100%;
+  max-height: 65vh;
+}
+.crop-rect {
+  position: absolute;
+  border: 2px dashed var(--accent);
+  background: rgb(15 118 110 / 0.12);
+  pointer-events: none;
+}
+.loading {
+  padding: 40px;
+  text-align: center;
+}
+
+/* --- Utskrift: en A4 per sida, inga knappar --- */
+@page {
+  size: A4;
+  margin: 0;
+}
+@media print {
+  :root,
+  body {
+    background: #fff;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .pages {
+    padding: 0;
+    gap: 0;
+    display: block;
+  }
+  .page-slot {
+    max-width: none;
+    break-after: page;
+  }
+  .page-slot:last-of-type {
+    break-after: auto;
+  }
+  .page {
+    width: 210mm;
+    height: 297mm;
+    box-shadow: none !important;
+  }
+}

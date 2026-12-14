@@ -1,0 +1,95 @@
+// Datamodell för anteckningsblocket.
+//
+// Varje element bär `meta.author` som talar om vem som skapat det:
+//   "student" – elevens egna penndrag (sätts alltid av store.addStroke)
+//   "ai"      – handledarens anteckningar (sätts alltid av store.applyTutorNotes)
+//   "task"    – inklistrad uppgift (foto/skärmklipp), underlag men inte elevens arbete
+// Det är den här uppdelningen som gör att AI:n aldrig tar sina egna tips för elevens lösning.
+
+/** A4 i CSS-pixlar (96 dpi): 210 × 297 mm. */
+export const PAGE_W = 794;
+export const PAGE_H = 1123;
+
+export type Author = "student" | "ai" | "task";
+
+/** x, y, tryck (0–1). */
+export type Pt = [number, number, number];
+
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface StrokeEl {
+  id: string;
+  type: "stroke";
+  meta: { author: "student"; createdAt: number };
+  points: Pt[];
+  color: string;
+  size: number;
+  /** true om pekdonet rapporterade riktigt tryck (penna), annars simuleras det. */
+  pressure: boolean;
+  bbox: Box;
+}
+
+export interface ImageEl {
+  id: string;
+  type: "image";
+  meta: { author: "task"; createdAt: number };
+  /** JPEG som data-URL, redan nedskalad till högst ~1500 px på längsta sidan. */
+  src: string;
+  naturalW: number;
+  naturalH: number;
+  box: Box;
+}
+
+export type Markup = "circle" | "underline" | "arrow" | "none";
+
+export interface HintEl {
+  id: string;
+  type: "hint";
+  meta: { author: "ai"; hintGroupId: string; round: number; createdAt: number };
+  text: string;
+  lines: string[];
+  /** Var texten står. */
+  box: Box;
+  /** Det i elevens arbete som anteckningen syftar på. */
+  target: Box;
+  markup: Markup;
+  /** Dämpad till 30 % (äldre omgångar dämpas automatiskt). */
+  dimmed: boolean;
+}
+
+export type El = StrokeEl | ImageEl | HintEl;
+
+export interface Page {
+  id: string;
+  elements: El[];
+}
+
+export interface Notebook {
+  id: string;
+  title: string;
+  pages: Page[];
+  updatedAt: number;
+  /** Antal gånger handledaren tillfrågats (för hintens `round`). */
+  round: number;
+  /** Tidpunkt för senaste frågan – drag efter den markeras som "nya" för AI:n. */
+  lastAskAt: number;
+}
+
+export interface NotebookIndexEntry {
+  id: string;
+  title: string;
+  updatedAt: number;
+}
+
+export type Tool = "pen" | "eraser" | "select" | "pan";
+
+export const HINT_COLOR = "#0f766e";
+export const HINT_FONT_SIZE = 24;
+export const HINT_LINE_HEIGHT = 26;
+export const HINT_MAX_WIDTH = 250;
+export const HINT_FONT = `${HINT_FONT_SIZE}px Caveat`;
