@@ -616,3 +616,14 @@ label.radio .hint-text {
   white-space: pre-wrap;
   user-select: text;
 }
+
+.save-status {
+  font-size: 13px;
+  color: #475569;
+  white-space: nowrap;
+  padding: 0 6px;
+}
+.save-status.error {
+  color: #b91c1c;
+  font-weight: 600;
+}

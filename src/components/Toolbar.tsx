@@ -22,7 +22,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { toggleRulerOnActivePage } from "./rulerToggle";
-import { ARTEFACT, confirmDialog, promptDialog } from "../platform";
+import { ARTEFACT, confirmDialog, promptDialog, SaveStatus } from "../platform";
 import { useRef, type ReactNode } from "react";
 import { readAsDataUrl } from "../images";
 import { toggleFullscreen, useIsFullscreen } from "../fullscreen";
@@ -109,9 +109,10 @@ export function Toolbar() {
         title="Radera blocket"
         onClick={() => {
           const where = s.folder?.ok ? ` Det tas också bort ur mappen ${s.folder.name}.` : "";
-          void confirmDialog(`Radera blocket "${nb?.title}"?${where} Det går inte att ångra.`).then(
-            (ok) => ok && void s.deleteNotebook(),
-          );
+          const msg = ARTEFACT
+            ? `Radera blocket "${nb?.title}"? Det läggs i papperskorgen i Google Drive och kan hämtas tillbaka därifrån i 30 dagar.`
+            : `Radera blocket "${nb?.title}"?${where} Det går inte att ångra.`;
+          void confirmDialog(msg).then((ok) => ok && void s.deleteNotebook());
         }}
       />
       <IconButton
@@ -122,12 +123,14 @@ export function Toolbar() {
           void promptDialog("Nytt namn på blocket:", nb?.title).then((t) => t && s.renameNotebook(t));
         }}
       />
-      <IconButton
-        icon={FolderOpen}
-        label="Öppna fil"
-        title="Öppna ett block som du sparat som fil"
-        onClick={() => nbInput.current?.click()}
-      />
+      {!ARTEFACT && (
+        <IconButton
+          icon={FolderOpen}
+          label="Öppna fil"
+          title="Öppna ett block som du sparat som fil"
+          onClick={() => nbInput.current?.click()}
+        />
+      )}
       <input
         ref={nbInput}
         type="file"
@@ -136,7 +139,7 @@ export function Toolbar() {
         onChange={onNotebookFile}
         data-testid="notebook-input"
       />
-      {(ARTEFACT || s.settings.googleClientId) && (
+      {!ARTEFACT && s.settings.googleClientId && (
         <IconButton
           icon={CloudDownload}
           label="Från Drive"
@@ -229,12 +232,15 @@ export function Toolbar() {
       />
       <IconButton icon={EyeOff} label="Dämpa tips" active={s.hintsDimmed} onClick={s.toggleDimAll} />
       <span className="grow" />
-      <IconButton
-        icon={Save}
-        label="Spara"
-        title="Spara som fil, i Google Docs, som PDF eller skriv ut"
-        onClick={() => s.setSaveOpen(true)}
-      />
+      <SaveStatus />
+      {!ARTEFACT && (
+        <IconButton
+          icon={Save}
+          label="Spara"
+          title="Spara som fil, i Google Docs, som PDF eller skriv ut"
+          onClick={() => s.setSaveOpen(true)}
+        />
+      )}
       {/* Saknas t.ex. i Claude-appen på iPad: visa då ingen knapp som inte gör något. */}
       {document.fullscreenEnabled !== false && (
         <IconButton

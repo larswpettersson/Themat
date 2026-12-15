@@ -266,6 +266,8 @@ export const useStore = create<State>()((set, get) => ({
     const latest = [...index].sort((a, b) => b.updatedAt - a.updatedAt)[0];
     set({ index });
     await get().openNotebook(latest.id);
+    // Gick blocket inte att läsa (t.ex. Drive svarar inte): börja med ett nytt.
+    if (!get().notebook) get().createNotebook();
     set({ ready: true });
   },
 
@@ -309,7 +311,12 @@ export const useStore = create<State>()((set, get) => ({
     const nb = get().notebook;
     if (!nb) return;
     clearTimeout(saveTimer);
-    await del(nbKey(nb.id));
+    try {
+      await del(nbKey(nb.id));
+    } catch (e) {
+      set({ notice: { kind: "error", message: `Blocket kunde inte raderas: ${e instanceof Error ? e.message : String(e)}` } });
+      return;
+    }
     if (folderHandle) {
       const h = folderHandle;
       await queueFolder(() => folder.removeBlock(h, nb.id));
@@ -318,7 +325,16 @@ export const useStore = create<State>()((set, get) => ({
     await idbSet(INDEX_KEY, index);
     set({ index, notebook: null });
     if (index.length) await get().openNotebook(index[0].id);
-    else get().createNotebook();
+    if (!get().notebook) get().createNotebook();
+    if (ARTEFACT) {
+      set({
+        notice: {
+          kind: "info",
+          message: `Blocket ${nb.title} ligger i papperskorgen i Google Drive i 30 dagar.`,
+          link: { href: "https://drive.google.com/drive/trash", label: "Öppna papperskorgen" },
+        },
+      });
+    }
   },
 
   setTool: (tool) =>

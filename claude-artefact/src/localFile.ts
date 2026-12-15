@@ -13,7 +13,8 @@ export async function saveNotebookFile(nb: Notebook, baseName: string): Promise<
   } catch (e) {
     const code = errorCode(e);
     if (code === "declined") return false;
-    if (code === "host_unavailable") throw new Error("Appen kan inte spara filer. Öppna Themat i en webbläsare för att spara som fil.");
+    if (code === "host_unavailable")
+      throw new Error("Appen kan inte spara filer. Öppna Themat i en webbläsare för att spara som fil.");
     if (code === "rate_limited") throw new Error("En sparruta är redan öppen. Försök igen om en stund.");
     throw new Error("Filen kunde inte sparas.");
   }

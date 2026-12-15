@@ -14,7 +14,7 @@ import { cap, errorCode, type Mcp, type McpError, type McpResult } from "./claud
 export const SERVER = "Google Drive";
 export const FOLDER_NAME = "Themat";
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-const TOOLS = ["create_file", "search_files", "list_recent_files", "read_file_content", "download_file_content"];
+const TOOLS = ["search_files", "list_recent_files", "read_file_content", "create_file", "update_file", "trash_file"];
 
 export class DriveError extends Error {
   readonly status?: number;
@@ -36,7 +36,7 @@ export interface DriveNotebookFile {
   modifiedTime: string;
 }
 
-function describe(e: unknown): DriveError {
+export function describe(e: unknown): DriveError {
   if (e instanceof DriveError) return e;
   const code = errorCode(e);
   const msg = (e as McpError | undefined)?.message ?? "";
@@ -79,7 +79,7 @@ async function mcp(): Promise<Mcp> {
   return m;
 }
 
-async function call(tool: string, input: Record<string, unknown>): Promise<McpResult> {
+export async function call(tool: string, input: Record<string, unknown>): Promise<McpResult> {
   try {
     return await (await mcp()).callTool(SERVER, tool, input);
   } catch (e) {
@@ -88,13 +88,13 @@ async function call(tool: string, input: Record<string, unknown>): Promise<McpRe
 }
 
 // --- Verktygens argument, lästa från kopplingen ---
-interface Schema {
+export interface Schema {
   props: Record<string, { type?: string; description?: string }>;
   required: string[];
 }
 const schemas = new Map<string, Schema>();
 
-async function schema(tool: string): Promise<Schema> {
+export async function schema(tool: string): Promise<Schema> {
   const hit = schemas.get(tool);
   if (hit) return hit;
   const m = await mcp();
@@ -121,7 +121,7 @@ async function schema(tool: string): Promise<Schema> {
 }
 
 /** Första argumentnamnet som finns i schemat (skiftlägesokänsligt). */
-function pick(s: Schema, names: string[]): string | null {
+export function pick(s: Schema, names: string[]): string | null {
   const keys = Object.keys(s.props);
   for (const n of names) {
     const k = keys.find((x) => x.toLowerCase() === n.toLowerCase());
@@ -131,7 +131,7 @@ function pick(s: Schema, names: string[]): string | null {
 }
 
 // --- Svar: hitta id, namn och innehåll var de än ligger ---
-function texts(r: McpResult): string[] {
+export function texts(r: McpResult): string[] {
   return r.content.flatMap((c) => (c.type === "text" && typeof c.text === "string" ? [c.text] : []));
 }
 
@@ -160,7 +160,7 @@ function walk(v: unknown, visit: (o: Record<string, unknown>) => void, depth = 0
 
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 
-function firstId(r: McpResult): { id?: string; url?: string } {
+export function firstId(r: McpResult): { id?: string; url?: string } {
   let id: string | undefined;
   let url: string | undefined;
   for (const p of payloads(r)) {
@@ -180,19 +180,26 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(s);
 }
 
-/** Skapa en fil. Text skickas som text om verktyget tar det, annars som base64. */
-async function createFile(name: string, mime: string, data: string | Blob, fileArgs: boolean): Promise<McpResult> {
-  const s = await schema("create_file");
-  const nameKey = pick(s, ["title", "name", "fileName", "filename", "file_name"]);
+/** Argument med filens innehåll: som text om verktyget tar det, annars som base64. */
+export async function contentInput(
+  tool: string,
+  s: Schema,
+  name: string | null,
+  mime: string,
+  data: string | Blob,
+  fileArgs: boolean,
+): Promise<Record<string, unknown>> {
+  const nameKey = pick(s, ["title", "name", "fileName", "filename", "file_name", "newName", "new_name"]);
   const mimeKey = pick(s, ["mimeType", "mime_type", "contentMimeType", "content_mime_type"]);
-  const textKey = pick(s, ["content", "text", "textContent", "text_content", "body"]);
+  const textKey = pick(s, ["content", "text", "textContent", "text_content", "body", "newContent", "new_content"]);
   const b64Key = pick(s, ["base64Content", "base64_content", "contentBase64", "content_base64", "base64", "data"]);
-  if (!nameKey || !(textKey || b64Key)) {
+  if (!(textKey || b64Key) || (name !== null && tool === "create_file" && !nameKey)) {
     throw new DriveError(
-      "Google Drive-kopplingens create_file tar andra argument än väntat. Visa verktygen under Inställningar och skicka texten till den som byggt appen.",
+      `Google Drive-kopplingens ${tool} tar andra argument än väntat. Öppna ⚙ → Visa Drive-kopplingens verktyg och skicka texten till den som byggt appen.`,
     );
   }
-  const input: Record<string, unknown> = { [nameKey]: name };
+  const input: Record<string, unknown> = {};
+  if (name !== null && nameKey) input[nameKey] = name;
   if (mimeKey) input[mimeKey] = mime;
   if (typeof data === "string" && textKey) {
     input[textKey] = data;
@@ -202,9 +209,16 @@ async function createFile(name: string, mime: string, data: string | Blob, fileA
       ? { $file: { data: blob, name, type: mime } }
       : toBase64(new Uint8Array(await blob.arrayBuffer()));
   } else {
-    throw new DriveError("Google Drive-kopplingen kan bara skapa textfiler, så Word-dokumentet hoppades över.");
+    throw new DriveError("Google Drive-kopplingen kan bara skapa textfiler.");
   }
-  return call("create_file", input);
+  return input;
+}
+
+async function createFile(name: string, mime: string, data: string | Blob, fileArgs: boolean): Promise<McpResult> {
+  return call(
+    "create_file",
+    await contentInput("create_file", await schema("create_file"), name, mime, data, fileArgs),
+  );
 }
 
 export async function saveToDrive(opts: {
@@ -229,11 +243,12 @@ export async function saveToDrive(opts: {
       console.warn("[drive] Word-dokumentet sparades inte", e);
     }
   }
-  const docUrl = doc.url ?? (doc.id ? `https://drive.google.com/file/d/${doc.id}/view` : "https://drive.google.com/drive/recent");
+  const docUrl =
+    doc.url ?? (doc.id ? `https://drive.google.com/file/d/${doc.id}/view` : "https://drive.google.com/drive/recent");
   return { docId: doc.id ?? "", docUrl, jsonId: json.id ?? "" };
 }
 
-function filesIn(r: McpResult): DriveNotebookFile[] {
+export function filesIn(r: McpResult): DriveNotebookFile[] {
   const out: DriveNotebookFile[] = [];
   for (const p of payloads(r)) {
     walk(p, (o) => {
@@ -282,7 +297,7 @@ export async function listSaved(_clientId?: string): Promise<DriveNotebookFile[]
 }
 
 /** Leta upp ett Themat-block i ett svar, som objekt, JSON-text eller base64. */
-function findNotebook(v: unknown, depth = 0): string | null {
+export function findNotebook(v: unknown, depth = 0): string | null {
   if (depth > 8 || v == null) return null;
   if (typeof v === "string") {
     const t = v.trim();
@@ -337,7 +352,11 @@ export async function diagnose(): Promise<string> {
   try {
     const list = await m.listTools(SERVER);
     const srv = list.servers[0];
-    lines.push(srv ? `Koppling: ${srv.server} (${srv.authStatus}), filargument: ${list.fileArgs ? "ja" : "nej"}` : "Ingen Google Drive-koppling hittades.");
+    lines.push(
+      srv
+        ? `Koppling: ${srv.server} (${srv.authStatus}), filargument: ${list.fileArgs ? "ja" : "nej"}`
+        : "Ingen Google Drive-koppling hittades.",
+    );
   } catch (e) {
     lines.push(`listTools: ${describe(e).message}`);
   }
@@ -345,7 +364,10 @@ export async function diagnose(): Promise<string> {
     try {
       const s = await schema(t);
       const args = Object.entries(s.props)
-        .map(([k, v]) => `${k}${s.required.includes(k) ? "*" : ""}: ${v.type ?? "?"}${v.description ? ` (${v.description.slice(0, 80)})` : ""}`)
+        .map(
+          ([k, v]) =>
+            `${k}${s.required.includes(k) ? "*" : ""}: ${v.type ?? "?"}${v.description ? ` (${v.description.slice(0, 80)})` : ""}`,
+        )
         .join("\n    ");
       lines.push(`${t}\n    ${args || "(inga argument)"}`);
     } catch (e) {

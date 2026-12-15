@@ -7,11 +7,9 @@ moduler som skiljer:
 | Webbappen | Artefakten | Fil |
 |---|---|---|
 | Claude API med egen nyckel | Claude på elevens eget konto (`sample`), ingen nyckel | `src/client.ts` |
-| IndexedDB i webbläsaren | Privat lagring i Claude-kontot (`db` + `user`), samma block på alla enheter | `src/kv.ts` |
-| Google Drive med eget klient-ID | Elevens Google Drive-koppling i Claude (`mcp`) | `src/drive.ts` |
-| Spara som fil (filväljare) | Claudes nedladdningsruta (`downloads`) | `src/localFile.ts` |
+| IndexedDB, mappar, Spara som fil, Google-inloggning | **Bara Google Drive**, via elevens Drive-koppling i Claude (`mcp`). Varje block är en fil `<namn>.themat.json`; listan i appen är de filerna | `src/kv.ts`, `src/drive.ts` |
 | `confirm()` / `prompt()` | Egna rutor på sidan | `src/platform.ts` |
-| Mappsynk, utskrift, kamera, rotera | Finns inte (fungerar inte i Claudes ram) | `src/folder.ts` |
+| Mappsynk, Spara-dialogen, Öppna fil, utskrift, kamera, rotera | Finns inte | `src/folder.ts` |
 
 ## Bygga och publicera
 
@@ -24,15 +22,22 @@ Innehållet i `dist/` publiceras som artefakt med alla filer (index.html och
 assets/). Artefakten deklarerar:
 
 ```json
-{ "sample": { "images": true }, "db": {}, "user": {}, "downloads": true,
+{ "sample": { "images": true },
   "mcp": { "servers": [{ "server": "Google Drive",
-    "tools": ["create_file", "search_files", "list_recent_files", "read_file_content", "download_file_content"] }] } }
+    "tools": ["search_files", "list_recent_files", "read_file_content", "create_file", "update_file", "trash_file"] }] } }
 ```
 
-## Google Drive
+## Google Drive är den enda lagringen
 
-Lägg till Google Drive under Inställningar → Kopplingar på claude.ai och logga
-in med skolkontot. Första gången Themat använder Drive frågar Claude om lov.
+Lägg till Google Drive under Inställningar → Kopplingar på claude.ai. Första
+gången Themat använder Drive frågar Claude om lov.
+
+- Blocket sparas automatiskt (högst var tredje sekund) genom att filen skrivs
+  över. "Sparat i Drive" / "Sparar…" / "Inte sparat" syns i verktygsraden.
+- Radera lägger filen i Drives papperskorg, där den finns i 30 dagar.
+- Äldre versioner: i Drive, Filinformation → Hantera versioner (30 dagar).
+- Ett block över ~900 kB (många stora bilder) kan bara sparas om kopplingen
+  tar emot filer som bilaga; annars visas ett fel.
 
 Kopplingens exakta argument läses från kopplingen när den används. Om något
 inte fungerar: ⚙ → **Visa Drive-kopplingens verktyg** visar vad kopplingen

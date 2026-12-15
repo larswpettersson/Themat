@@ -41,7 +41,10 @@ export async function askTutor(
   const sample = await cap("sample");
   if (!sample) throw new TutorError("Handledaren finns bara när Themat är öppen i Claude (appen eller claude.ai).");
   const limits = await sample.limits().catch(() => null);
-  if (!limits?.images) throw new TutorError("Den här vyn kan inte skicka bilder till Claude. Öppna Themat i Claude-appen eller på claude.ai.");
+  if (!limits?.images)
+    throw new TutorError(
+      "Den här vyn kan inte skicka bilder till Claude. Öppna Themat i Claude-appen eller på claude.ai.",
+    );
 
   const t0 = performance.now();
   const { main, overview, scale, offset } = await snapshot(page, opts.lasso, BUDGET);
@@ -80,7 +83,10 @@ export async function askTutor(
     throw new TutorError("Svaret gick inte att läsa. Försök igen.");
   }
   const t2 = performance.now();
-  console.info(`[handledare] bild ${Math.round(t1 - t0)} ms, Claude ${Math.round(t2 - t1)} ms. Läste:`, parsed.data.seen);
+  console.info(
+    `[handledare] bild ${Math.round(t1 - t0)} ms, Claude ${Math.round(t2 - t1)} ms. Läste:`,
+    parsed.data.seen,
+  );
 
   const toPage = (t: TutorReply["notes"][number]["target"]) => ({
     x: t.x / scale + offset.x,

@@ -1,15 +1,16 @@
 // Startar samma app som webbversionen; modulerna som skiljer byts ut i vite.config.ts.
 import "../../src/main.tsx";
 import { useStore } from "../../src/store";
-import { storageKind } from "./kv";
+import { onSaveState } from "./kv";
 
-void storageKind().then((kind) => {
-  if (kind === "konto") return;
-  useStore.getState().setNotice({
-    kind: "info",
-    message:
-      kind === "webbläsare"
-        ? "Blocken sparas bara i den här webbläsaren, inte i ditt Claude-konto."
-        : "Blocken sparas inte. Öppna Themat i Claude (appen eller claude.ai) för att spara dem.",
-  });
+// Fel mot Google Drive visas som ett meddelande högst upp (en gång per nytt fel).
+let shown = "";
+onSaveState((s) => {
+  if (s.kind !== "error") {
+    shown = "";
+    return;
+  }
+  if (s.message === shown) return;
+  shown = s.message;
+  useStore.getState().setNotice({ kind: "error", message: `Inte sparat i Google Drive. ${s.message}` });
 });

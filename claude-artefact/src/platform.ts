@@ -1,7 +1,10 @@
 // Artefaktversionen: confirm() och prompt() fungerar inte i Claudes ram, så
-// frågorna visas i en egen ruta på sidan.
+// frågorna visas i en egen ruta på sidan. Här finns också sparstatusen för
+// Google Drive, som är artefaktens enda lagring.
 
 export const ARTEFACT: boolean = true;
+
+export { SaveStatus } from "./SaveStatus";
 
 function dialog(message: string, input: string | null): Promise<string | null> {
   return new Promise((resolve) => {

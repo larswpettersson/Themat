@@ -7,27 +7,36 @@ declare global {
   interface Window {
     __mock: {
       sample: { prompt: string; images: number; opts: Record<string, unknown> }[];
-      db: Map<string, Record<string, unknown>>;
       mcp: { tool: string; input: Record<string, unknown> }[];
-      files: Map<string, { name: string; content: string }>;
-      downloads: { filename: string; size: number }[];
+      files: Record<string, { name: string; content: string; modified: string; trashed?: boolean }>;
+      driveDown?: boolean;
     };
   }
 }
 
+/** Låtsad window.claude. Drive-filerna sparas i sessionStorage, så att de finns kvar efter omladdning. */
 function installMock() {
-  const m: Window["__mock"] = { sample: [], db: new Map(), mcp: [], files: new Map(), downloads: [] };
+  const saved = JSON.parse(sessionStorage.getItem("mockFiles") ?? "{}");
+  const m: Window["__mock"] = { sample: [], mcp: [], files: saved, driveDown: sessionStorage.getItem("driveDown") === "1" };
   window.__mock = m;
+  const persist = () => sessionStorage.setItem("mockFiles", JSON.stringify(m.files));
+  let n = Object.keys(saved).length;
+  const fileProps = { fileId: { type: "string" } };
   const schemas: Record<string, unknown> = {
     create_file: {
       type: "object",
       properties: { title: { type: "string" }, mimeType: { type: "string" }, content: { type: "string" } },
       required: ["title"],
     },
+    update_file: {
+      type: "object",
+      properties: { ...fileProps, title: { type: "string" }, mimeType: { type: "string" }, content: { type: "string" } },
+      required: ["fileId"],
+    },
+    trash_file: { type: "object", properties: fileProps, required: ["fileId"] },
     search_files: { type: "object", properties: { query: { type: "string" } } },
     list_recent_files: { type: "object", properties: {} },
-    read_file_content: { type: "object", properties: { fileId: { type: "string" } }, required: ["fileId"] },
-    download_file_content: { type: "object", properties: { fileId: { type: "string" } } },
+    read_file_content: { type: "object", properties: fileProps, required: ["fileId"] },
   };
   const text = (v: unknown) => ({ content: [{ type: "text", text: JSON.stringify(v) }], payload: v });
   const caps: Record<string, unknown> = {
@@ -42,38 +51,43 @@ function installMock() {
         };
       },
     }),
-    user: { id: async () => "elev1" },
-    db: {
-      doc: (path: string) => ({
-        get: async () => ({ exists: m.db.has(path), data: () => m.db.get(path) }),
-        set: async (d: Record<string, unknown>) => void m.db.set(path, d),
-        delete: async () => void m.db.delete(path),
-      }),
-    },
-    downloads: {
-      save: async (r: { filename: string; data: string }) => {
-        m.downloads.push({ filename: r.filename, size: r.data.length });
-        return { status: "saved" };
-      },
-    },
     mcp: {
       listTools: async () => ({ servers: [{ server: "Google Drive", authStatus: "connected", tools: [] }], fileArgs: false }),
       describeTool: async (_s: string, tool: string) => ({ name: tool, description: "", inputSchema: schemas[tool] }),
       callTool: async (server: string, tool: string, input: Record<string, unknown>) => {
+        if (m.driveDown) throw { code: "server_not_connected", message: "" };
         if (server !== "Google Drive") throw { code: "server_not_connected", message: "" };
         m.mcp.push({ tool, input });
+        const now = new Date().toISOString();
         if (tool === "create_file") {
-          const id = `fil${m.files.size + 1}`;
-          m.files.set(id, { name: String(input.title), content: String(input.content ?? "") });
-          return text({ id, webViewLink: `https://drive.google.com/file/d/${id}/view` });
+          const id = `fil${++n}`;
+          m.files[id] = { name: String(input.title), content: String(input.content ?? ""), modified: now };
+          persist();
+          return text({ id, name: input.title });
+        }
+        if (tool === "update_file") {
+          const f = m.files[String(input.fileId)];
+          if (!f) throw { code: "tool_error", message: "File not found" };
+          if (input.title) f.name = String(input.title);
+          if (input.content !== undefined) f.content = String(input.content);
+          f.modified = now;
+          persist();
+          return text({ id: input.fileId });
+        }
+        if (tool === "trash_file") {
+          m.files[String(input.fileId)].trashed = true;
+          persist();
+          return text({ id: input.fileId, trashed: true });
         }
         if (tool === "search_files" || tool === "list_recent_files") {
           return text({
-            files: [...m.files].map(([id, f]) => ({ id, name: f.name, modifiedTime: "2026-12-15T08:00:00Z" })),
+            files: Object.entries(m.files)
+              .filter(([, f]) => !f.trashed)
+              .map(([id, f]) => ({ id, name: f.name, modifiedTime: f.modified })),
           });
         }
         if (tool === "read_file_content") {
-          const f = m.files.get(String(input.fileId));
+          const f = m.files[String(input.fileId)];
           if (!f) throw { code: "tool_error", message: "not found" };
           return { content: [{ type: "text", text: f.content }], payload: JSON.parse(f.content) };
         }
@@ -83,6 +97,9 @@ function installMock() {
   };
   window.claude = { use: async (name: string) => caps[name] ?? null };
 }
+
+const liveFiles = (page: Page) =>
+  page.evaluate(() => Object.entries(window.__mock.files).filter(([, f]) => !f.trashed).map(([id, f]) => ({ id, ...f })));
 
 async function draw(page: Page, from: [number, number], to: [number, number]) {
   const box = (await page.getByTestId("page").first().boundingBox())!;
@@ -116,84 +133,87 @@ test.describe("med Claude", () => {
     expect(calls[0].prompt).toContain('"student_regions":[{');
   });
 
-  test("A-UI-01: inga funktioner som inte fungerar i Claude visas", async ({ page }) => {
-    await expect(page.getByRole("button", { name: "Kamera" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Rotera" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Från Drive" })).toBeVisible();
+  test("A-UI-01: bara Google Drive som lagring, inga andra sparval", async ({ page }) => {
+    for (const name of ["Kamera", "Rotera", "Spara", "Öppna fil", "Från Drive"]) {
+      await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+    }
     await page.getByRole("button", { name: "Inställningar" }).click();
     const dlg = page.getByRole("dialog", { name: "Inställningar" });
     await expect(dlg.getByText("Claude API-nyckel")).toHaveCount(0);
     await expect(dlg.getByText("Google klient-ID")).toHaveCount(0);
+    await expect(dlg.getByRole("link", { name: "papperskorgen i Google Drive" })).toHaveAttribute(
+      "href",
+      "https://drive.google.com/drive/trash",
+    );
     await dlg.getByRole("button", { name: "Visa Drive-kopplingens verktyg" }).click();
-    await expect(page.getByTestId("drive-diagnostics")).toContainText("create_file");
-    await expect(page.getByTestId("drive-diagnostics")).toContainText("title*");
-    await dlg.getByRole("button", { name: "Avbryt" }).click();
-    await page.getByRole("button", { name: "Spara", exact: true }).click();
-    const save = page.getByRole("dialog", { name: "Spara" });
-    await expect(save.getByRole("button", { name: "Skriv ut / PDF" })).toHaveCount(0);
-    await expect(save.getByRole("button", { name: "Spara i Google Drive" })).toBeVisible();
+    await expect(page.getByTestId("drive-diagnostics")).toContainText("update_file");
+    await expect(page.getByTestId("drive-diagnostics")).toContainText("trash_file");
   });
 
-  test("A-STORE-01: blocken sparas privat i Claude-kontot och läses in igen", async ({ page }) => {
+  test("A-DRIVE-01: blocket sparas som en fil i Drive, skrivs över och läses in igen", async ({ page }) => {
     await draw(page, [100, 120], [300, 130]);
-    await expect
-      .poll(() => page.evaluate(() => [...window.__mock.db.keys()].sort()))
-      .toEqual(expect.arrayContaining(["data/users/elev1/kv_notebooks", expect.stringMatching(/^data\/users\/elev1\/kv_nb:/)]));
-    // Ny sida som läser samma db: blocket finns kvar.
-    const saved = await page.evaluate(() => [...window.__mock.db]);
-    await page.addInitScript((entries) => {
-      window.__mock.db = new Map(entries as [string, Record<string, unknown>][]);
-    }, saved);
-    await page.reload();
-    await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
-  });
+    await expect(page.getByTestId("save-status")).toHaveText("Sparat i Drive");
+    await expect.poll(async () => (await liveFiles(page)).length).toBe(1);
+    const [first] = await liveFiles(page);
+    expect(first.name).toBe("Mitt block.themat.json");
+    expect(JSON.parse(first.content).pages[0].elements).toHaveLength(1);
 
-  test("A-DLG-01: byt namn och radera med rutor på sidan i stället för webbläsarens", async ({ page }) => {
+    // Mer skrift: samma fil skrivs över, ingen ny skapas.
+    await draw(page, [100, 300], [300, 330]);
+    await expect
+      .poll(async () => JSON.parse((await liveFiles(page))[0].content).pages[0].elements.length, { timeout: 10_000 })
+      .toBe(2);
+    expect(await liveFiles(page)).toHaveLength(1);
+
+    // Byt namn: filen byter namn.
     await page.getByRole("button", { name: "Byt namn" }).click();
     const box = page.getByRole("textbox", { name: "Nytt namn på blocket:" });
     await box.fill("Ekvationer");
     await box.press("Enter");
+    await expect.poll(async () => (await liveFiles(page))[0].name, { timeout: 10_000 }).toBe("Ekvationer.themat.json");
+
+    // Ladda om: listan och blocket kommer från Drive.
+    await page.reload();
     await expect(page.getByRole("combobox").first()).toContainText("Ekvationer");
-    await page.getByRole("button", { name: "Radera block" }).click();
-    await page.getByRole("button", { name: "Avbryt" }).click();
-    await expect(page.getByRole("combobox").first()).toContainText("Ekvationer");
-    await page.getByRole("button", { name: "Radera block" }).click();
-    await page.getByRole("button", { name: "OK" }).click();
-    await expect(page.getByRole("combobox").first()).not.toContainText("Ekvationer");
+    await expect(page.locator('path[data-author="student"]')).toHaveCount(2);
+    // Ändring efter omladdning skriver över samma fil.
+    await draw(page, [100, 500], [300, 530]);
+    await expect
+      .poll(async () => JSON.parse((await liveFiles(page))[0].content).pages[0].elements.length, { timeout: 10_000 })
+      .toBe(3);
+    expect(await liveFiles(page)).toHaveLength(1);
   });
 
-  test("A-DRIVE-01: spara i Google Drive via kopplingen och öppna igen", async ({ page }) => {
+  test("A-DRIVE-02: radera lägger blocket i Drives papperskorg och visar var det finns", async ({ page }) => {
     await draw(page, [100, 120], [300, 130]);
-    await page.getByRole("button", { name: "Spara", exact: true }).click();
-    await page.getByRole("dialog", { name: "Spara" }).getByRole("button", { name: "Spara i Google Drive" }).click();
-    await expect(page.getByText(/Sparat i Google Drive/)).toBeVisible();
-    const created = await page.evaluate(() => window.__mock.mcp.filter((c) => c.tool === "create_file").map((c) => c.input));
-    expect(created[0].title).toMatch(/\.themat\.json$/);
-    expect(created[0].mimeType).toBe("application/json");
-    expect(JSON.parse(String(created[0].content)).pages).toHaveLength(1);
-
-    // Radera blocket här och hämta det från Drive.
+    await expect.poll(async () => (await liveFiles(page)).length).toBe(1);
+    await page.getByRole("button", { name: "Radera block" }).click();
+    await expect(page.getByText(/papperskorgen i Google Drive och kan hämtas tillbaka/)).toBeVisible();
+    await page.getByRole("button", { name: "Avbryt" }).click();
+    expect(await liveFiles(page)).toHaveLength(1);
     await page.getByRole("button", { name: "Radera block" }).click();
     await page.getByRole("button", { name: "OK" }).click();
+    await expect(page.getByRole("link", { name: "Öppna papperskorgen" })).toHaveAttribute(
+      "href",
+      "https://drive.google.com/drive/trash",
+    );
+    const trashed = await page.evaluate(() => window.__mock.mcp.filter((c) => c.tool === "trash_file"));
+    expect(trashed).toHaveLength(1);
     await expect(page.locator('path[data-author="student"]')).toHaveCount(0);
-    await page.getByRole("button", { name: "Från Drive" }).click();
-    const dlg = page.getByRole("dialog", { name: "Öppna från Google Drive" });
-    await dlg.getByRole("button", { name: /uppgift/ }).click();
-    await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
   });
 
-  test("A-FILE-01: spara som fil via Claudes nedladdning", async ({ page }) => {
-    await page.getByRole("button", { name: "Spara", exact: true }).click();
-    await page.getByRole("dialog", { name: "Spara" }).getByRole("button", { name: "Spara som fil" }).click();
-    await expect(page.getByText(/Sparade .*Öppna den igen/)).toBeVisible();
-    const d = await page.evaluate(() => window.__mock.downloads);
-    expect(d[0].filename).toMatch(/\.themat\.json$/);
+  test("A-DRIVE-03: utan Drive-koppling sägs det tydligt att inget sparas", async ({ page }) => {
+    await page.evaluate(() => sessionStorage.setItem("driveDown", "1"));
+    await page.reload();
+    await draw(page, [100, 120], [300, 130]);
+    await expect(page.getByText(/Inte sparat i Google Drive\. Google Drive är inte kopplat i Claude/)).toBeVisible();
+    await expect(page.getByTestId("save-status")).toHaveText("Inte sparat");
   });
 });
 
 test("A-NOCLAUDE-01: utanför Claude säger appen att inget sparas och handledaren saknas", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText(/Blocken sparas inte|bara i den här webbläsaren/)).toBeVisible();
+  await expect(page.getByText(/Inte sparat i Google Drive/)).toBeVisible();
   await page.getByRole("button", { name: "Fråga handledaren" }).click();
   await expect(page.getByText(/Handledaren finns bara när Themat är öppen i Claude/)).toBeVisible();
 });

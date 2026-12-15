@@ -10,7 +10,10 @@ export interface SampleError {
 export interface Sample {
   (input: string, opts?: Record<string, unknown>): Promise<{ text: string; truncated: boolean }>;
   json<T = unknown>(input: string, opts?: Record<string, unknown>): Promise<T>;
-  limits(): Promise<{ maxPromptBytes: number; images?: { maxCount: number; maxInputBytes: number; mediaTypes: string[] } }>;
+  limits(): Promise<{
+    maxPromptBytes: number;
+    images?: { maxCount: number; maxInputBytes: number; mediaTypes: string[] };
+  }>;
 }
 
 export interface DocSnap {
@@ -39,8 +42,16 @@ export interface McpError {
 }
 export interface Mcp {
   callTool(server: string, tool: string, input?: unknown, opts?: Record<string, unknown>): Promise<McpResult>;
-  listTools(server?: string): Promise<{ servers: { server: string; authStatus: string; tools: { name: string; description: string }[] }[]; fileArgs?: boolean }>;
-  describeTool(server: string, tool: string): Promise<{ name: string; description: string; inputSchema: unknown; outputSchema?: unknown }>;
+  listTools(
+    server?: string,
+  ): Promise<{
+    servers: { server: string; authStatus: string; tools: { name: string; description: string }[] }[];
+    fileArgs?: boolean;
+  }>;
+  describeTool(
+    server: string,
+    tool: string,
+  ): Promise<{ name: string; description: string; inputSchema: unknown; outputSchema?: unknown }>;
 }
 
 export interface Downloads {
