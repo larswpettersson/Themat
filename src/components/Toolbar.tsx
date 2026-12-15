@@ -235,13 +235,16 @@ export function Toolbar() {
         title="Spara som fil, i Google Docs, som PDF eller skriv ut"
         onClick={() => s.setSaveOpen(true)}
       />
-      <IconButton
-        icon={fullscreen ? Minimize : Maximize}
-        label={fullscreen ? "Lämna helskärm" : "Helskärm"}
-        title={fullscreen ? "Lämna helskärm" : "Helskärm (tangenten ovanför 5, eller F11)"}
-        active={fullscreen}
-        onClick={() => void toggleFullscreen()}
-      />
+      {/* Saknas t.ex. i Claude-appen på iPad: visa då ingen knapp som inte gör något. */}
+      {document.fullscreenEnabled !== false && (
+        <IconButton
+          icon={fullscreen ? Minimize : Maximize}
+          label={fullscreen ? "Lämna helskärm" : "Helskärm"}
+          title={fullscreen ? "Lämna helskärm" : "Helskärm (tangenten ovanför 5, eller F11)"}
+          active={fullscreen}
+          onClick={() => void toggleFullscreen()}
+        />
+      )}
       {!ARTEFACT && (
         <IconButton
           icon={RotateCw}

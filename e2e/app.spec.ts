@@ -705,3 +705,42 @@ test("K-PIE-02: långt tryck med pennan lämnar ingen prick när menyn öppnas e
   await pen("mouseReleased");
   await expect(strokes).toHaveCount(1);
 });
+
+test("K-PIE-03: långt tryck med pennan öppnar snabbmenyn även utan contextmenu (iPad)", async ({ page }) => {
+  const svg = page.getByTestId("page").first();
+  const box = (await svg.boundingBox())!;
+  const x = box.x + 300;
+  const y = box.y + 300;
+  const cdp = await page.context().newCDPSession(page);
+  const pen = (type: "mousePressed" | "mouseReleased" | "mouseMoved", dx = 0) =>
+    cdp.send("Input.dispatchMouseEvent", {
+      type,
+      x: x + dx,
+      y,
+      button: "left",
+      buttons: type === "mouseReleased" ? 0 : 1,
+      clickCount: 1,
+      pointerType: "pen",
+      force: 0.5,
+    });
+  // iPad skickar inget contextmenu: blockera det, så att bara appens egen mätning kan öppna menyn.
+  await page.evaluate(() => window.addEventListener("contextmenu", (e) => e.stopImmediatePropagation(), true));
+  await pen("mousePressed");
+  await pen("mouseMoved", 2);
+  const menu = page.getByRole("menu", { name: "Snabbmeny" });
+  await expect(menu).toBeVisible();
+  await pen("mouseReleased", 2);
+  await expect(menu).toBeVisible();
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  // Ett vanligt drag öppnar ingen meny, även om det tar tid.
+  await pen("mousePressed");
+  for (let i = 1; i <= 8; i++) {
+    await pen("mouseMoved", i * 12);
+    await page.waitForTimeout(100);
+  }
+  await pen("mouseReleased", 96);
+  await expect(menu).toHaveCount(0);
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
+});

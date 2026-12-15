@@ -261,6 +261,11 @@ function rulerHit(r: Ruler, lx: number, ly: number, isPen: boolean): RulerDrag |
 
 const KNOB_BASE = (Math.atan2(RULER_UI.knob.y, RULER_UI.knob.x) * 180) / Math.PI;
 
+/** Långt tryck (penna eller finger) öppnar snabbmenyn. iPad skickar inget
+ * contextmenu-event vid långt tryck, så appen mäter själv. */
+const LONG_PRESS_MS = 600;
+const LONG_PRESS_SLOP = 8;
+
 /** Minsta storlek på en inringning, i sidpixlar. */
 const MIN_LASSO = 20;
 
@@ -289,8 +294,15 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const edgeLine = useRef<{ a: number; b: number } | null>(null);
   /** Senaste lilla prick som ritades, ifall den egentligen var ett långt tryck för snabbmenyn. */
   const lastDot = useRef<{ id: string; at: number } | null>(null);
+  const longPress = useRef<{ id: number; x: number; y: number; timer: number } | null>(null);
 
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(raf.current);
+      if (longPress.current) clearTimeout(longPress.current.timer);
+    },
+    [],
+  );
 
   const toPage = (e: { clientX: number; clientY: number }): [number, number] => {
     const r = svgRef.current!.getBoundingClientRect();
@@ -314,6 +326,41 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     svg.addEventListener("wheel", onWheel, { passive: false });
     return () => svg.removeEventListener("wheel", onWheel);
   });
+
+  /** Avbryt det som pågår (drag, lasso, flytt) utan att spara något. */
+  const abortGesture = () => {
+    activePointer.current = null;
+    fingerScroll.current = null;
+    livePoints.current = [];
+    lassoPoints.current = [];
+    moveDrag.current = null;
+    edgeLine.current = null;
+    cancelAnimationFrame(raf.current);
+    raf.current = 0;
+    setLive(null);
+    setLiveLasso(null);
+  };
+
+  const cancelLongPress = () => {
+    if (longPress.current) clearTimeout(longPress.current.timer);
+    longPress.current = null;
+  };
+
+  const startLongPress = (e: React.PointerEvent) => {
+    cancelLongPress();
+    if (e.pointerType !== "pen" && e.pointerType !== "touch") return;
+    const { pointerId, clientX, clientY } = e;
+    longPress.current = {
+      id: pointerId,
+      x: clientX,
+      y: clientY,
+      timer: window.setTimeout(() => {
+        longPress.current = null;
+        abortGesture();
+        useStore.getState().openPie(clientX, clientY);
+      }, LONG_PRESS_MS),
+    };
+  };
 
   /** Linjalen tar emot fingrar (och musen) som landar på den. true = hanterat. */
   const rulerDown = (e: React.PointerEvent<SVGSVGElement>): boolean => {
@@ -402,6 +449,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (e.pointerType === "touch" && s.penSeen) {
       svgRef.current!.setPointerCapture(e.pointerId);
       fingerScroll.current = { id: e.pointerId, y: e.clientY };
+      startLongPress(e);
       return;
     }
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -428,6 +476,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       }
       s.clearSelection();
     }
+    if (tool === "pen" || tool === "lasso" || tool === "lassoSelect") startLongPress(e);
     if (tool === "lasso" || tool === "lassoSelect") {
       lassoPoints.current = [[x, y]];
       setLiveLasso(lassoPoints.current);
@@ -449,6 +498,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   };
 
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const lp = longPress.current;
+    if (lp && lp.id === e.pointerId && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > LONG_PRESS_SLOP) cancelLongPress();
     if (rulerMove(e)) return;
     const fs = fingerScroll.current;
     if (fs && fs.id === e.pointerId) {
@@ -504,6 +555,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   };
 
   const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (longPress.current?.id === e.pointerId) cancelLongPress();
     if (rulerUp(e)) return;
     if (fingerScroll.current?.id === e.pointerId) {
       fingerScroll.current = null;
@@ -557,15 +609,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     const dot = lastDot.current;
     lastDot.current = null;
     if (dot && Date.now() - dot.at < 1500) useStore.getState().discardStroke(dot.id);
-    activePointer.current = null;
-    livePoints.current = [];
-    lassoPoints.current = [];
-    moveDrag.current = null;
-    edgeLine.current = null;
-    cancelAnimationFrame(raf.current);
-    raf.current = 0;
-    setLive(null);
-    setLiveLasso(null);
+    cancelLongPress();
+    abortGesture();
     useStore.getState().openPie(e.clientX, e.clientY);
   };
   const selBox = selection ? selectionBox(elements, selection.ids) : null;
