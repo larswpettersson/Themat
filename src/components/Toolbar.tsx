@@ -18,8 +18,10 @@ import {
   Save,
   Settings,
   Redo2,
+  Ruler,
   Undo2,
 } from "lucide-react";
+import { toggleRulerOnActivePage } from "./rulerToggle";
 import { useRef, type ReactNode } from "react";
 import { readAsDataUrl } from "../images";
 import { toggleFullscreen, useIsFullscreen } from "../fullscreen";
@@ -161,6 +163,13 @@ export function Toolbar() {
         icon={LassoSelect}
         label="Markera med lasso"
         title="Ring in dina drag för att flytta eller ta bort dem"
+      />
+      <IconButton
+        icon={Ruler}
+        label="Linjal"
+        title="Linjal: flytta med ett finger, rotera med två. Rita längs kanten för raka streck."
+        active={!!s.ruler}
+        onClick={toggleRulerOnActivePage}
       />
       <IconButton icon={Undo2} label="Ångra" title="Ångra (Ctrl+Z)" onClick={s.undo} disabled={s.history.length === 0} />
       <IconButton

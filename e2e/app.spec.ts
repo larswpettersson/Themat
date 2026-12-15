@@ -573,3 +573,97 @@ test("K-FS-01: Helskärm-knappen slår på och av helskärm", async ({ page }) =
   await page.getByRole("button", { name: "Lämna helskärm" }).click();
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
 });
+
+test("K-RULER-01: linjalen ritar raka streck, hela och korta, och flyttas med musen", async ({ page }) => {
+  await page.getByRole("button", { name: "Linjal" }).click();
+  const ruler = page.getByTestId("ruler");
+  await expect(ruler).toBeVisible();
+  await expect(page.getByTestId("ruler-angle")).toHaveText("0°");
+  const strokes = page.locator('path[data-author="student"]');
+
+  // Hel linje: ett streck över hela sidan.
+  await ruler.getByRole("button", { name: "Rita ett streck längs hela linjalen" }).click();
+  await expect(strokes).toHaveCount(1);
+  const svg = page.getByTestId("page").first();
+  const box = (await svg.boundingBox())!;
+  const full = (await strokes.first().boundingBox())!;
+  expect(full.width).toBeGreaterThan(box.width * 0.97);
+  expect(full.height).toBeLessThan(8);
+
+  // Ett snett handritat drag nära kanten blir rakt längs kanten.
+  const k = box.width / 794;
+  const edgeY = await ruler.evaluate((g) => (g as SVGGElement).getBoundingClientRect().top);
+  const startY = (edgeY - box.y) / k - 12;
+  await draw(page, [150, startY], [400, startY - 15]);
+  await expect(strokes).toHaveCount(2);
+  const edge = (await strokes.nth(1).boundingBox())!;
+  expect(edge.height).toBeLessThan(8);
+  expect(edge.width).toBeGreaterThan(240 * k);
+
+  // Kort linje: dra ut högra handtaget och rita.
+  await ruler.getByRole("button", { name: /Lägg ett kort streck/ }).click();
+  const grips = page.getByTestId("ruler-seg").locator("circle.ruler-grip");
+  const g = (await grips.nth(1).boundingBox())!;
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(g.x + g.width / 2 + 100, g.y + g.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await ruler.getByRole("button", { name: "Rita det korta strecket" }).click();
+  await expect(strokes).toHaveCount(3);
+  const short = (await strokes.nth(2).boundingBox())!;
+  expect(short.width).toBeGreaterThan(240 * k);
+  expect(short.width).toBeLessThan(box.width * 0.6);
+
+  // Dra i bandet flyttar linjalen; vredet roterar den.
+  const band = (await ruler.locator(".ruler-band").boundingBox())!;
+  const before = await ruler.getAttribute("transform");
+  const y0 = edgeY + 30 * k;
+  await page.mouse.move(box.x + 720 * k, y0);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 720 * k, y0 + 80, { steps: 5 });
+  await page.mouse.up();
+  expect(await ruler.getAttribute("transform")).not.toBe(before);
+  expect(band.width).toBeGreaterThan(0);
+  await expect(strokes).toHaveCount(3);
+  const knob = (await ruler.locator(".ruler-knob circle").boundingBox())!;
+  const kx = knob.x + knob.width / 2;
+  const ky = knob.y + knob.height / 2;
+  await page.mouse.move(kx, ky);
+  await page.mouse.down();
+  await page.mouse.move(kx + 40, ky + 120, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByTestId("ruler-angle")).not.toHaveText("0°");
+
+  // Stäng.
+  await ruler.getByRole("button", { name: "Stäng linjalen" }).click();
+  await expect(ruler).toHaveCount(0);
+});
+
+test("K-RULER-02: två fingrar flyttar och roterar linjalen utan att rita", async ({ page }) => {
+  await page.getByRole("button", { name: "Linjal" }).click();
+  const ruler = page.getByTestId("ruler");
+  const svg = page.getByTestId("page").first();
+  const box = (await svg.boundingBox())!;
+  const k = box.width / 794;
+  const top = await ruler.evaluate((g) => (g as SVGGElement).getBoundingClientRect().top);
+  const y = top + 25 * k;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: string, pts: [number, number][]) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: pts.map(([x, yy], id) => ({ x, y: yy, id, radiusX: 4, radiusY: 4, force: 1 })),
+    });
+  // Två fingrar på bandet, ena fingret vrids runt det andra.
+  const a: [number, number] = [box.x + 300 * k, y];
+  await touch("touchStart", [a, [box.x + 500 * k, y]]);
+  for (let i = 1; i <= 10; i++) {
+    const t = (i / 10) * (Math.PI / 6); // 30°
+    await touch("touchMove", [a, [a[0] + 200 * k * Math.cos(t), a[1] + 200 * k * Math.sin(t)]]);
+  }
+  await touch("touchEnd", []);
+  const angle = Number(await ruler.getAttribute("data-angle"));
+  expect(angle).toBeGreaterThanOrEqual(27);
+  expect(angle).toBeLessThanOrEqual(33);
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(0);
+  await expect(page.getByRole("menu", { name: "Snabbmeny" })).toHaveCount(0);
+});

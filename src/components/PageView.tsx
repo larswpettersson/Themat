@@ -4,6 +4,19 @@ import { markupPath } from "../hints/markup";
 import { strokePath } from "../ink";
 import { useStore } from "../store";
 import {
+  clampCenter,
+  edgeOffset,
+  edgeStroke,
+  onBand,
+  snapAngle,
+  snapsToEdge,
+  SNAP_INSIDE,
+  toLocal,
+  RULER_UI,
+  type Ruler,
+} from "../ruler";
+import { RulerView } from "./RulerView";
+import {
   GRID,
   GRID_COLOR,
   GRID_WIDTH,
@@ -204,6 +217,30 @@ function selectionBox(elements: El[], ids: string[]): Box | null {
   return box;
 }
 
+type RulerDrag =
+  | { kind: "gesture"; raw: number }
+  | { kind: "knob" }
+  | { kind: "seg"; which: "a" | "b" | "both"; startX: number; orig: { a: number; b: number } };
+
+/** Vad på linjalen träffas vid (lx, ly)? null: inget (då ritar man som vanligt). */
+function rulerHit(r: Ruler, lx: number, ly: number, isPen: boolean): RulerDrag | null {
+  const k = RULER_UI.knob;
+  if (Math.hypot(lx - k.x, ly - k.y) <= k.r) return { kind: "knob" };
+  const seg = r.seg;
+  const g = RULER_UI.grip;
+  if (seg && Math.abs(ly - g.y) <= g.r) {
+    const orig = { ...seg };
+    if (Math.abs(lx - seg.a) <= g.r) return { kind: "seg", which: "a", startX: lx, orig };
+    if (Math.abs(lx - seg.b) <= g.r) return { kind: "seg", which: "b", startX: lx, orig };
+    if (lx > Math.min(seg.a, seg.b) && lx < Math.max(seg.a, seg.b)) return { kind: "seg", which: "both", startX: lx, orig };
+  }
+  // Pennan nära kanten ritar (låst till kanten); längre in på bandet flyttar den linjalen.
+  if (onBand(lx, ly) && !(isPen && ly <= SNAP_INSIDE)) return { kind: "gesture", raw: r.angle };
+  return null;
+}
+
+const KNOB_BASE = (Math.atan2(RULER_UI.knob.y, RULER_UI.knob.x) * 180) / Math.PI;
+
 /** Minsta storlek på en inringning, i sidpixlar. */
 const MIN_LASSO = 20;
 
@@ -225,16 +262,118 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const livePressure = useRef(false);
   const raf = useRef(0);
   const fingerScroll = useRef<{ id: number; y: number } | null>(null);
+  const ruler = useStore((s) => (s.ruler?.pageIndex === index ? s.ruler : null));
+  const rulerPtrs = useRef(new Map<number, [number, number]>());
+  const rulerDrag = useRef<RulerDrag | null>(null);
+  /** Pågående drag längs linjalens kant: start och slut längs kanten. */
+  const edgeLine = useRef<{ a: number; b: number } | null>(null);
 
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
+
 
   const toPage = (e: { clientX: number; clientY: number }): [number, number] => {
     const r = svgRef.current!.getBoundingClientRect();
     return [((e.clientX - r.left) * PAGE_W) / r.width, ((e.clientY - r.top) * PAGE_H) / r.height];
   };
 
+  // Mushjulet över linjalen roterar den (1° per steg, 15° med Shift).
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onWheel = (e: WheelEvent) => {
+      const s = useStore.getState();
+      const r = s.ruler;
+      if (!r || r.pageIndex !== index) return;
+      const [lx, ly] = toLocal(r, ...toPage(e));
+      if (!onBand(lx, ly)) return;
+      e.preventDefault();
+      const step = (e.shiftKey ? 15 : 1) * Math.sign(e.deltaY || e.deltaX);
+      s.moveRuler({ angle: (((r.angle + step) % 360) + 360) % 360 });
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onWheel);
+  });
+
+  /** Linjalen tar emot fingrar (och musen) som landar på den. true = hanterat. */
+  const rulerDown = (e: React.PointerEvent<SVGSVGElement>): boolean => {
+    const r = useStore.getState().ruler;
+    if (!r || r.pageIndex !== index) return false;
+    if (e.pointerType === "mouse" && e.button !== 0) return false;
+    const p = toPage(e);
+    // Ett andra finger under en pågående gest får landa var som helst.
+    if (e.pointerType !== "pen" && rulerDrag.current?.kind === "gesture" && rulerPtrs.current.size > 0) {
+      svgRef.current!.setPointerCapture(e.pointerId);
+      rulerPtrs.current.set(e.pointerId, p);
+      return true;
+    }
+    // Pennan ritar medan den skriver: handflatan ska inte flytta linjalen.
+    if (activePointer.current !== null) return false;
+    const [lx, ly] = toLocal(r, p[0], p[1]);
+    const hit = rulerHit(r, lx, ly, e.pointerType === "pen");
+    if (!hit) return false;
+    svgRef.current!.setPointerCapture(e.pointerId);
+    rulerPtrs.current.clear();
+    rulerPtrs.current.set(e.pointerId, p);
+    rulerDrag.current = hit;
+    return true;
+  };
+
+  const rulerMove = (e: React.PointerEvent<SVGSVGElement>): boolean => {
+    const drag = rulerDrag.current;
+    const prev = rulerPtrs.current.get(e.pointerId);
+    if (!drag || !prev) return false;
+    const s = useStore.getState();
+    const r = s.ruler;
+    if (!r) return true;
+    const p = toPage(e);
+    if (drag.kind === "knob") {
+      const deg = (Math.atan2(p[1] - r.cy, p[0] - r.cx) * 180) / Math.PI - KNOB_BASE;
+      s.moveRuler({ angle: snapAngle(deg) });
+    } else if (drag.kind === "seg") {
+      const d = toLocal(r, p[0], p[1])[0] - drag.startX;
+      const { a, b } = drag.orig;
+      s.moveRuler({
+        seg: drag.which === "a" ? { a: a + d, b } : drag.which === "b" ? { a, b: b + d } : { a: a + d, b: b + d },
+      });
+    } else {
+      const ids = [...rulerPtrs.current.keys()];
+      if (ids.length === 1) {
+        const [cx, cy] = clampCenter(r.cx + p[0] - prev[0], r.cy + p[1] - prev[1]);
+        s.moveRuler({ cx, cy });
+      } else {
+        // Två fingrar: flytta med mittpunkten och rotera med vinkeln mellan dem.
+        const other = rulerPtrs.current.get(ids.find((id) => id !== e.pointerId)!)!;
+        const a0 = Math.atan2(prev[1] - other[1], prev[0] - other[0]);
+        const a1 = Math.atan2(p[1] - other[1], p[0] - other[0]);
+        let dt = a1 - a0;
+        if (dt > Math.PI) dt -= 2 * Math.PI;
+        if (dt < -Math.PI) dt += 2 * Math.PI;
+        const m0 = [(prev[0] + other[0]) / 2, (prev[1] + other[1]) / 2];
+        const m1 = [(p[0] + other[0]) / 2, (p[1] + other[1]) / 2];
+        const vx = r.cx - m0[0];
+        const vy = r.cy - m0[1];
+        const c = Math.cos(dt);
+        const sn = Math.sin(dt);
+        const [cx, cy] = clampCenter(m1[0] + vx * c - vy * sn, m1[1] + vx * sn + vy * c);
+        drag.raw += (dt * 180) / Math.PI;
+        s.moveRuler({ cx, cy, angle: snapAngle(drag.raw) });
+      }
+    }
+    rulerPtrs.current.set(e.pointerId, p);
+    return true;
+  };
+
+  const rulerUp = (e: React.PointerEvent<SVGSVGElement>): boolean => {
+    if (!rulerPtrs.current.has(e.pointerId)) return false;
+    rulerPtrs.current.delete(e.pointerId);
+    if (rulerPtrs.current.size === 0) rulerDrag.current = null;
+    else if (rulerDrag.current?.kind === "gesture") rulerDrag.current.raw = useStore.getState().ruler?.angle ?? 0;
+    return true;
+  };
+
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const s = useStore.getState();
+    if (rulerDown(e)) return;
     if (tool === "pan") return;
     if (e.pointerType === "pen") s.setPenSeen();
     // När en penna har använts ritar fingrar inte längre (handflatsskydd),
@@ -271,6 +410,13 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (tool === "lasso" || tool === "lassoSelect") {
       lassoPoints.current = [[x, y]];
       setLiveLasso(lassoPoints.current);
+    } else if (tool === "pen" && ruler && snapsToEdge(toLocal(ruler, x, y)[1], e.pointerType === "pen")) {
+      // Börjar nära linjalens kant: strecket låses till kanten.
+      const lx = toLocal(ruler, x, y)[0];
+      edgeLine.current = { a: lx, b: lx };
+      livePressure.current = true;
+      livePoints.current = edgeStroke(ruler, lx, lx, edgeOffset(s.penSize));
+      setLive({ points: livePoints.current, pressure: true });
     } else if (tool === "pen") {
       livePressure.current = e.pointerType === "pen" && e.pressure > 0;
       livePoints.current = [[x, y, livePressure.current ? e.pressure : 0.5]];
@@ -282,6 +428,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   };
 
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (rulerMove(e)) return;
     const fs = fingerScroll.current;
     if (fs && fs.id === e.pointerId) {
       window.scrollBy(0, fs.y - e.clientY);
@@ -304,6 +451,19 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
           setLiveLasso(lassoPoints.current.slice());
         });
       }
+    } else if (tool === "pen" && edgeLine.current) {
+      const r = useStore.getState().ruler;
+      if (r) {
+        const [x, y] = toPage(e);
+        edgeLine.current.b = toLocal(r, x, y)[0];
+        livePoints.current = edgeStroke(r, edgeLine.current.a, edgeLine.current.b, edgeOffset(penSize));
+      }
+      if (!raf.current) {
+        raf.current = requestAnimationFrame(() => {
+          raf.current = 0;
+          setLive({ points: livePoints.current.slice(), pressure: true });
+        });
+      }
     } else if (tool === "pen") {
       for (const ev of events.length ? events : [e.nativeEvent]) {
         const [x, y] = toPage(ev);
@@ -323,13 +483,18 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   };
 
   const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (rulerUp(e)) return;
     if (fingerScroll.current?.id === e.pointerId) {
       fingerScroll.current = null;
       return;
     }
     if (activePointer.current !== e.pointerId) return;
     activePointer.current = null;
-    if (tool === "pen" && livePoints.current.length) {
+    const edge = edgeLine.current;
+    edgeLine.current = null;
+    if (tool === "pen" && edge) {
+      if (Math.abs(edge.b - edge.a) >= 2) useStore.getState().addStroke(index, livePoints.current, true);
+    } else if (tool === "pen" && livePoints.current.length) {
       useStore.getState().addStroke(index, livePoints.current, livePressure.current);
     }
     if (moveDrag.current) {
@@ -359,10 +524,13 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   // Långt tryck med pennan, pennans knapp eller högerklick: snabbmenyn i stället för webbläsarens meny.
   const onContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
+    // Långt tryck med fingret på linjalen ska inte öppna menyn.
+    if (rulerDrag.current) return;
     activePointer.current = null;
     livePoints.current = [];
     lassoPoints.current = [];
     moveDrag.current = null;
+    edgeLine.current = null;
     cancelAnimationFrame(raf.current);
     raf.current = 0;
     setLive(null);
@@ -436,6 +604,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         )}
         {pendingLasso && <LassoPath points={pendingLasso.points} closed />}
         {liveLasso && <LassoPath points={liveLasso} closed={false} color={tool === "lassoSelect" ? "#2563eb" : LASSO_COLOR} />}
+        {ruler && <RulerView ruler={ruler} penColor={penColor} penSize={penSize} />}
         {live && <LiveStroke points={live.points} color={penColor} size={penSize} pressure={live.pressure} />}
       </svg>
       <button

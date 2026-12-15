@@ -1,4 +1,5 @@
-import { Eraser, LassoSelect, MousePointer2, Redo2, Undo2 } from "lucide-react";
+import { Eraser, LassoSelect, MousePointer2, Redo2, Ruler, Undo2 } from "lucide-react";
+import { toggleRulerOnActivePage } from "./rulerToggle";
 import { useEffect, useState, type ReactNode } from "react";
 import { useStore } from "../store";
 import { PEN_COLORS } from "../penColors";
@@ -60,6 +61,7 @@ function Pie({ x, y }: { x: number; y: number }) {
       disabled: s.tutor.kind === "thinking",
       run: () => s.setTool("lasso"),
     },
+    { key: "ruler", label: "Linjal", content: <Ruler size={22} />, active: !!s.ruler, run: toggleRulerOnActivePage },
     { key: "redo", label: "Gör om", content: <Redo2 size={22} />, active: false, disabled: s.future.length === 0, run: s.redo },
     { key: "undo", label: "Ångra", content: <Undo2 size={22} />, active: false, disabled: s.history.length === 0, run: s.undo },
   ];

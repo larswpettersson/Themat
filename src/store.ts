@@ -6,6 +6,7 @@ import { fileName, yymmdd } from "./google/fileName";
 import { layoutNotes } from "./tutor/layout";
 import type { Effort } from "./tutor/prompt";
 import * as folder from "./folder";
+import { clipToPage, edgeOffset, edgeStroke, MM, type Ruler } from "./ruler";
 import {
   PAGE_H,
   PAGE_W,
@@ -85,6 +86,8 @@ interface State {
   selection: { pageIndex: number; ids: string[] } | null;
   /** Snabbmenyn (cirkelmeny) vid långt tryck eller högerklick, i skärmkoordinater. */
   pie: { x: number; y: number } | null;
+  /** Linjalen, om den ligger framme. */
+  ruler: Ruler | null;
 
   tool: Tool;
   /** Verktyget som gäller igen när lasso-frågan är skickad. */
@@ -135,6 +138,14 @@ interface State {
   deleteSelection(): void;
   clearSelection(): void;
   openPie(x: number, y: number): void;
+  /** Lägg fram linjalen på sidan (mitt i det som syns), eller ta bort den. */
+  toggleRuler(pageIndex: number, cy: number): void;
+  moveRuler(r: Partial<Ruler>): void;
+  /** Rita ett streck längs hela kanten, från sidkant till sidkant. */
+  rulerFullLine(): void;
+  /** Börja mäta upp ett kort streck med handtag. */
+  rulerStartSeg(): void;
+  rulerCommitSeg(): void;
   closePie(): void;
 
   addStroke(pageIndex: number, points: Pt[], pressure: boolean): void;
@@ -198,6 +209,7 @@ export const useStore = create<State>()((set, get) => ({
   future: [],
   selection: null,
   pie: null,
+  ruler: null,
   tool: "pen",
   prevTool: "pen",
   lasso: null,
@@ -256,7 +268,16 @@ export const useStore = create<State>()((set, get) => ({
   async openNotebook(id) {
     const nb = (await idbGet(nbKey(id))) as Notebook | undefined;
     if (!nb) return;
-    set({ notebook: nb, history: [], future: [], selection: null, selectedId: null, activePage: 0, tutor: { kind: "idle" } });
+    set({
+      notebook: nb,
+      history: [],
+      future: [],
+      selection: null,
+      selectedId: null,
+      activePage: 0,
+      ruler: null,
+      tutor: { kind: "idle" },
+    });
   },
 
   createNotebook() {
@@ -270,6 +291,7 @@ export const useStore = create<State>()((set, get) => ({
       selection: null,
       selectedId: null,
       activePage: 0,
+      ruler: null,
     }));
   },
 
@@ -317,7 +339,13 @@ export const useStore = create<State>()((set, get) => ({
     if (!nb || !nb.pages[i]) return;
     get().checkpoint();
     const pages = nb.pages.length === 1 ? [newPage()] : nb.pages.filter((_, j) => j !== i);
-    set({ notebook: withPages(nb, pages), selectedId: null, activePage: Math.min(get().activePage, pages.length - 1) });
+    const r = get().ruler;
+    set({
+      notebook: withPages(nb, pages),
+      selectedId: null,
+      activePage: Math.min(get().activePage, pages.length - 1),
+      ruler: r && (r.pageIndex === i || r.pageIndex >= pages.length) ? null : r && r.pageIndex > i ? { ...r, pageIndex: r.pageIndex - 1 } : r,
+    });
   },
 
   addPage() {
@@ -408,6 +436,36 @@ export const useStore = create<State>()((set, get) => ({
     if (get().selection) set({ selection: null });
   },
   openPie: (x, y) => set({ pie: { x, y } }),
+
+  toggleRuler(pageIndex, cy) {
+    const r = get().ruler;
+    if (r && r.pageIndex === pageIndex) set({ ruler: null });
+    else set({ ruler: { pageIndex, cx: PAGE_W / 2, cy, angle: 0, seg: null } });
+  },
+  moveRuler(patch) {
+    const r = get().ruler;
+    if (r) set({ ruler: { ...r, ...patch } });
+  },
+  rulerFullLine() {
+    const { ruler, penSize } = get();
+    if (!ruler) return;
+    const off = edgeOffset(penSize);
+    const span = clipToPage(ruler, off);
+    if (!span) return;
+    get().addStroke(ruler.pageIndex, edgeStroke(ruler, span[0], span[1], off), true);
+  },
+  rulerStartSeg() {
+    const r = get().ruler;
+    if (r) set({ ruler: { ...r, seg: r.seg ?? { a: -20 * MM, b: 20 * MM } } });
+  },
+  rulerCommitSeg() {
+    const { ruler, penSize } = get();
+    if (!ruler?.seg) return;
+    const { a, b } = ruler.seg;
+    set({ ruler: { ...ruler, seg: null } });
+    if (Math.abs(b - a) < 2) return;
+    get().addStroke(ruler.pageIndex, edgeStroke(ruler, a, b, edgeOffset(penSize)), true);
+  },
   closePie: () => set({ pie: null }),
 
   // Motsvarar tldraws "beforeCreate"-krok: elevens drag kan bara skapas här,

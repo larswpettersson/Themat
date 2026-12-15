@@ -32,7 +32,8 @@ Saker att kontrollera på en skol-Chromebook:
 | Markera | Flytta och ändra storlek på uppgiftsbilder. Klicka på ett tips för att dämpa det, × tar bort det. |
 | Markera med lasso | Ring in dina drag (och uppgiftsbilder) för att flytta dem, eller ta bort dem med × eller Delete. |
 | Ångra / Gör om | Ctrl+Z och Ctrl+Shift+Z (eller Ctrl+Y). |
-| Snabbmeny | Långt tryck med pennan, pennans knapp eller högerklick öppnar en cirkelmeny med färgerna, sudd, markera, lasso-markering, lasso-fråga, ångra och gör om. Dra mot ett val och lyft pennan, eller tryck på valet. |
+| Linjal | Lägger fram en linjal (cm och mm) som går ut till sidans kanter. Flytta den med ett finger, rotera med två (eller med vredet/mushjulet); den fastnar vid 0°, 45° och 90°. Börja ett drag nära kanten så blir strecket rakt längs den. **Hel linje** ritar ett streck från kant till kant, **Kort linje** lägger ett streck med två handtag som du flyttar och drar ut, sedan **Rita**. Strecken är vanliga drag (Ångra och Sudd fungerar). |
+| Snabbmeny | Långt tryck med pennan, pennans knapp eller högerklick öppnar en cirkelmeny med färgerna, sudd, markera, lasso-markering, lasso-fråga, linjal, ångra och gör om. Dra mot ett val och lyft pennan, eller tryck på valet. |
 | Bläddra | Scrolla med fingret. Mushjul och styrplatta fungerar alltid. När en penna (stylus) har använts scrollar fingret även i pennläget, medan pennan skriver. |
 | Infoga uppgift / Ctrl+V / dra in | Lägger in en bild på uppgiften. Du beskär den först. Bilden är låst, så du kan skriva rakt på den. |
 | Kamera | Öppnar kameran i appen. *Byt kamera* växlar mellan fram- och bakkamera. Tillåt kameran i webbläsaren första gången. |
@@ -132,6 +133,7 @@ Ritytan är byggd med [perfect-freehand](https://github.com/steveruizok/perfect-
 | K-SET-02 | Valet Snabb/Mellan/Noggrann skickas som effort | e2e |
 | K-EDIT-02 | Gör om tar tillbaka det som ångrats | e2e |
 | K-PIE-01 | Snabbmenyn öppnas med högerklick/långt tryck, väljer med en gest eller ett tryck, Esc stänger | e2e |
+| K-RULER-01/02 | Linjalen ritar hela och korta raka streck, låser drag till kanten, flyttas, roteras med vred och två fingrar | e2e + enhet |
 | K-LSEL-01 | Lasso-markering flyttar och tar bort drag, Ångra tar tillbaka | e2e |
 | K-LASSO-01 | Lasso-frågan skickar fokus och vilka regioner som är inringade, och pennan väljs igen | e2e + enhet |
 | K-ROT-01 | Rotera vrider skärmen eller visar kortkommandot | e2e |

@@ -235,3 +235,47 @@ describe("mappnamn", () => {
     expect(dirName("")).toBe("block");
   });
 });
+
+describe("linjal", async () => {
+  const { clipToPage, edgeStroke, snapAngle, shownAngle, snapsToEdge, toLocal, toPageXY } = await import("./ruler");
+  const r = { cx: 400, cy: 500, angle: 30 };
+
+  it("räknar fram och tillbaka mellan sidans och linjalens koordinater", () => {
+    const [x, y] = toPageXY(r, 120, -7);
+    const [lx, ly] = toLocal(r, x, y);
+    expect(lx).toBeCloseTo(120);
+    expect(ly).toBeCloseTo(-7);
+  });
+
+  it("fastnar vid 0/45/90° bara när vinkeln är nära", () => {
+    expect(snapAngle(88)).toBe(90);
+    expect(snapAngle(-1)).toBe(0);
+    expect(snapAngle(46.5)).toBe(45);
+    expect(snapAngle(30)).toBe(30);
+    expect(shownAngle(200)).toBe(20);
+  });
+
+  it("en hel linje går från sidkant till sidkant", () => {
+    const span = clipToPage({ cx: 400, cy: 500, angle: 0 }, -2)!;
+    const pts = edgeStroke({ cx: 400, cy: 500, angle: 0 }, span[0], span[1], -2);
+    expect(pts[0][0]).toBeCloseTo(0);
+    expect(pts.at(-1)![0]).toBeCloseTo(PAGE_W);
+    expect(pts.every((p) => Math.abs(p[1] - 498) < 1e-9)).toBe(true);
+    // Snett: ändpunkterna ligger på sidans kant.
+    const s2 = clipToPage(r, -2)!;
+    for (const t of s2) {
+      const [x, y] = toPageXY(r, t, -2);
+      const onEdge = [x, y, PAGE_W - x, PAGE_H - y].some((d) => Math.abs(d) < 1e-6);
+      expect(onEdge).toBe(true);
+    }
+    // Linjen utanför sidan: inget streck.
+    expect(clipToPage({ cx: 400, cy: -50, angle: 0 }, -2)).toBeNull();
+  });
+
+  it("drag nära kanten låses, längre bort inte", () => {
+    expect(snapsToEdge(-10, false)).toBe(true);
+    expect(snapsToEdge(-40, false)).toBe(false);
+    expect(snapsToEdge(8, true)).toBe(true);
+    expect(snapsToEdge(8, false)).toBe(false);
+  });
+});
