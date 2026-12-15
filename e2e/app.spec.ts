@@ -129,8 +129,11 @@ test("K-LASSO-01: lasso-frågan skickar bara det inringade som fokus och återg�
   const parsed = JSON.parse(body) as { messages: { content: { type: string; text?: string }[] }[] };
   const ctxText = parsed.messages[0].content.find((p) => p.text?.includes("student_regions"))!.text!;
   const ctx = JSON.parse(ctxText.slice(ctxText.indexOf("{"), ctxText.lastIndexOf("}") + 1));
-  expect(ctx.student_regions.map((r: { in_focus: boolean }) => r.in_focus)).toEqual([false, true]);
-  expect(ctx.focus.bbox.y).toBeGreaterThan(500);
+  // Bara utsnittet runt lasson skickas skarpt (plus en liten översikt): raden utanför är inte med.
+  expect(ctx.student_regions.map((r: { in_focus: boolean }) => r.in_focus)).toEqual([true]);
+  expect(parsed.messages[0].content.filter((p) => p.type === "image")).toHaveLength(2);
+  expect(ctx.focus.bbox.x).toBeLessThan(100); // i utsnittets koordinater, nära kanten
+  expect(ctx.image_size.w).toBeLessThan(1600);
   // Lasson ritade inget eget drag, och pennan är vald igen.
   await expect(page.locator('path[data-author="student"]')).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Penna Svart" })).toHaveClass(/active/);
@@ -303,9 +306,14 @@ test("K-FOLDER-01: blocken synkas till en mapp, ett block per mapp och en fil pe
       const out: Record<string, Record<string, string>> = {};
       for await (const d of root.values()) {
         if (d.kind !== "directory") continue;
-        out[d.name] = {};
-        for await (const f of (d as FileSystemDirectoryHandle).values()) {
-          out[d.name][f.name] = await (await (f as FileSystemFileHandle).getFile()).text();
+        try {
+          const files: Record<string, string> = {};
+          for await (const f of (d as FileSystemDirectoryHandle).values()) {
+            files[f.name] = await (await (f as FileSystemFileHandle).getFile()).text();
+          }
+          out[d.name] = files;
+        } catch {
+          // mappen togs bort medan vi läste: hoppa över
         }
       }
       return out;

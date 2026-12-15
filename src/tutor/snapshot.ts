@@ -12,7 +12,7 @@ import {
   PAGE_W,
   type Page,
 } from "../types";
-import { snapshotSize } from "./imageSize";
+import { MAX_EDGE, resizedSize } from "./imageSize";
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -26,7 +26,15 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 /** Ritar en A4-sida på en canvas med samma rendering som på skärmen. */
 export async function renderPageCanvas(
   page: Page,
-  opts: { w: number; h: number; scale: number; grid: boolean; lasso?: [number, number][] },
+  opts: {
+    w: number;
+    h: number;
+    scale: number;
+    grid: boolean;
+    lasso?: [number, number][];
+    /** Övre vänstra hörnet (sidkoordinater) för ett utsnitt. */
+    offset?: { x: number; y: number };
+  },
 ): Promise<HTMLCanvasElement> {
   const { w, h, scale } = opts;
   const canvas = document.createElement("canvas");
@@ -36,6 +44,7 @@ export async function renderPageCanvas(
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, w, h);
   ctx.scale(scale, scale);
+  if (opts.offset) ctx.translate(-opts.offset.x, -opts.offset.y);
 
   if (opts.grid) {
     ctx.strokeStyle = GRID_COLOR;
@@ -89,17 +98,67 @@ export async function renderPageCanvas(
   return canvas;
 }
 
+export interface SnapImage {
+  base64: string;
+  media: "image/jpeg";
+  w: number;
+  h: number;
+}
+
+export interface Snapshot {
+  /** Bilden som koordinaterna gäller: hela sidan, eller utsnittet runt lasson. */
+  main: SnapImage;
+  /** Liten bild av hela sidan, bara vid lasso (för sammanhanget). */
+  overview?: SnapImage;
+  /** Bildpixlar per sidpixel i main. */
+  scale: number;
+  /** Var main börjar på sidan (0,0 för hela sidan). */
+  offset: { x: number; y: number };
+}
+
+/** Bild till Claude: vit bakgrund utan rutnät (bäst kontrast för handstilen). */
+const PAGE_TOKENS = 3000;
+/** Lasso-utsnittet ritas skarpt men får inte bli större än så här. */
+const CROP_TOKENS = 1800;
+const CROP_MAX_SCALE = 3;
+const OVERVIEW_TOKENS = 700;
+const CROP_PAD = 30;
+
+function toJpeg(canvas: HTMLCanvasElement): SnapImage {
+  const url = canvas.toDataURL("image/jpeg", 0.9);
+  return { base64: url.slice(url.indexOf(",") + 1), media: "image/jpeg", w: canvas.width, h: canvas.height };
+}
+
+async function render(page: Page, w: number, h: number, scale: number, lasso?: [number, number][], offset?: { x: number; y: number }) {
+  return toJpeg(await renderPageCanvas(page, { w, h, scale, grid: false, lasso, offset }));
+}
+
 /**
- * PNG till Claude: största upplösning som tas emot utan omskalning, vit
- * bakgrund utan rutnät (högsta kontrast för handstilen). En lasso ritas som
- * en streckad orange linje så att Claude ser vad eleven ringat in.
+ * Hela sidan: en bild i en storlek som API:et inte skalar om, så att
+ * koordinaterna stämmer. Med lasso: ett skarpt utsnitt runt det inringade
+ * (koordinaterna gäller det) plus en liten översikt av hela sidan.
+ * En lasso ritas som en streckad orange linje.
  */
-export async function renderPagePng(
-  page: Page,
-  lasso?: [number, number][],
-): Promise<{ base64: string; w: number; h: number; scale: number }> {
-  const { w, h, scale } = snapshotSize(PAGE_W, PAGE_H);
-  const canvas = await renderPageCanvas(page, { w, h, scale, grid: false, lasso });
-  const dataUrl = canvas.toDataURL("image/png");
-  return { base64: dataUrl.slice(dataUrl.indexOf(",") + 1), w, h, scale };
+export async function snapshot(page: Page, lasso?: [number, number][]): Promise<Snapshot> {
+  if (!lasso) {
+    const [w, h] = resizedSize(PAGE_W * 4, PAGE_H * 4, MAX_EDGE, PAGE_TOKENS);
+    return { main: await render(page, w, h, w / PAGE_W), scale: w / PAGE_W, offset: { x: 0, y: 0 } };
+  }
+  const xs = lasso.map((p) => p[0]);
+  const ys = lasso.map((p) => p[1]);
+  const x0 = Math.max(0, Math.min(...xs) - CROP_PAD);
+  const y0 = Math.max(0, Math.min(...ys) - CROP_PAD);
+  const x1 = Math.min(PAGE_W, Math.max(...xs) + CROP_PAD);
+  const y1 = Math.min(PAGE_H, Math.max(...ys) + CROP_PAD);
+  const cw = Math.max(1, x1 - x0);
+  const ch = Math.max(1, y1 - y0);
+  const [w, h] = resizedSize(Math.round(cw * CROP_MAX_SCALE), Math.round(ch * CROP_MAX_SCALE), MAX_EDGE, CROP_TOKENS);
+  const scale = w / cw;
+  const offset = { x: x0, y: y0 };
+  const [ow, oh] = resizedSize(PAGE_W, PAGE_H, MAX_EDGE, OVERVIEW_TOKENS);
+  const [main, overview] = await Promise.all([
+    render(page, w, h, scale, lasso, offset),
+    render(page, ow, oh, ow / PAGE_W, lasso),
+  ]);
+  return { main, overview, scale, offset };
 }

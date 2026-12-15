@@ -2,15 +2,14 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { Page } from "../types";
 import { buildContext } from "./context";
-import { MODEL, SYSTEM_PROMPT, TutorReplySchema, type TutorReply } from "./prompt";
-import { renderPagePng } from "./snapshot";
+import { EFFORT, MODEL, SYSTEM_PROMPT, TutorReplySchema, type TutorReply } from "./prompt";
+import { snapshot } from "./snapshot";
 
 export class TutorError extends Error {}
 
 export interface TutorResult {
+  /** Svaret, med target omräknat till sidans koordinater. */
   reply: TutorReply;
-  /** Bildens skala mot sidans koordinater (bildpixlar per sidpixel). */
-  scale: number;
 }
 
 function dataUrlParts(dataUrl: string): { media: "image/jpeg" | "image/png" | "image/webp"; data: string } {
@@ -31,15 +30,21 @@ export async function askTutor(
   page: Page,
   opts: { apiKey: string; lastAskAt: number; lasso?: [number, number][] },
 ): Promise<TutorResult> {
-  const snap = await renderPagePng(page, opts.lasso);
-  const context = buildContext(page, snap.scale, { w: snap.w, h: snap.h }, opts.lastAskAt, opts.lasso);
+  const t0 = performance.now();
+  const snap = await snapshot(page, opts.lasso);
+  const { main, overview, scale, offset } = snap;
+  const context = buildContext(page, scale, { w: main.w, h: main.h }, opts.lastAskAt, opts.lasso, offset);
 
-  const taskImages = page.elements.flatMap((e) => (e.type === "image" ? [e] : []));
-  const content: Anthropic.ContentBlockParam[] = [
-    { type: "text", text: "Elevens sida:" },
-    { type: "image", source: { type: "base64", media_type: "image/png", data: snap.base64 } },
-  ];
-  for (const img of taskImages) {
+  const content: Anthropic.ContentBlockParam[] = [];
+  if (overview) {
+    content.push({ type: "text", text: "Hela sidan, liten, bara för sammanhanget:" });
+    content.push({ type: "image", source: { type: "base64", media_type: overview.media, data: overview.base64 } });
+    content.push({ type: "text", text: "Utsnitt runt det eleven ringat in (koordinaterna gäller den här bilden):" });
+  } else {
+    content.push({ type: "text", text: "Elevens sida:" });
+  }
+  content.push({ type: "image", source: { type: "base64", media_type: main.media, data: main.base64 } });
+  for (const img of page.elements.flatMap((e) => (e.type === "image" ? [e] : []))) {
     const { media, data } = dataUrlParts(img.src);
     content.push({ type: "text", text: `Uppgiftsbild ${img.id} i full upplösning (detta är uppgiften, inte elevens lösning):` });
     content.push({ type: "image", source: { type: "base64", media_type: media, data } });
@@ -47,18 +52,21 @@ export async function askTutor(
   content.push({
     type: "text",
     text:
-      `Sidans innehåll (koordinater i pixlar i sidbilden, ${snap.w}×${snap.h}):\n` +
+      `Sidans innehåll (koordinater i pixlar i ${overview ? "utsnittet" : "sidbilden"}, ${main.w}×${main.h}):\n` +
       JSON.stringify(context) +
       (opts.lasso
         ? "\n\nEleven har ringat in ett område med orange streckad linje (focus) och frågar om just det. Svara bara om det som är innanför."
         : "\n\nTitta på sidan och skriv din anteckning."),
   });
+  const t1 = performance.now();
 
   const client = new Anthropic({ apiKey: opts.apiKey, dangerouslyAllowBrowser: true });
   const res = await client.messages.parse({
     model: MODEL,
     max_tokens: 16000,
-    output_config: { effort: "medium", format: zodOutputFormat(TutorReplySchema) },
+    // Låg ansträngning: korta ledtrådar behöver sällan lång eftertanke, och
+    // tänkandet är det som tar mest tid. Modellen tänker ändå när det behövs.
+    output_config: { effort: EFFORT, format: zodOutputFormat(TutorReplySchema) },
     system: SYSTEM_PROMPT,
     messages: [{ role: "user", content }],
   });
@@ -69,8 +77,20 @@ export async function askTutor(
   if (res.stop_reason === "max_tokens" || !res.parsed_output) {
     throw new TutorError("Svaret blev ofullständigt. Försök igen.");
   }
-  console.info("[handledare] läste:", res.parsed_output.seen, res.usage);
-  return { reply: res.parsed_output, scale: snap.scale };
+  const t2 = performance.now();
+  console.info(
+    `[handledare] bild ${Math.round(t1 - t0)} ms, Claude ${Math.round(t2 - t1)} ms. Läste:`,
+    res.parsed_output.seen,
+    res.usage,
+  );
+  // Från bildpixlar (i utsnittet eller hela sidan) till sidans koordinater.
+  const toPage = (t: TutorReply["notes"][number]["target"]) => ({
+    x: t.x / scale + offset.x,
+    y: t.y / scale + offset.y,
+    w: t.w / scale,
+    h: t.h / scale,
+  });
+  return { reply: { ...res.parsed_output, notes: res.parsed_output.notes.map((n) => ({ ...n, target: toPage(n.target) })) } };
 }
 
 /** Översätter SDK-fel till begripliga meddelanden. */

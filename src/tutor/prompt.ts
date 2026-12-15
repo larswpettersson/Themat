@@ -18,7 +18,7 @@ Ditt mål är att eleven själv ska förstå och komma vidare. Därför:
 Så ser sidan ut för dig:
 - Du får en bild av hela A4-sidan och en JSON-beskrivning med koordinater i bildens pixlar.
 - Elevens skrift är mörk, blå eller röd. Regioner markerade "new": true har tillkommit sedan du tittade senast, så fokusera på dem.
-- Om JSON:en har "focus" har eleven ringat in ett område med en orange streckad linje och frågar om just det. Svara bara om det som står innanför (regionerna med "in_focus": true) och lägg target där. Kommentera inte resten av sidan. Den orange linjen är inte elevens skrift.
+- Om JSON:en har "focus" får du två bilder: en liten bild av hela sidan för sammanhanget och ett skarpt utsnitt runt det inringade. Koordinaterna gäller utsnittet. Eleven har ringat in ett område med en orange streckad linje och frågar om just det. Svara bara om det som står innanför (regionerna med "in_focus": true) och lägg target där. Kommentera inte resten av sidan. Den orange linjen är inte elevens skrift.
 - Turkos handstil är dina egna tidigare anteckningar (ai_notes). De är aldrig elevens arbete. Upprepa dem inte. Har eleven följt en tidigare ledtråd, bygg vidare på den.
 - Inklistrade bilder (task_images) är uppgiften eleven arbetar med, inte hennes lösning. Du får dem också separat i full upplösning. Lös dem aldrig.
 
@@ -49,3 +49,5 @@ export type TutorNote = z.infer<typeof NoteSchema>;
 /** Appen använder alltid Haiku: billigast och snabbast, och räcker för korta ledtrådar. */
 export const MODEL = "claude-haiku-5-5";
 export const MODEL_LABEL = "Claude Haiku 5.5";
+/** Hur mycket modellen tänker. "low" ger snabbast svar; modellen tänker ändå när det behövs. */
+export const EFFORT = "low" as const;

@@ -61,7 +61,9 @@ När appen startar läses block in som är nya eller nyare i mappen, till exempe
 
 ```
 Fråga handledaren
-  → sidan ritas till PNG i den största storlek Claude tar emot utan omskalning (~1620×2300)
+  → sidan ritas till JPEG (~1290×1830, högst 3000 bildtokens) i en storlek Claude inte skalar om
+  → med lasso: ett skarpt utsnitt runt det inringade (högst 1800 tokens) och en liten översikt (högst 700)
+  → Haiku svarar med låg ansträngning (effort low), vilket ger snabbast svar
   → JSON med elevens skrift (regioner, "new" = skrivet sedan förra frågan),
     uppgiftsbilder och AI:ns egna tidigare anteckningar, åtskilda via meta.author
   → varje uppgiftsbild skickas också separat i full upplösning
@@ -76,7 +78,7 @@ Varje element har `meta.author`: `"student"`, `"ai"` eller `"task"`. Elevens dra
 | `src/tutor/prompt.ts` | Systemprompten (de pedagogiska reglerna) och svarsformatet |
 | `src/tutor/client.ts` | Anropet till Claude |
 | `src/tutor/context.ts` | JSON-beskrivningen av sidan |
-| `src/tutor/snapshot.ts` | Ritar sidan till PNG |
+| `src/tutor/snapshot.ts` | Ritar sidan, eller lasso-utsnittet, till JPEG |
 | `src/tutor/layout.ts`, `src/hints/*` | Radbrytning, placering och handritade markeringar |
 | `src/components/PageView.tsx` | A4-sidan: penna, sudd, bilder, tips |
 | `src/store.ts` | Tillstånd, ångra och sparning |

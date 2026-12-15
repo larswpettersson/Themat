@@ -474,7 +474,7 @@ export const useStore = create<State>()((set, get) => ({
     }
     const { askTutor, describeError } = tutorModule;
     try {
-      const { reply, scale } = await askTutor(page, {
+      const { reply } = await askTutor(page, {
         apiKey: settings.apiKey,
         lastAskAt: notebook.lastAskAt,
         lasso: lasso?.points,
@@ -487,7 +487,7 @@ export const useStore = create<State>()((set, get) => ({
         return;
       }
       const freshPage = nb.pages[pageIndex];
-      const hints = layoutNotes(reply.notes, freshPage, scale, round, measureHintText, uid);
+      const hints = layoutNotes(reply.notes, freshPage, 1, round, measureHintText, uid);
       // Äldre tips dämpas när nya kommer.
       const dimmedOld = mapAllElements(nb, (e) => (e.type === "hint" ? { ...e, dimmed: true } : e));
       const next = mapPage(dimmedOld, pageIndex, (els) => [...els, ...hints]);

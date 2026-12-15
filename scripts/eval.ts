@@ -15,7 +15,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { extname, join, basename } from "node:path";
-import { MODEL, SYSTEM_PROMPT, TutorReplySchema } from "../src/tutor/prompt.ts";
+import { EFFORT, MODEL, SYSTEM_PROMPT, TutorReplySchema } from "../src/tutor/prompt.ts";
 
 const dir = "eval/cases";
 const model = process.env.MODEL ?? MODEL;
@@ -43,7 +43,7 @@ for (const file of images) {
   const res = await client.messages.parse({
     model,
     max_tokens: 16000,
-    output_config: { effort: "medium", format: zodOutputFormat(TutorReplySchema) },
+    output_config: { effort: EFFORT, format: zodOutputFormat(TutorReplySchema) },
     system: SYSTEM_PROMPT,
     messages: [
       {

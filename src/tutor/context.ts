@@ -1,13 +1,13 @@
-import { boundsOf, clusterBoxes, strokeInLasso } from "../geometry";
+import { boundsOf, boxesOverlap, clusterBoxes, strokeInLasso } from "../geometry";
 import type { Box, HintEl, ImageEl, Page, StrokeEl } from "../types";
 
 // Bygger den spatiala JSON-beskrivningen som skickas tillsammans med bilden.
 // Elevens drag, uppgiftsbilder och AI:ns egna anteckningar hålls strikt isär
 // med hjälp av meta.author. Koordinaterna skalas till bildens pixlar.
 
-const scaleBox = (b: Box, s: number): Box => ({
-  x: Math.round(b.x * s),
-  y: Math.round(b.y * s),
+const scaleBox = (b: Box, s: number, o = { x: 0, y: 0 }): Box => ({
+  x: Math.round((b.x - o.x) * s),
+  y: Math.round((b.y - o.y) * s),
   w: Math.round(b.w * s),
   h: Math.round(b.h * s),
 });
@@ -27,7 +27,12 @@ export function buildContext(
   imageSize: { w: number; h: number },
   lastAskAt: number,
   lasso?: [number, number][],
+  /** Utsnittets hörn på sidan. Allt utanför utsnittet utelämnas. */
+  offset = { x: 0, y: 0 },
 ): CanvasContext {
+  const view: Box = { x: offset.x, y: offset.y, w: imageSize.w / scale, h: imageSize.h / scale };
+  const inView = (b: Box) => boxesOverlap(b, view);
+  const sb = (b: Box) => scaleBox(b, scale, offset);
   const strokes = page.elements.filter(
     (e): e is StrokeEl => e.type === "stroke" && e.meta.author === "student",
   );
@@ -45,21 +50,21 @@ export function buildContext(
 
   return {
     image_size: imageSize,
-    student_regions: regions.map((r) => ({
-      bbox: scaleBox(r.box, scale),
+    student_regions: regions.filter((r) => inView(r.box)).map((r) => ({
+      bbox: sb(r.box),
       strokes: r.items.length,
       new: r.items.some((i) => i.createdAt > lastAskAt),
       ...(lasso ? { in_focus: r.items.some((i) => i.inFocus) } : {}),
     })),
-    task_images: images.map((i) => ({ id: i.id, bbox: scaleBox(i.box, scale) })),
-    ai_notes: hints.map((h) => ({
+    task_images: images.filter((i) => inView(i.box)).map((i) => ({ id: i.id, bbox: sb(i.box) })),
+    ai_notes: hints.filter((h) => inView(h.box) || inView(h.target)).map((h) => ({
       text: h.text,
-      bbox: scaleBox(h.box, scale),
-      target: scaleBox(h.target, scale),
+      bbox: sb(h.box),
+      target: sb(h.target),
       round: h.meta.round,
       dimmed: h.dimmed,
     })),
-    ...(lasso ? { focus: { bbox: scaleBox(boundsOf(lasso.map(([x, y]) => [x, y, 0.5])), scale) } } : {}),
+    ...(lasso ? { focus: { bbox: sb(boundsOf(lasso.map(([x, y]) => [x, y, 0.5]))) } } : {}),
   };
 }
 
