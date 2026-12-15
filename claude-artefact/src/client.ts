@@ -30,8 +30,17 @@ const FORMAT = `Svara med enbart ett JSON-objekt, utan annan text, i exakt den h
             "markup": "circle" | "underline" | "arrow" | "none"}]}
 "notes" har en eller två anteckningar. "target" är en ruta i bildens pixlar runt det anteckningen gäller.`;
 
+/** data:-URL → Blob utan fetch: artefaktens säkerhetsregler stoppar fetch av data: i Safari ("Load failed"). */
 async function blobFrom(dataUrl: string): Promise<Blob> {
-  return (await fetch(dataUrl)).blob();
+  const comma = dataUrl.indexOf(",");
+  const head = dataUrl.slice(5, comma); // t.ex. "image/jpeg;base64"
+  const type = head.split(";")[0] || "application/octet-stream";
+  const body = dataUrl.slice(comma + 1);
+  if (!head.endsWith(";base64")) return new Blob([decodeURIComponent(body)], { type });
+  const bin = atob(body);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type });
 }
 
 export async function askTutor(

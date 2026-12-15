@@ -117,6 +117,12 @@ function installMock() {
     },
   };
   window.claude = { use: async (name: string) => caps[name] ?? null };
+  // Som i Claudes ram i Safari: fetch av data:-URL:er stoppas ("Load failed").
+  const realFetch = window.fetch.bind(window);
+  window.fetch = (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input instanceof Request ? input.url : input).startsWith("data:")
+      ? Promise.reject(new TypeError("Load failed"))
+      : realFetch(input, init);
 }
 
 const liveFiles = (page: Page) =>
