@@ -13,12 +13,9 @@ function SettingsForm() {
   const settings = useStore((s) => s.settings);
   const save = useStore((s) => s.saveSettings);
   const close = useStore((s) => s.setSettingsOpen);
-  const deleteNotebook = useStore((s) => s.deleteNotebook);
-  const title = useStore((s) => s.notebook?.title);
   const folder = useStore((s) => s.folder);
   const { connectFolder, reconnectFolder, disconnectFolder } = useStore.getState();
   const [apiKey, setApiKey] = useState(settings.apiKey);
-  const [googleClientId, setGoogleClientId] = useState(settings.googleClientId);
 
   return (
     <div className="modal-backdrop" role="dialog" aria-label="Inställningar">
@@ -26,7 +23,7 @@ function SettingsForm() {
         className="modal"
         onSubmit={(e) => {
           e.preventDefault();
-          save({ apiKey: apiKey.trim(), googleClientId: googleClientId.trim() });
+          save({ apiKey: apiKey.trim() });
         }}
       >
         <h2>Inställningar</h2>
@@ -46,18 +43,6 @@ function SettingsForm() {
         </p>
         <p className="hint-text">
           Modell: {MODEL_LABEL}, den billigaste. Varje fråga kostar ungefär ett par öre.
-        </p>
-        <label>
-          Google klient-ID (för att spara i Google Drive)
-          <input
-            value={googleClientId}
-            onChange={(e) => setGoogleClientId(e.target.value)}
-            placeholder="123…apps.googleusercontent.com"
-            autoComplete="off"
-          />
-        </label>
-        <p className="hint-text">
-          Skapas en gång i Google Cloud Console, se README. Appen får bara se filer som den själv har sparat.
         </p>
         {folderSupported() && (
           <>
@@ -88,19 +73,6 @@ function SettingsForm() {
           </>
         )}
         <div className="modal-actions">
-          <button
-            type="button"
-            className="danger"
-            onClick={() => {
-              const where = folder?.ok ? ` Det tas också bort ur mappen ${folder.name}.` : "";
-              if (confirm(`Radera blocket "${title}"?${where} Det går inte att ångra.`)) {
-                void deleteNotebook();
-                close(false);
-              }
-            }}
-          >
-            Radera blocket
-          </button>
           <span className="spacer" />
           <button type="button" onClick={() => close(false)}>
             Avbryt

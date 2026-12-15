@@ -1,10 +1,10 @@
 import {
   Camera,
-  CloudDownload,
   Eraser,
   EyeOff,
   FilePlus,
   FolderOpen,
+  Trash2,
   Hand,
   Lasso,
   ImagePlus,
@@ -104,6 +104,15 @@ export function Toolbar() {
       </select>
       <IconButton icon={FilePlus} label="Nytt block" onClick={s.createNotebook} />
       <IconButton
+        icon={Trash2}
+        label="Radera block"
+        title="Radera blocket"
+        onClick={() => {
+          const where = s.folder?.ok ? ` Det tas också bort ur mappen ${s.folder.name}.` : "";
+          if (confirm(`Radera blocket "${nb?.title}"?${where} Det går inte att ångra.`)) void s.deleteNotebook();
+        }}
+      />
+      <IconButton
         icon={PencilLine}
         label="Byt namn"
         title="Byt namn på blocket"
@@ -126,14 +135,6 @@ export function Toolbar() {
         onChange={onNotebookFile}
         data-testid="notebook-input"
       />
-      {s.settings.googleClientId && (
-        <IconButton
-          icon={CloudDownload}
-          label="Från Drive"
-          title="Öppna ett block som sparats i Google Drive"
-          onClick={() => s.setDriveOpen(true)}
-        />
-      )}
       <Sep />
       {PEN_COLORS.map((p) => (
         <button
@@ -186,7 +187,7 @@ export function Toolbar() {
       />
       <IconButton icon={EyeOff} label="Dämpa tips" active={s.hintsDimmed} onClick={s.toggleDimAll} />
       <span className="grow" />
-      <IconButton icon={Save} label="Spara" title="Spara i Google Docs, som PDF eller skriv ut" onClick={() => s.setSaveOpen(true)} />
+      <IconButton icon={Save} label="Spara" title="Spara som fil, som PDF eller skriv ut" onClick={() => s.setSaveOpen(true)} />
       <IconButton
         icon={fullscreen ? Minimize : Maximize}
         label={fullscreen ? "Lämna helskärm" : "Helskärm"}

@@ -349,6 +349,19 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         {liveLasso && <LassoPath points={liveLasso} closed={false} />}
         {live && <LiveStroke points={live.points} color={penColor} size={penSize} pressure={live.pressure} />}
       </svg>
+      <button
+        className="page-delete no-print"
+        aria-label={`Radera sida ${index + 1}`}
+        title="Radera sidan (Ångra tar tillbaka den)"
+        onClick={() => {
+          const s = useStore.getState();
+          const many = (s.notebook?.pages.length ?? 1) > 1;
+          const msg = many ? `Radera sida ${index + 1}?` : "Det här är enda sidan. Tömma den?";
+          if (elements.length === 0 || confirm(`${msg} Du kan ångra med Ångra-knappen.`)) s.deletePage(index);
+        }}
+      >
+        ×
+      </button>
       <div className="page-number no-print">{index + 1}</div>
     </div>
   );

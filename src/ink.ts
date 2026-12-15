@@ -19,7 +19,7 @@ export function strokePath(points: Pt[], size: number, pressure: boolean, comple
   return outlineToPath(
     getStroke(points, {
       size,
-      thinning: 0.55,
+      thinning: 0.3,
       smoothing: 0.5,
       streamline: 0.45,
       simulatePressure: !pressure,

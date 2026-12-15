@@ -12,8 +12,7 @@ export function SaveDialog() {
 
 function SaveForm() {
   const nb = useStore((s) => s.notebook);
-  const hasClientId = useStore((s) => !!s.settings.googleClientId);
-  const { setSaveOpen, saveToDrive, printAs, saveFile } = useStore.getState();
+  const { setSaveOpen, printAs, saveFile } = useStore.getState();
   const [subject, setSubject] = useState(nb?.drive?.subject ?? localStorage.getItem(LAST_SUBJECT) ?? "matte");
   const [name, setName] = useState(nb?.drive?.name ?? "uppgift");
   const [date] = useState(() => nb?.drive?.date ?? yymmdd(new Date()));
@@ -27,7 +26,7 @@ function SaveForm() {
         onSubmit={(e) => {
           e.preventDefault();
           remember();
-          void (hasClientId ? saveToDrive(subject, name) : saveFile(subject, name));
+          void saveFile(subject, name);
         }}
       >
         <h2>Spara</h2>
@@ -58,19 +57,6 @@ function SaveForm() {
           </button>
           <span className="spacer" />
           <button
-            type={hasClientId ? "button" : "submit"}
-            className={hasClientId ? undefined : "primary"}
-            onClick={(e) => {
-              if (!hasClientId) return; // skickas via formuläret
-              e.preventDefault();
-              remember();
-              void saveFile(subject, name);
-            }}
-            title="Sparar blocket som fil så att du kan jobba vidare senare. Välj gärna Google Drive i rutan."
-          >
-            Spara som fil
-          </button>
-          <button
             type="button"
             onClick={() => {
               remember();
@@ -80,11 +66,13 @@ function SaveForm() {
           >
             Skriv ut / PDF
           </button>
-          {hasClientId && (
-            <button type="submit" className="primary">
-              Spara i Google Docs
-            </button>
-          )}
+          <button
+            type="submit"
+            className="primary"
+            title="Sparar blocket som fil så att du kan jobba vidare senare. Välj gärna Google Drive i rutan."
+          >
+            Spara som fil
+          </button>
         </div>
       </form>
     </div>

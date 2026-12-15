@@ -63,14 +63,13 @@ button.danger {
   top: 0;
   z-index: 10;
   display: flex;
-  flex-wrap: nowrap;
+  /* En rad på liggande skärm; på stående skärm får ikonerna radbryta. */
+  flex-wrap: wrap;
   gap: 4px;
   align-items: center;
   padding: 6px 10px;
   background: #fafaf9;
   border-bottom: 1px solid var(--line);
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 .toolbar > * {
   flex: none;
@@ -223,6 +222,26 @@ button.icon {
 }
 .page.tool-pan {
   cursor: grab;
+}
+.page-delete {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgb(255 255 255 / 0.85);
+  color: #78716c;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.7;
+}
+.page-delete:hover {
+  opacity: 1;
+  color: #b91c1c;
+  border-color: #b91c1c;
 }
 .page-number {
   position: absolute;

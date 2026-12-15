@@ -39,16 +39,14 @@ const SETTINGS_KEY = "themat.settings";
 
 export interface Settings {
   apiKey: string;
-  /** OAuth-klient-ID från Google Cloud, för att spara i Google Drive. Inte hemligt. */
-  googleClientId: string;
 }
 
 function loadSettings(): Settings {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
-    return { apiKey: s.apiKey ?? "", googleClientId: s.googleClientId ?? "" };
+    return { apiKey: s.apiKey ?? "" };
   } catch {
-    return { apiKey: "", googleClientId: "" };
+    return { apiKey: "" };
   }
 }
 
@@ -91,7 +89,6 @@ interface State {
   tutor: TutorStatus;
   notice: Notice;
   saveOpen: boolean;
-  driveOpen: boolean;
   settings: Settings;
   settingsOpen: boolean;
   pendingImage: PendingImage | null;
@@ -110,6 +107,8 @@ interface State {
   setActivePage(i: number): void;
   select(id: string | null): void;
   addPage(): void;
+  /** Tar bort en sida (går att ångra). Den sista sidan töms i stället. */
+  deletePage(i: number): void;
 
   /** Spara nuvarande läge i ångra-historiken. Anropas i början av en gest. */
   checkpoint(): void;
@@ -130,9 +129,6 @@ interface State {
   clearTutorStatus(): void;
   setNotice(n: Notice): void;
   setSaveOpen(open: boolean): void;
-  setDriveOpen(open: boolean): void;
-  /** Sparar i Google Drive som Google-dokument + JSON för att kunna öppnas igen. */
-  saveToDrive(subject: string, name: string): Promise<void>;
   /** Öppnar utskriftsdialogen med filnamnet som förslag (t.ex. Spara på Google Drive som PDF). */
   printAs(subject: string, name: string): void;
   saveFile(subject: string, name: string): Promise<void>;
@@ -177,7 +173,7 @@ export const useStore = create<State>()((set, get) => ({
   prevTool: "pen",
   lasso: null,
   penColor: "#1f2937",
-  penSize: 3,
+  penSize: 2,
   penSeen: false,
   hintsDimmed: false,
   selectedId: null,
@@ -187,7 +183,6 @@ export const useStore = create<State>()((set, get) => ({
   settingsOpen: false,
   notice: null,
   saveOpen: false,
-  driveOpen: false,
   pendingImage: null,
   cameraOpen: false,
   folder: null,
@@ -283,6 +278,14 @@ export const useStore = create<State>()((set, get) => ({
     if (get().activePage !== activePage) set({ activePage });
   },
   select: (selectedId) => set({ selectedId }),
+
+  deletePage(i) {
+    const nb = get().notebook;
+    if (!nb || !nb.pages[i]) return;
+    get().checkpoint();
+    const pages = nb.pages.length === 1 ? [newPage()] : nb.pages.filter((_, j) => j !== i);
+    set({ notebook: withPages(nb, pages), selectedId: null, activePage: Math.min(get().activePage, pages.length - 1) });
+  },
 
   addPage() {
     const nb = get().notebook;
@@ -399,45 +402,6 @@ export const useStore = create<State>()((set, get) => ({
   clearTutorStatus: () => set({ tutor: { kind: "idle" } }),
   setNotice: (notice) => set({ notice }),
   setSaveOpen: (saveOpen) => set({ saveOpen }),
-  setDriveOpen: (driveOpen) => set({ driveOpen }),
-
-  async saveToDrive(subject, name) {
-    const { notebook, settings } = get();
-    if (!notebook) return;
-    if (!settings.googleClientId) {
-      set({ settingsOpen: true, notice: { kind: "error", message: "Lägg in Googles klient-ID under Inställningar först." } });
-      return;
-    }
-    const drive = driveLinkFor(notebook, subject, name);
-    const title = fileName(drive.subject, drive.date, drive.name);
-    set({ saveOpen: false, notice: { kind: "busy", message: `Sparar ${title} i Google Drive…` } });
-    try {
-      const [{ buildDocx }, g] = await Promise.all([import("./google/docx"), import("./google/drive")]);
-      const docx = await buildDocx(notebook, title);
-      const saved = { ...notebook, title, drive };
-      const res = await g.saveToDrive({
-        clientId: settings.googleClientId,
-        name: title,
-        docx,
-        json: JSON.stringify(saved),
-        previous: notebook.drive,
-      });
-      const cur = get().notebook;
-      if (cur?.id === notebook.id) {
-        set({ notebook: { ...cur, title, drive: { ...drive, docId: res.docId, docUrl: res.docUrl, jsonId: res.jsonId } } });
-      }
-      set({
-        notice: {
-          kind: "info",
-          message: `Sparat i Google Drive, mappen Themat: ${title}`,
-          link: { href: res.docUrl, label: "Öppna i Google Docs" },
-        },
-      });
-    } catch (e) {
-      console.error(e);
-      set({ notice: { kind: "error", message: e instanceof Error ? e.message : String(e) } });
-    }
-  },
 
   printAs(subject, name) {
     const nb = get().notebook;
@@ -469,7 +433,7 @@ export const useStore = create<State>()((set, get) => ({
     }
   },
 
-  async importNotebook(json, source = "Google Drive") {
+  async importNotebook(json, source = "filen") {
     let nb: Notebook;
     try {
       nb = JSON.parse(json);
@@ -483,8 +447,7 @@ export const useStore = create<State>()((set, get) => ({
       index: s.index.some((e) => e.id === nb.id)
         ? s.index.map((e) => (e.id === nb.id ? { id: nb.id, title: nb.title, updatedAt: nb.updatedAt } : e))
         : [...s.index, { id: nb.id, title: nb.title, updatedAt: nb.updatedAt }],
-      driveOpen: false,
-    }));
+        }));
     await get().openNotebook(nb.id);
     set({ notice: { kind: "info", message: `Öppnade ${nb.title} från ${source}.` } });
   },

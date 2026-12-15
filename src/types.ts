@@ -78,7 +78,7 @@ export interface Notebook {
   round: number;
   /** Tidpunkt för senaste frågan – drag efter den markeras som "nya" för AI:n. */
   lastAskAt: number;
-  /** Var blocket senast sparades i Google Drive. */
+  /** Ämne, namn och datum för filnamnet (heter "drive" av historiska skäl). */
   drive?: DriveLink;
 }
 
@@ -87,9 +87,6 @@ export interface DriveLink {
   name: string;
   /** ÅÅMMDD, sätts första gången blocket sparas och behålls sedan. */
   date: string;
-  docId?: string;
-  docUrl?: string;
-  jsonId?: string;
 }
 
 export interface NotebookIndexEntry {
