@@ -8,7 +8,7 @@ declare global {
     __mock: {
       sample: { prompt: string; images: number; opts: Record<string, unknown> }[];
       mcp: { tool: string; input: Record<string, unknown> }[];
-      files: Record<string, { name: string; content: string; modified: string; trashed?: boolean }>;
+      files: Record<string, { name: string; content: string; modified: string; trashed?: boolean; mime?: string; parent?: string }>;
       driveDown?: boolean;
     };
   }
@@ -34,6 +34,7 @@ function installMock() {
         base64Content: { type: "string" },
         contentMimeType: { type: "string" },
         disableConversionToGoogleType: { type: "boolean" },
+        parentId: { type: "string" },
       },
       required: ["title"],
     },
@@ -83,7 +84,13 @@ function installMock() {
           }
           if (!input.contentMimeType) throw { code: "tool_error", message: "contentMimeType required" };
           const id = `fil${++n}`;
-          m.files[id] = { name: String(input.title), content, modified: now };
+          m.files[id] = {
+            name: String(input.title),
+            content,
+            modified: now,
+            mime: String(input.contentMimeType),
+            parent: input.parentId ? String(input.parentId) : "root",
+          };
           persist();
           return text({ id, title: input.title, modifiedTime: now, mimeType: input.contentMimeType });
         }
@@ -93,9 +100,10 @@ function installMock() {
           return text({ id: input.fileId, trashed: true });
         }
         if (tool === "search_files" || tool === "list_recent_files") {
+          const folders = String(input.query ?? "").includes("vnd.google-apps.folder");
           return text({
             files: Object.entries(m.files)
-              .filter(([, f]) => !f.trashed)
+              .filter(([, f]) => !f.trashed && (f.mime === "application/vnd.google-apps.folder") === folders)
               .map(([id, f]) => ({ id, title: f.name, modifiedTime: f.modified, capabilities: { canTrash: true } })),
           });
         }
@@ -132,7 +140,17 @@ function installMock() {
 }
 
 const liveFiles = (page: Page) =>
-  page.evaluate(() => Object.entries(window.__mock.files).filter(([, f]) => !f.trashed).map(([id, f]) => ({ id, ...f })));
+  page.evaluate(() =>
+    Object.entries(window.__mock.files)
+      .filter(([, f]) => !f.trashed && f.mime !== "application/vnd.google-apps.folder")
+      .map(([id, f]) => ({ id, ...f })),
+  );
+const folders = (page: Page) =>
+  page.evaluate(() =>
+    Object.entries(window.__mock.files)
+      .filter(([, f]) => f.mime === "application/vnd.google-apps.folder")
+      .map(([id, f]) => ({ id, ...f })),
+  );
 
 async function draw(page: Page, from: [number, number], to: [number, number]) {
   const box = (await page.getByTestId("page").first().boundingBox())!;
@@ -193,6 +211,10 @@ test.describe("med Claude", () => {
     await expect.poll(async () => (await liveFiles(page)).length, { timeout: 20_000 }).toBe(1);
     const [first] = await liveFiles(page);
     expect(first.name).toBe("Mitt block.themat.json");
+    // I mappen Themat, som skapades en gång.
+    const [folder] = await folders(page);
+    expect(folder.name).toBe("Themat");
+    expect(first.parent).toBe(folder.id);
     expect(JSON.parse(first.content).pages[0].elements).toHaveLength(1);
 
     // Mer skrift: en ny fil ersätter den gamla, som hamnar i papperskorgen.
@@ -222,6 +244,9 @@ test.describe("med Claude", () => {
       .poll(async () => JSON.parse((await liveFiles(page))[0].content).pages[0].elements.length, { timeout: 30_000 })
       .toBe(3);
     expect(await liveFiles(page)).toHaveLength(1);
+    // Samma mapp hela tiden, ingen ny efter omladdning.
+    expect(await folders(page)).toHaveLength(1);
+    expect((await liveFiles(page))[0].parent).toBe((await folders(page))[0].id);
   });
 
   test("A-DRIVE-02: radera lägger blocket i Drives papperskorg och visar var det finns", async ({ page }) => {

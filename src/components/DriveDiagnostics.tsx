@@ -11,7 +11,7 @@ export function DriveDiagnostics() {
     <div>
       <h3>Blocken i Google Drive</h3>
       <p className="hint-text">
-        Varje block sparas automatiskt som en fil i din Google Drive, med blockets namn och slutet .themat.json. Listan
+        Varje block sparas automatiskt som en fil i mappen Themat i din Google Drive, med blockets namn och slutet .themat.json. Listan
         över block i appen är de filerna. Drive nås via Google Drive-kopplingen i Claude (Inställningar → Kopplingar på
         claude.ai); första gången frågar Claude om Themat får använda den.
       </p>

@@ -35,6 +35,7 @@ gången Themat använder Drive frågar Claude om lov.
 - Blocket sparas automatiskt (högst var tredje sekund) genom att filen skrivs
   över. "Sparat i Drive" / "Sparar…" / "Inte sparat" syns i verktygsraden.
 - Radera lägger filen i Drives papperskorg, där den finns i 30 dagar.
+- Mapp: blocken sparas i mappen "Themat" under Min enhet, som skapas vid behov. Block som ligger någon annanstans syns ändå och flyttar in nästa gång de sparas.
 - Äldre versioner: kopplingen kan inte skriva om en fils innehåll, så varje sparning skapar en ny fil och lägger den förra i papperskorgen (30 dagar). Appen sparar när det varit stilla 8 s, senast efter 45 s och direkt när appen göms.
 - Ett block över ~900 kB (många stora bilder) kan bara sparas om kopplingen
   tar emot filer som bilaga; annars visas ett fel.

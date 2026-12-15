@@ -121,6 +121,7 @@ const KNOWN: Record<string, Schema> = (() => {
         base64Content: t("string"),
         contentMimeType: t("string"),
         disableConversionToGoogleType: t("boolean"),
+        parentId: t("string"),
       },
       required: ["title"],
     },
@@ -339,6 +340,38 @@ export async function listSaved(_clientId?: string): Promise<DriveNotebookFile[]
   }
   if (!found.size && lastError) throw describe(lastError);
   return [...found.values()].sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime));
+}
+
+const FOLDER_MIME = "application/vnd.google-apps.folder";
+let folderPromise: Promise<string | null> | null = null;
+
+/**
+ * Mappen "Themat" direkt under Min enhet, där blocken sparas. Skapas om den
+ * saknas. null om det inte går: då sparas blocket direkt under Min enhet.
+ */
+export function themaFolder(): Promise<string | null> {
+  folderPromise ??= (async () => {
+    try {
+      const s = await schema("search_files");
+      const q = pick(s, ["query", "q"]) ?? "query";
+      const r = await call("search_files", {
+        [q]: `title = '${FOLDER_NAME}' and mimeType = '${FOLDER_MIME}' and trashed = false`,
+        ...(pick(s, ["excludeContentSnippets"]) ? { excludeContentSnippets: true } : {}),
+      });
+      const hit = filesIn(r).find((f) => f.name === FOLDER_NAME);
+      if (hit) return hit.id;
+      const c = await schema("create_file");
+      const nameKey = pick(c, ["title", "name"]) ?? "title";
+      const mimeKey = pick(c, ["contentMimeType", "mimeType"]) ?? "contentMimeType";
+      const id = firstId(await call("create_file", { [nameKey]: FOLDER_NAME, [mimeKey]: FOLDER_MIME })).id;
+      return id ?? null;
+    } catch (e) {
+      console.warn("[drive] mappen Themat gick inte att hitta eller skapa", e);
+      folderPromise = null; // försök igen nästa gång
+      return null;
+    }
+  })();
+  return folderPromise;
 }
 
 /** Leta upp ett Themat-block i ett svar, som objekt, JSON-text eller base64. */

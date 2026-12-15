@@ -1,6 +1,8 @@
 // Artefaktversionen: ersätter idb-keyval. All lagring sker i elevens Google
 // Drive via Google Drive-kopplingen i Claude. Varje block är en fil,
-// "<namn>.themat.json". Listan över block är de filer som finns i Drive, inget
+// "<namn>.themat.json", i mappen "Themat" under Min enhet (skapas vid behov).
+// Block som ligger någon annanstans i Drive syns också och flyttar in i mappen
+// nästa gång de sparas. Listan över block är de filer som finns i Drive, inget
 // annat. Kopplingen kan inte skriva om innehållet i en fil, så varje sparning
 // skapar en ny fil och lägger den förra i papperskorgen. Papperskorgen blir
 // därmed också blockets versionshistorik (30 dagar). Radera lägger filen där.
@@ -10,7 +12,7 @@
 
 import type { Notebook, NotebookIndexEntry } from "../../src/types";
 import { cap } from "./claude";
-import { call, contentInput, describe, download, DriveError, firstId, listSaved, pick, schema } from "./drive";
+import { call, contentInput, describe, download, DriveError, firstId, listSaved, pick, schema, themaFolder } from "./drive";
 
 const MIME = "application/json";
 /** Spara när det varit stilla så här länge efter en ändring… */
@@ -72,10 +74,12 @@ async function writeNotebook(id: string, nb: Notebook): Promise<void> {
     );
   }
   const data = big ? new Blob([json], { type: MIME }) : json;
-  const r = await call(
-    "create_file",
-    await contentInput("create_file", await schema("create_file"), fileName(nb.title), MIME, data, files),
-  );
+  const s = await schema("create_file");
+  const input = await contentInput("create_file", s, fileName(nb.title), MIME, data, files);
+  const parentKey = pick(s, ["parentId", "parent_id"]);
+  const folder = parentKey ? await themaFolder() : null;
+  if (parentKey && folder) input[parentKey] = folder;
+  const r = await call("create_file", input);
   const created = firstId(r).id;
   if (!created) throw new DriveError("Google Drive sa inte vilken fil som skapades.");
   const previous = fileIdOf(id);
