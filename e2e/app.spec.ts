@@ -750,3 +750,37 @@ test("K-PIE-03: på iPad öppnar ett stilla finger snabbmenyn, en stilla penna g
   await expect(menu).toBeVisible();
   await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
 });
+
+test("K-TOUCH-01: sidan tar själv emot beröring (iOS gester stör inte), knappar i sidan går att trycka på", async ({ page }) => {
+  const svg = page.getByTestId("page").first();
+  await expect(svg).toBeVisible();
+  const box = (await svg.boundingBox())!;
+  await page.evaluate(() => {
+    const w = window as unknown as { __prevented: boolean[] };
+    w.__prevented = [];
+    window.addEventListener("touchstart", (e) => w.__prevented.push(e.defaultPrevented));
+  });
+  const cdp = await page.context().newCDPSession(page);
+  const tap = async (x: number, y: number) => {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  const prevented = () => page.evaluate(() => (window as unknown as { __prevented: boolean[] }).__prevented);
+
+  await tap(box.x + 200, box.y + 200);
+  expect(await prevented()).toEqual([true]);
+
+  // Linjalens knapp: beröringen lämnas åt webbläsaren, så att trycket blir ett klick.
+  await page.getByRole("button", { name: "Linjal" }).click();
+  const strokes = page.locator('path[data-author="student"]');
+  const before = await strokes.count();
+  const btn = (await page.getByRole("button", { name: "Rita ett streck längs hela linjalen" }).boundingBox())!;
+  await tap(btn.x + btn.width / 2, btn.y + btn.height / 2);
+  expect((await prevented()).at(-1)).toBe(false);
+  await expect(strokes).toHaveCount(before + 1);
+
+  // Bläddra: webbläsaren scrollar själv.
+  await page.getByRole("button", { name: "Bläddra" }).click();
+  await tap(box.x + 200, box.y + 600);
+  expect((await prevented()).at(-1)).toBe(false);
+});

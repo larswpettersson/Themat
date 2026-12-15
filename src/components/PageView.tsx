@@ -264,6 +264,8 @@ const KNOB_BASE = (Math.atan2(RULER_UI.knob.y, RULER_UI.knob.x) * 180) / Math.PI
 /** Långt tryck (penna eller finger) öppnar snabbmenyn. iPad skickar inget
  * contextmenu-event vid långt tryck, så appen mäter själv. */
 const LONG_PRESS_MS = 600;
+/** Delar av sidan som tas emot med klick, så beröring där lämnas åt webbläsaren. */
+const TAPPABLE = ".ruler-button, .ruler-close, .hint.interactive, .image-delete";
 const LONG_PRESS_SLOP = 8;
 
 /** Minsta storlek på en inringning, i sidpixlar. */
@@ -326,6 +328,26 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     svg.addEventListener("wheel", onWheel, { passive: false });
     return () => svg.removeEventListener("wheel", onWheel);
   });
+
+  // iPad: iOS egna gester (Scribble, långt tryck, markering) fångar annars snabba
+  // pennstreck och fingrar innan de når appen, så streck tappas och menyn uteblir.
+  // Sidan tar själv hand om beröringen, utom på knappar inne i sidan (som behöver klick)
+  // och med verktyget Bläddra (då scrollar webbläsaren).
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const claim = (e: TouchEvent) => {
+      if (tool === "pan") return;
+      if ((e.target as Element | null)?.closest?.(TAPPABLE)) return;
+      if (e.cancelable) e.preventDefault();
+    };
+    svg.addEventListener("touchstart", claim, { passive: false });
+    svg.addEventListener("touchmove", claim, { passive: false });
+    return () => {
+      svg.removeEventListener("touchstart", claim);
+      svg.removeEventListener("touchmove", claim);
+    };
+  }, [tool]);
 
   /** Avbryt det som pågår (drag, lasso, flytt) utan att spara något. */
   const abortGesture = () => {
