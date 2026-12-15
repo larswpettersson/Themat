@@ -348,7 +348,9 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
 
   const startLongPress = (e: React.PointerEvent) => {
     cancelLongPress();
-    if (e.pointerType !== "pen" && e.pointerType !== "touch") return;
+    // Bara fingrar: en penna står ofta still mitt i skrivandet (iPad). Pennans
+    // långa tryck på Chromebook kommer i stället som contextmenu från systemet.
+    if (e.pointerType !== "touch") return;
     const { pointerId, clientX, clientY } = e;
     longPress.current = {
       id: pointerId,

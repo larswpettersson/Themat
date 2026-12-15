@@ -670,6 +670,7 @@ test("K-RULER-02: två fingrar flyttar och roterar linjalen utan att rita", asyn
 
 test("K-PIE-02: långt tryck med pennan lämnar ingen prick när menyn öppnas efter att pennan lyfts", async ({ page }) => {
   const svg = page.getByTestId("page").first();
+  await expect(svg).toBeVisible();
   const box = (await svg.boundingBox())!;
   const x = box.x + 300;
   const y = box.y + 300;
@@ -706,8 +707,9 @@ test("K-PIE-02: långt tryck med pennan lämnar ingen prick när menyn öppnas e
   await expect(strokes).toHaveCount(1);
 });
 
-test("K-PIE-03: långt tryck med pennan öppnar snabbmenyn även utan contextmenu (iPad)", async ({ page }) => {
+test("K-PIE-03: på iPad öppnar ett stilla finger snabbmenyn, en stilla penna gör det inte", async ({ page }) => {
   const svg = page.getByTestId("page").first();
+  await expect(svg).toBeVisible();
   const box = (await svg.boundingBox())!;
   const x = box.x + 300;
   const y = box.y + 300;
@@ -725,22 +727,26 @@ test("K-PIE-03: långt tryck med pennan öppnar snabbmenyn även utan contextmen
     });
   // iPad skickar inget contextmenu: blockera det, så att bara appens egen mätning kan öppna menyn.
   await page.evaluate(() => window.addEventListener("contextmenu", (e) => e.stopImmediatePropagation(), true));
+  const menu = page.getByRole("menu", { name: "Snabbmeny" });
+
+  // Pennan står still en sekund mitt i skrivandet: ingen meny, strecket blir kvar.
   await pen("mousePressed");
   await pen("mouseMoved", 2);
-  const menu = page.getByRole("menu", { name: "Snabbmeny" });
-  await expect(menu).toBeVisible();
-  await pen("mouseReleased", 2);
-  await expect(menu).toBeVisible();
-  await expect(page.locator('path[data-author="student"]')).toHaveCount(0);
-  await page.keyboard.press("Escape");
-
-  // Ett vanligt drag öppnar ingen meny, även om det tar tid.
-  await pen("mousePressed");
-  for (let i = 1; i <= 8; i++) {
-    await pen("mouseMoved", i * 12);
-    await page.waitForTimeout(100);
-  }
-  await pen("mouseReleased", 96);
+  await page.waitForTimeout(1000);
+  await pen("mouseMoved", 30);
+  await pen("mouseReleased", 30);
   await expect(menu).toHaveCount(0);
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
+
+  // Ett finger som hålls still öppnar menyn (fingret ritar inte när pennan använts).
+  const touch = (type: "touchStart" | "touchEnd") =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [{ x: x + 50, y: y + 100, id: 1 }],
+    });
+  await touch("touchStart");
+  await expect(menu).toBeVisible();
+  await touch("touchEnd");
+  await expect(menu).toBeVisible();
   await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
 });
