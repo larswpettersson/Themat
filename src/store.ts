@@ -148,7 +148,10 @@ interface State {
   rulerCommitSeg(): void;
   closePie(): void;
 
-  addStroke(pageIndex: number, points: Pt[], pressure: boolean): void;
+  /** Lägger till ett drag och returnerar dess id. */
+  addStroke(pageIndex: number, points: Pt[], pressure: boolean): string | null;
+  /** Ta bort ett drag som just lades till, utan spår i ångra-historiken (t.ex. pricken från ett långt tryck). */
+  discardStroke(id: string): void;
   eraseAt(pageIndex: number, x: number, y: number, r: number): void;
   addImage(pageIndex: number, src: string, w: number, h: number): void;
   updateBox(id: string, box: Box): void;
@@ -472,7 +475,7 @@ export const useStore = create<State>()((set, get) => ({
   // och får alltid author "student".
   addStroke(pageIndex, points, pressure) {
     const { notebook, penColor, penSize } = get();
-    if (!notebook || points.length === 0) return;
+    if (!notebook || points.length === 0) return null;
     const stroke: StrokeEl = {
       id: uid(),
       type: "stroke",
@@ -485,6 +488,19 @@ export const useStore = create<State>()((set, get) => ({
     };
     get().checkpoint();
     set({ notebook: mapPage(notebook, pageIndex, (els) => [...els, stroke]) });
+    return stroke.id;
+  },
+
+  discardStroke(id) {
+    const { notebook, history } = get();
+    if (!notebook) return;
+    const i = notebook.pages.findIndex((p) => p.elements.at(-1)?.id === id);
+    if (i < 0) return;
+    // Draget var det senaste: ångra-steget det lade till tas bort också.
+    set({
+      notebook: mapPage(notebook, i, (els) => els.slice(0, -1)),
+      history: history.slice(0, -1),
+    });
   },
 
   // Suddet tar bara bort elevens egna drag, aldrig uppgifter eller tips.

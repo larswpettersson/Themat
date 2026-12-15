@@ -267,6 +267,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const rulerDrag = useRef<RulerDrag | null>(null);
   /** Pågående drag längs linjalens kant: start och slut längs kanten. */
   const edgeLine = useRef<{ a: number; b: number } | null>(null);
+  /** Senaste lilla prick som ritades, ifall den egentligen var ett långt tryck för snabbmenyn. */
+  const lastDot = useRef<{ id: string; at: number } | null>(null);
 
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
 
@@ -495,7 +497,12 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (tool === "pen" && edge) {
       if (Math.abs(edge.b - edge.a) >= 2) useStore.getState().addStroke(index, livePoints.current, true);
     } else if (tool === "pen" && livePoints.current.length) {
-      useStore.getState().addStroke(index, livePoints.current, livePressure.current);
+      const pts = livePoints.current;
+      const id = useStore.getState().addStroke(index, pts, livePressure.current);
+      const xs = pts.map((p) => p[0]);
+      const ys = pts.map((p) => p[1]);
+      const small = Math.max(...xs) - Math.min(...xs) < 10 && Math.max(...ys) - Math.min(...ys) < 10;
+      lastDot.current = id && small && e.pointerType !== "mouse" ? { id, at: Date.now() } : null;
     }
     if (moveDrag.current) {
       moveDrag.current = null;
@@ -526,6 +533,11 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     e.preventDefault();
     // Långt tryck med fingret på linjalen ska inte öppna menyn.
     if (rulerDrag.current) return;
+    // På Chromebook kommer menyn ibland först när pennan lyfts: då har trycket
+    // redan blivit en prick. Ta bort den.
+    const dot = lastDot.current;
+    lastDot.current = null;
+    if (dot && Date.now() - dot.at < 1500) useStore.getState().discardStroke(dot.id);
     activePointer.current = null;
     livePoints.current = [];
     lassoPoints.current = [];

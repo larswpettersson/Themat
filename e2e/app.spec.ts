@@ -667,3 +667,41 @@ test("K-RULER-02: två fingrar flyttar och roterar linjalen utan att rita", asyn
   await expect(page.locator('path[data-author="student"]')).toHaveCount(0);
   await expect(page.getByRole("menu", { name: "Snabbmeny" })).toHaveCount(0);
 });
+
+test("K-PIE-02: långt tryck med pennan lämnar ingen prick när menyn öppnas efter att pennan lyfts", async ({ page }) => {
+  const svg = page.getByTestId("page").first();
+  const box = (await svg.boundingBox())!;
+  const x = box.x + 300;
+  const y = box.y + 300;
+  const cdp = await page.context().newCDPSession(page);
+  const pen = (type: "mousePressed" | "mouseReleased" | "mouseMoved", dx = 0) =>
+    cdp.send("Input.dispatchMouseEvent", {
+      type,
+      x: x + dx,
+      y,
+      button: "left",
+      buttons: type === "mouseReleased" ? 0 : 1,
+      clickCount: 1,
+      pointerType: "pen",
+      force: 0.5,
+    });
+  await pen("mousePressed");
+  await pen("mouseMoved", 1);
+  await pen("mouseReleased", 1);
+  const strokes = page.locator('path[data-author="student"]');
+  await expect(strokes).toHaveCount(1);
+  // Menyn kommer efter lyftet (som på Chromebook): pricken försvinner, och Ångra har inget att ångra.
+  await svg.evaluate(
+    (el, [cx, cy]) => el.dispatchEvent(new MouseEvent("contextmenu", { clientX: cx, clientY: cy, bubbles: true, cancelable: true })),
+    [x, y],
+  );
+  await expect(page.getByRole("menu", { name: "Snabbmeny" })).toBeVisible();
+  await expect(strokes).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Ångra" })).toBeDisabled();
+
+  // En vanlig prick utan meny ligger kvar.
+  await pen("mousePressed");
+  await pen("mouseReleased");
+  await expect(strokes).toHaveCount(1);
+});
