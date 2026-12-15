@@ -100,6 +100,42 @@ test("K-HINT-01/03/05: handledarens tips hamnar på sidan, taggade, utan att tä
   await expect(hint).toHaveAttribute("opacity", "0.3");
 });
 
+test("K-LASSO-01: lasso-frågan skickar bara det inringade som fokus och återgår till pennan", async ({ page }) => {
+  let body = "";
+  await page.route("https://api.anthropic.com/**", async (route) => {
+    body = route.request().postData() ?? "";
+    await route.fulfill({
+      json: mockReply([{ text: "Vad händer med tecknet här?", target: { x: 200, y: 600, w: 420, h: 110 }, markup: "underline" }]),
+    });
+  });
+  await draw(page, [100, 100], [300, 140]);
+  await draw(page, [100, 300], [300, 340]);
+  await page.getByRole("button", { name: "Fråga om markering" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Ring in" })).toBeVisible();
+
+  // Ring in den nedre raden.
+  const svg = page.getByTestId("page").first();
+  const box = (await svg.boundingBox())!;
+  const k = box.width / 794;
+  const loop: [number, number][] = [[80, 280], [330, 280], [330, 360], [80, 360], [80, 282]];
+  await page.mouse.move(box.x + loop[0][0] * k, box.y + loop[0][1] * k);
+  await page.mouse.down();
+  for (const [x, y] of loop.slice(1)) await page.mouse.move(box.x + x * k, box.y + y * k, { steps: 5 });
+  await page.mouse.up();
+
+  await expect(page.getByTestId("hint")).toHaveCount(1);
+  await expect(page.getByTestId("lasso")).toHaveCount(0);
+  expect(body).toContain('\\"focus\\"');
+  const parsed = JSON.parse(body) as { messages: { content: { type: string; text?: string }[] }[] };
+  const ctxText = parsed.messages[0].content.find((p) => p.text?.includes("student_regions"))!.text!;
+  const ctx = JSON.parse(ctxText.slice(ctxText.indexOf("{"), ctxText.lastIndexOf("}") + 1));
+  expect(ctx.student_regions.map((r: { in_focus: boolean }) => r.in_focus)).toEqual([false, true]);
+  expect(ctx.focus.bbox.y).toBeGreaterThan(500);
+  // Lasson ritade inget eget drag, och pennan är vald igen.
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Penna Svart" })).toHaveClass(/active/);
+});
+
 test("K-HINT-04: äldre tips dämpas när nya kommer, och nästa fråga ser dem som AI:ns egna", async ({ page }) => {
   const bodies: string[] = [];
   let n = 0;
@@ -331,6 +367,85 @@ test("K-SAVE-05: Spara som fil och Öppna fil ger tillbaka blocket med dragen", 
   await page.getByTestId("notebook-input").setInputFiles(path);
   await expect(page.locator('path[data-author="student"]')).toHaveCount(2);
   await expect(page.getByLabel("Välj block")).toContainText(/matte_\d{6}_ekvationer/);
+});
+
+test("K-FOLDER-01: blocken synkas till en mapp, ett block per mapp och en fil per sida", async ({ page }) => {
+  // Den riktiga mappväljaren kan inte styras i ett test, så vi använder webbläsarens privata filsystem.
+  await page.addInitScript(() => {
+    (window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker =
+      async () => (await navigator.storage.getDirectory()).getDirectoryHandle("Themat", { create: true });
+  });
+  await page.reload();
+  await expect(page.getByTestId("page")).toHaveCount(1);
+  // Läser mappens innehåll: { blockmapp: { fil: innehåll } }.
+  const tree = () =>
+    page.evaluate(async () => {
+      const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("Themat", { create: true });
+      const out: Record<string, Record<string, string>> = {};
+      for await (const d of root.values()) {
+        if (d.kind !== "directory") continue;
+        out[d.name] = {};
+        for await (const f of (d as FileSystemDirectoryHandle).values()) {
+          out[d.name][f.name] = await (await (f as FileSystemFileHandle).getFile()).text();
+        }
+      }
+      return out;
+    });
+
+  await draw(page, [100, 100], [300, 140]);
+  await page.getByRole("button", { name: "Inställningar" }).click();
+  await page.getByRole("button", { name: "Välj mapp…" }).click();
+  await expect(page.getByTestId("folder-name")).toHaveText("Themat");
+  await page.getByRole("button", { name: "Avbryt" }).click();
+  await expect.poll(async () => Object.keys(await tree())).toEqual(["Mitt block"]);
+  const t = await tree();
+  expect(Object.keys(t["Mitt block"]).sort()).toEqual(["block.json", "sida-1.json"]);
+  expect(JSON.parse(t["Mitt block"]["sida-1.json"]).elements).toHaveLength(1);
+
+  // Ny sida ger en ny fil, och ett namnbyte byter namn på mappen.
+  await page.getByRole("button", { name: "+ Ny sida" }).click();
+  page.once("dialog", (d) => void d.accept("matte_261215_bråk"));
+  await page.getByRole("button", { name: "Byt namn" }).click();
+  await expect.poll(async () => Object.keys(await tree())).toEqual(["matte_261215_bråk"]);
+  await expect
+    .poll(async () => Object.keys((await tree())["matte_261215_bråk"] ?? {}).sort())
+    .toEqual(["block.json", "sida-1.json", "sida-2.json"]);
+
+  // Ett block som läggs i mappen utifrån (t.ex. från en annan dator) dyker upp efter omladdning.
+  await page.evaluate(async () => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("Themat");
+    const dir = await root.getDirectoryHandle("fysik_261201_lab", { create: true });
+    const write = async (name: string, data: unknown) => {
+      const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+      await w.write(JSON.stringify(data));
+      await w.close();
+    };
+    await write("sida-1.json", { id: "p1", elements: [] });
+    await write("block.json", {
+      format: "themat-block", version: 1, id: "ext-1", title: "fysik_261201_lab",
+      updatedAt: Date.now(), round: 0, lastAskAt: 0, pages: ["sida-1.json"],
+    });
+  });
+  await page.reload();
+  await expect
+    .poll(async () => (await page.getByLabel("Välj block").locator("option").allTextContents()).sort())
+    .toEqual(["fysik_261201_lab", "matte_261215_bråk"]);
+
+  // Raderas en blockmapp utifrån försvinner blocket ur appen.
+  await page.evaluate(async () => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("Themat");
+    await root.removeEntry("fysik_261201_lab", { recursive: true });
+  });
+  await page.reload();
+  await expect(page.getByLabel("Välj block").locator("option")).toHaveCount(1);
+
+  // Radera blocket i appen tar bort mappen.
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Inställningar" }).click();
+  await page.getByRole("button", { name: "Radera blocket" }).click();
+  await expect.poll(async () => Object.keys(await tree()).includes("matte_261215_bråk")).toBe(false);
+  // Det nya tomma blocket som skapas i stället sparas också i mappen.
+  await expect.poll(async () => Object.keys(await tree())).toHaveLength(1);
 });
 
 test("K-ROT-01: Rotera vrider skärmen eller visar kortkommandot", async ({ page }) => {

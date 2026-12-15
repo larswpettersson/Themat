@@ -98,7 +98,15 @@ export interface NotebookIndexEntry {
   updatedAt: number;
 }
 
-export type Tool = "pen" | "eraser" | "select" | "pan";
+export type Tool = "pen" | "eraser" | "select" | "pan" | "lasso";
+
+/** En inringning med lasso-verktyget: eleven frågar bara om det som är innanför. */
+export interface Lasso {
+  pageIndex: number;
+  points: [number, number][];
+}
+
+export const LASSO_COLOR = "#ea580c";
 
 /** Rutor på 7 mm (A4 = 210 mm = 794 px). */
 export const GRID = (PAGE_W / 210) * 7;

@@ -33,7 +33,8 @@ Saker att kontrollera på en skol-Chromebook:
 | Bläddra | Scrolla med fingret. Mushjul och styrplatta fungerar alltid. När en penna (stylus) har använts scrollar fingret även i pennläget, medan pennan skriver. |
 | Infoga uppgift / Ctrl+V / dra in | Lägger in en bild på uppgiften. Du beskär den först. Bilden är låst, så du kan skriva rakt på den. |
 | Kamera | Öppnar kameran i appen. *Byt kamera* växlar mellan fram- och bakkamera. Tillåt kameran i webbläsaren första gången. |
-| ✋ Fråga | Skickar sidan som syns mest (markerad med en turkos ram) till Claude. |
+| ✋ Fråga | Skickar sidan som syns mest (markerad med en turkos ram) till Claude. Varje penndrag har en tidsstämpel, och det som skrivits sedan förra frågan markeras som nytt, så handledaren tittar främst där. |
+| Lasso | Ring in det du vill fråga om. Handledaren får se hela sidan men svarar bara om det inringade. Esc eller ett nytt tryck på lassoknappen avbryter. |
 | Dämpa tips | Visar alla tips med 30 % opacitet. Äldre tips dämpas automatiskt när nya kommer. |
 | Spara | Välj ämne och namn. Filnamnet blir `ämne_ÅÅMMDD_namn`, till exempel `matte_261214_uppgift`. **Spara som fil** sparar blocket i appens format (`.themat.json`); i Filer-rutan kan du välja Google Drive. **Spara i Google Docs** lägger ett dokument i mappen *Themat* i Drive. **Skriv ut / PDF** öppnar utskriftsrutan med filnamnet ifyllt, och där kan du välja *Spara på Google Drive* eller *Spara som PDF*. |
 | Öppna fil | Öppnar ett block som sparats med *Spara som fil*. Det går också att dra in filen på sidan. |
@@ -41,7 +42,21 @@ Saker att kontrollera på en skol-Chromebook:
 | Helskärm | Helskärm av/på. Behövs i surfplattläge, där tangentbordet är avstängt. Med tangentbord: tangenten med en ruta med hörn (ovanför 5) eller F11. |
 | Rotera | Vrider skärmen om enheten tillåter det, annars visas kortkommandot **Ctrl + Shift + ⟳** (uppdatera-tangenten). |
 
-Allt sparas automatiskt i webbläsaren (IndexedDB). Du kan ha flera block.
+Allt sparas automatiskt i webbläsaren (IndexedDB). Du kan ha flera block. Radera ett block under ⚙ → *Radera blocket*.
+
+### Mapp för blocken
+
+Under ⚙ → *Välj mapp…* väljer du en mapp, till exempel i Google Drive via Chromebookens Filer. Därefter sparas blocken där automatiskt:
+
+```
+Themat/
+  matte_261214_ekvationer/
+    block.json     titel, omgång och listan över sidor
+    sida-1.json    sidans drag, uppgiftsbilder och tips
+    sida-2.json
+```
+
+När appen startar läses block in som är nya eller nyare i mappen, till exempel från en annan dator. Raderar du en blockmapp försvinner blocket ur appen, och raderar du blocket i appen tas mappen bort. Byter du namn på blocket byter mappen namn. Efter en omstart kan Chrome behöva fråga om lov igen, och då visas knappen *Koppla mappen igen*.
 
 ## Spara i Google Docs: engångsinställning
 
@@ -107,6 +122,8 @@ Ritytan är byggd med [perfect-freehand](https://github.com/steveruizok/perfect-
 | K-SAVE-03 | Från Drive öppnar ett sparat block (Google mockat) | e2e |
 | K-SAVE-04 | Utan klient-ID: utskrift med filnamnet som förslag | e2e |
 | K-SAVE-05 | Spara som fil och Öppna fil ger tillbaka blocket | e2e |
+| K-FOLDER-01 | Mappsynk: en mapp per block, en fil per sida, namnbyte, block utifrån, radering åt båda hållen | e2e |
+| K-LASSO-01 | Lasso-frågan skickar fokus och vilka regioner som är inringade, och pennan väljs igen | e2e + enhet |
 | K-ROT-01 | Rotera vrider skärmen eller visar kortkommandot | e2e |
 | K-FS-01 | Helskärm-knappen slår på och av helskärm | e2e |
 | K-EDIT-01 | Sudd och ångra fungerar | e2e |

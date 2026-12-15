@@ -9,6 +9,7 @@ import {
   HINT_COLOR,
   HINT_FONT_SIZE,
   HINT_LINE_HEIGHT,
+  LASSO_COLOR,
   PAGE_H,
   PAGE_W,
   type Box,
@@ -171,12 +172,37 @@ function LiveStroke({ points, color, size, pressure }: { points: Pt[]; color: st
   return <path d={strokePath(points, size, pressure, false)} fill={color} />;
 }
 
+/** Lasso: streckad orange linje. Stängd och svagt fylld när frågan är skickad. */
+function LassoPath({ points, closed }: { points: [number, number][]; closed: boolean }) {
+  const d = points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ") + (closed ? " Z" : "");
+  return (
+    <path
+      d={d}
+      fill={closed ? LASSO_COLOR : "none"}
+      fillOpacity={0.06}
+      stroke={LASSO_COLOR}
+      strokeWidth={2.5}
+      strokeDasharray="9 6"
+      strokeLinejoin="round"
+      className="no-print"
+      data-testid="lasso"
+      pointerEvents="none"
+    />
+  );
+}
+
+/** Minsta storlek på en inringning, i sidpixlar. */
+const MIN_LASSO = 20;
+
 export const PageView = memo(function PageView({ index, elements }: { index: number; elements: El[] }) {
   const tool = useStore((s) => s.tool);
   const penColor = useStore((s) => s.penColor);
   const penSize = useStore((s) => s.penSize);
   const hintsDimmed = useStore((s) => s.hintsDimmed);
   const selectedId = useStore((s) => s.selectedId);
+  const pendingLasso = useStore((s) => (s.lasso?.pageIndex === index ? s.lasso : null));
+  const [liveLasso, setLiveLasso] = useState<[number, number][] | null>(null);
+  const lassoPoints = useRef<[number, number][]>([]);
   const svgRef = useRef<SVGSVGElement>(null);
   const [live, setLive] = useState<{ points: Pt[]; pressure: boolean } | null>(null);
   const activePointer = useRef<number | null>(null);
@@ -212,7 +238,10 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     svgRef.current!.setPointerCapture(e.pointerId);
     activePointer.current = e.pointerId;
     const [x, y] = toPage(e);
-    if (tool === "pen") {
+    if (tool === "lasso") {
+      lassoPoints.current = [[x, y]];
+      setLiveLasso(lassoPoints.current);
+    } else if (tool === "pen") {
       livePressure.current = e.pointerType === "pen" && e.pressure > 0;
       livePoints.current = [[x, y, livePressure.current ? e.pressure : 0.5]];
       setLive({ points: livePoints.current, pressure: livePressure.current });
@@ -231,7 +260,15 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     }
     if (activePointer.current !== e.pointerId) return;
     const events = e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent];
-    if (tool === "pen") {
+    if (tool === "lasso") {
+      lassoPoints.current.push(toPage(e));
+      if (!raf.current) {
+        raf.current = requestAnimationFrame(() => {
+          raf.current = 0;
+          setLiveLasso(lassoPoints.current.slice());
+        });
+      }
+    } else if (tool === "pen") {
       for (const ev of events.length ? events : [e.nativeEvent]) {
         const [x, y] = toPage(ev);
         livePoints.current.push([x, y, livePressure.current ? ev.pressure : 0.5]);
@@ -259,13 +296,22 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (tool === "pen" && livePoints.current.length) {
       useStore.getState().addStroke(index, livePoints.current, livePressure.current);
     }
+    if (tool === "lasso") {
+      const pts = lassoPoints.current;
+      lassoPoints.current = [];
+      setLiveLasso(null);
+      const xs = pts.map((p) => p[0]);
+      const ys = pts.map((p) => p[1]);
+      const big = Math.max(...xs) - Math.min(...xs) >= MIN_LASSO && Math.max(...ys) - Math.min(...ys) >= MIN_LASSO;
+      if (e.type === "pointerup" && pts.length >= 3 && big) void useStore.getState().askTutor({ pageIndex: index, points: pts });
+    }
     livePoints.current = [];
     cancelAnimationFrame(raf.current);
     raf.current = 0;
     setLive(null);
   };
 
-  const drawing = tool === "pen" || tool === "eraser";
+  const drawing = tool === "pen" || tool === "eraser" || tool === "lasso";
   const images = elements.filter((e): e is ImageEl => e.type === "image");
   const hints = elements.filter((e): e is HintEl => e.type === "hint");
 
@@ -299,6 +345,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         {hints.map((h) => (
           <HintView key={h.id} hint={h} dimAll={hintsDimmed} interactive={tool === "select"} />
         ))}
+        {pendingLasso && <LassoPath points={pendingLasso.points} closed />}
+        {liveLasso && <LassoPath points={liveLasso} closed={false} />}
         {live && <LiveStroke points={live.points} color={penColor} size={penSize} pressure={live.pressure} />}
       </svg>
       <div className="page-number no-print">{index + 1}</div>

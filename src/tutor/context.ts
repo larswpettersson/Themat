@@ -1,4 +1,4 @@
-import { clusterBoxes } from "../geometry";
+import { boundsOf, clusterBoxes, strokeInLasso } from "../geometry";
 import type { Box, HintEl, ImageEl, Page, StrokeEl } from "../types";
 
 // Bygger den spatiala JSON-beskrivningen som skickas tillsammans med bilden.
@@ -14,12 +14,20 @@ const scaleBox = (b: Box, s: number): Box => ({
 
 export interface CanvasContext {
   image_size: { w: number; h: number };
-  student_regions: { bbox: Box; strokes: number; new: boolean }[];
+  student_regions: { bbox: Box; strokes: number; new: boolean; in_focus?: boolean }[];
   task_images: { id: string; bbox: Box }[];
   ai_notes: { text: string; bbox: Box; target: Box; round: number; dimmed: boolean }[];
+  /** Finns bara när eleven har ringat in ett område med lasso. */
+  focus?: { bbox: Box };
 }
 
-export function buildContext(page: Page, scale: number, imageSize: { w: number; h: number }, lastAskAt: number): CanvasContext {
+export function buildContext(
+  page: Page,
+  scale: number,
+  imageSize: { w: number; h: number },
+  lastAskAt: number,
+  lasso?: [number, number][],
+): CanvasContext {
   const strokes = page.elements.filter(
     (e): e is StrokeEl => e.type === "stroke" && e.meta.author === "student",
   );
@@ -27,7 +35,11 @@ export function buildContext(page: Page, scale: number, imageSize: { w: number; 
   const hints = page.elements.filter((e): e is HintEl => e.type === "hint" && e.meta.author === "ai");
 
   const regions = clusterBoxes(
-    strokes.map((s) => ({ box: s.bbox, createdAt: s.meta.createdAt })),
+    strokes.map((s) => ({
+      box: s.bbox,
+      createdAt: s.meta.createdAt,
+      inFocus: lasso ? strokeInLasso(s.points, lasso) : false,
+    })),
     18,
   );
 
@@ -37,6 +49,7 @@ export function buildContext(page: Page, scale: number, imageSize: { w: number; 
       bbox: scaleBox(r.box, scale),
       strokes: r.items.length,
       new: r.items.some((i) => i.createdAt > lastAskAt),
+      ...(lasso ? { in_focus: r.items.some((i) => i.inFocus) } : {}),
     })),
     task_images: images.map((i) => ({ id: i.id, bbox: scaleBox(i.box, scale) })),
     ai_notes: hints.map((h) => ({
@@ -46,6 +59,7 @@ export function buildContext(page: Page, scale: number, imageSize: { w: number; 
       round: h.meta.round,
       dimmed: h.dimmed,
     })),
+    ...(lasso ? { focus: { bbox: scaleBox(boundsOf(lasso.map(([x, y]) => [x, y, 0.5])), scale) } } : {}),
   };
 }
 

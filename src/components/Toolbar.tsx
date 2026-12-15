@@ -6,6 +6,7 @@ import {
   FilePlus,
   FolderOpen,
   Hand,
+  Lasso,
   ImagePlus,
   Maximize,
   Minimize,
@@ -175,6 +176,14 @@ export function Toolbar() {
         <Hand size={18} strokeWidth={2} aria-hidden />
         {s.tutor.kind === "thinking" ? "Tänker…" : "Fråga"}
       </button>
+      <IconButton
+        icon={Lasso}
+        label="Fråga om markering"
+        title="Ring in det du vill fråga om, så tittar handledaren bara på det"
+        active={s.tool === "lasso"}
+        disabled={s.tutor.kind === "thinking"}
+        onClick={() => s.setTool(s.tool === "lasso" ? s.prevTool : "lasso")}
+      />
       <IconButton icon={EyeOff} label="Dämpa tips" active={s.hintsDimmed} onClick={s.toggleDimAll} />
       <span className="grow" />
       <IconButton icon={Save} label="Spara" title="Spara i Google Docs, som PDF eller skriv ut" onClick={() => s.setSaveOpen(true)} />

@@ -8,6 +8,7 @@ import {
   HINT_FONT,
   HINT_LINE_HEIGHT,
   PAGE_H,
+  LASSO_COLOR,
   PAGE_W,
   type Page,
 } from "../types";
@@ -25,7 +26,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 /** Ritar en A4-sida på en canvas med samma rendering som på skärmen. */
 export async function renderPageCanvas(
   page: Page,
-  opts: { w: number; h: number; scale: number; grid: boolean },
+  opts: { w: number; h: number; scale: number; grid: boolean; lasso?: [number, number][] },
 ): Promise<HTMLCanvasElement> {
   const { w, h, scale } = opts;
   const canvas = document.createElement("canvas");
@@ -75,16 +76,30 @@ export async function renderPageCanvas(
       ctx.globalAlpha = 1;
     }
   }
+  if (opts.lasso && opts.lasso.length > 2) {
+    ctx.strokeStyle = LASSO_COLOR;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 7]);
+    ctx.beginPath();
+    opts.lasso.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   return canvas;
 }
 
 /**
  * PNG till Claude: största upplösning som tas emot utan omskalning, vit
- * bakgrund utan rutnät (högsta kontrast för handstilen).
+ * bakgrund utan rutnät (högsta kontrast för handstilen). En lasso ritas som
+ * en streckad orange linje så att Claude ser vad eleven ringat in.
  */
-export async function renderPagePng(page: Page): Promise<{ base64: string; w: number; h: number; scale: number }> {
+export async function renderPagePng(
+  page: Page,
+  lasso?: [number, number][],
+): Promise<{ base64: string; w: number; h: number; scale: number }> {
   const { w, h, scale } = snapshotSize(PAGE_W, PAGE_H);
-  const canvas = await renderPageCanvas(page, { w, h, scale, grid: false });
+  const canvas = await renderPageCanvas(page, { w, h, scale, grid: false, lasso });
   const dataUrl = canvas.toDataURL("image/png");
   return { base64: dataUrl.slice(dataUrl.indexOf(",") + 1), w, h, scale };
 }

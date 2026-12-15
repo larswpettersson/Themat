@@ -93,3 +93,27 @@ export function clampBox(b: Box, bounds: Box): Box {
   const y = Math.max(bounds.y, Math.min(b.y, bounds.y + bounds.h - b.h));
   return { x, y, w: Math.min(b.w, bounds.w), h: Math.min(b.h, bounds.h) };
 }
+
+/** Är punkten inuti polygonen? (jämn-udda-regeln) */
+export function pointInPolygon(x: number, y: number, poly: [number, number][]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Ligger ett drag i lasson? Ja om minst hälften av punkterna är innanför. */
+export function strokeInLasso(points: Pt[], poly: [number, number][]): boolean {
+  if (poly.length < 3 || points.length === 0) return false;
+  const step = Math.max(1, Math.floor(points.length / 20));
+  let inside = 0;
+  let total = 0;
+  for (let i = 0; i < points.length; i += step) {
+    total++;
+    if (pointInPolygon(points[i][0], points[i][1], poly)) inside++;
+  }
+  return inside * 2 >= total;
+}

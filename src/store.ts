@@ -4,6 +4,7 @@ import { boundsOf, strokeHit } from "./geometry";
 import { measureHintText } from "./measure";
 import { fileName, yymmdd } from "./google/fileName";
 import { layoutNotes } from "./tutor/layout";
+import * as folder from "./folder";
 import {
   PAGE_H,
   PAGE_W,
@@ -12,6 +13,7 @@ import {
   type El,
   type HintEl,
   type ImageEl,
+  type Lasso,
   type Notebook,
   type NotebookIndexEntry,
   type Page,
@@ -53,7 +55,15 @@ function loadSettings(): Settings {
 export type TutorStatus = { kind: "idle" } | { kind: "thinking" } | { kind: "error"; message: string };
 
 /** Kort meddelande högst upp (sparat, tips, fel). */
-export type Notice = { kind: "info" | "error" | "busy"; message: string; link?: { href: string; label: string } } | null;
+export type Notice = {
+  kind: "info" | "error" | "busy";
+  message: string;
+  link?: { href: string; label: string };
+  action?: { label: string; run: () => void };
+} | null;
+
+/** Mappen som blocken synkas till. ok=false: Chrome behöver fråga om lov igen. */
+export type FolderState = { name: string; ok: boolean } | null;
 
 export interface PendingImage {
   src: string;
@@ -67,6 +77,10 @@ interface State {
   history: Page[][];
 
   tool: Tool;
+  /** Verktyget som gäller igen när lasso-frågan är skickad. */
+  prevTool: Tool;
+  /** Inringningen som handledaren tittar på just nu (visas medan den tänker). */
+  lasso: Lasso | null;
   penColor: string;
   penSize: number;
   /** Har en riktig penna använts? Då ignoreras fingrar/handflata vid ritning. */
@@ -82,6 +96,7 @@ interface State {
   settingsOpen: boolean;
   pendingImage: PendingImage | null;
   cameraOpen: boolean;
+  folder: FolderState;
 
   init(): Promise<void>;
   openNotebook(id: string): Promise<void>;
@@ -122,7 +137,16 @@ interface State {
   printAs(subject: string, name: string): void;
   saveFile(subject: string, name: string): Promise<void>;
   importNotebook(json: string, source?: string): Promise<void>;
-  askTutor(): Promise<void>;
+  /** Utan argument: hela sidan. Med lasso: bara det inringade. */
+  askTutor(lasso?: Lasso): Promise<void>;
+
+  /** Välj en mapp där varje block sparas som en mapp och varje sida som en fil. */
+  connectFolder(): Promise<void>;
+  /** Be om lov igen (efter omstart), kräver ett klick. */
+  reconnectFolder(): Promise<void>;
+  disconnectFolder(): Promise<void>;
+  /** Läs in nya/ändrade block från mappen och skriv lokala block dit. */
+  syncFolder(): Promise<void>;
 }
 
 /** Byt ut sidorna i aktuellt block (oföränderligt). */
@@ -150,6 +174,8 @@ export const useStore = create<State>()((set, get) => ({
   notebook: null,
   history: [],
   tool: "pen",
+  prevTool: "pen",
+  lasso: null,
   penColor: "#1f2937",
   penSize: 3,
   penSeen: false,
@@ -164,8 +190,32 @@ export const useStore = create<State>()((set, get) => ({
   driveOpen: false,
   pendingImage: null,
   cameraOpen: false,
+  folder: null,
 
   async init() {
+    // Mappen först, så att block som ändrats i mappen (t.ex. på en annan dator) läses in.
+    if (folder.folderSupported()) {
+      try {
+        const h = await folder.savedFolder();
+        if (h) {
+          const ok = await folder.hasPermission(h, false);
+          folderHandle = ok ? h : null;
+          pendingHandle = ok ? null : h;
+          set({ folder: { name: h.name, ok } });
+          if (ok) await get().syncFolder();
+          else
+            set({
+              notice: {
+                kind: "info",
+                message: `Blocken synkas till mappen ${h.name}.`,
+                action: { label: "Koppla mappen igen", run: () => void get().reconnectFolder() },
+              },
+            });
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
     const index = ((await idbGet(INDEX_KEY)) as NotebookIndexEntry[] | undefined) ?? [];
     if (index.length === 0) {
       const nb = newNotebook("Mitt block");
@@ -205,7 +255,12 @@ export const useStore = create<State>()((set, get) => ({
   async deleteNotebook() {
     const nb = get().notebook;
     if (!nb) return;
+    clearTimeout(saveTimer);
     await del(nbKey(nb.id));
+    if (folderHandle) {
+      const h = folderHandle;
+      await queueFolder(() => folder.removeBlock(h, nb.id));
+    }
     const index = get().index.filter((e) => e.id !== nb.id);
     await idbSet(INDEX_KEY, index);
     set({ index, notebook: null });
@@ -213,7 +268,13 @@ export const useStore = create<State>()((set, get) => ({
     else get().createNotebook();
   },
 
-  setTool: (tool) => set({ tool, selectedId: null }),
+  setTool: (tool) =>
+    set((s) => ({
+      tool,
+      selectedId: null,
+      // Kom ihåg verktyget före lasso, så att det kommer tillbaka efter frågan.
+      prevTool: tool === "lasso" && s.tool !== "lasso" ? s.tool : s.prevTool,
+    })),
   setPen: (penColor) => set({ penColor, tool: "pen", selectedId: null }),
   setPenSeen: () => {
     if (!get().penSeen) set({ penSeen: true });
@@ -428,23 +489,24 @@ export const useStore = create<State>()((set, get) => ({
     set({ notice: { kind: "info", message: `Öppnade ${nb.title} från ${source}.` } });
   },
 
-  async askTutor() {
+  async askTutor(lasso) {
     const { notebook, activePage, settings, tutor } = get();
     if (!notebook || tutor.kind === "thinking") return;
+    if (lasso) set({ tool: get().prevTool });
     if (!settings.apiKey) {
       set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
       return;
     }
-    const pageIndex = Math.min(activePage, notebook.pages.length - 1);
+    const pageIndex = Math.min(lasso?.pageIndex ?? activePage, notebook.pages.length - 1);
     const page = notebook.pages[pageIndex];
     const askedAt = Date.now();
-    set({ tutor: { kind: "thinking" } });
+    set({ tutor: { kind: "thinking" }, lasso: lasso ?? null });
     // AI-delen (SDK + zod) laddas först när den behövs, så att appen startar snabbt.
     let tutorModule: typeof import("./tutor/client");
     try {
       tutorModule = await import("./tutor/client");
     } catch {
-      set({ tutor: { kind: "error", message: "Appen har uppdaterats. Ladda om sidan med Ctrl + Shift + R och fråga igen." } });
+      set({ lasso: null, tutor: { kind: "error", message: "Appen har uppdaterats. Ladda om sidan med Ctrl + Shift + R och fråga igen." } });
       return;
     }
     const { askTutor, describeError } = tutorModule;
@@ -452,27 +514,155 @@ export const useStore = create<State>()((set, get) => ({
       const { reply, scale } = await askTutor(page, {
         apiKey: settings.apiKey,
         lastAskAt: notebook.lastAskAt,
+        lasso: lasso?.points,
       });
       const round = notebook.round + 1;
       // Hämta färskt läge: eleven kan ha fortsatt skriva medan handledaren tänkte.
       const nb = get().notebook;
-      if (!nb || nb.id !== notebook.id) return;
+      if (!nb || nb.id !== notebook.id) {
+        set({ lasso: null, tutor: { kind: "idle" } });
+        return;
+      }
       const freshPage = nb.pages[pageIndex];
       const hints = layoutNotes(reply.notes, freshPage, scale, round, measureHintText, uid);
       // Äldre tips dämpas när nya kommer.
       const dimmedOld = mapAllElements(nb, (e) => (e.type === "hint" ? { ...e, dimmed: true } : e));
       const next = mapPage(dimmedOld, pageIndex, (els) => [...els, ...hints]);
       set({
-        notebook: { ...next, round, lastAskAt: askedAt },
+        // En lasso-fråga gäller bara en del av sidan: resten räknas fortfarande som nytt.
+        notebook: { ...next, round, lastAskAt: lasso ? nb.lastAskAt : askedAt },
+        lasso: null,
         tutor: hints.length ? { kind: "idle" } : { kind: "error", message: "Handledaren hade inget att skriva den här gången." },
         hintsDimmed: false,
       });
     } catch (e) {
       console.error(e);
-      set({ tutor: { kind: "error", message: describeError(e) } });
+      set({ lasso: null, tutor: { kind: "error", message: describeError(e) } });
+    }
+  },
+
+  async connectFolder() {
+    let h: folder.DirHandle | null;
+    try {
+      h = await folder.pickFolder();
+    } catch (e) {
+      console.error(e);
+      set({ notice: { kind: "error", message: "Kunde inte använda mappen. Prova en annan, t.ex. i Google Drive eller Mina filer." } });
+      return;
+    }
+    if (!h) return;
+    folderHandle = h;
+    pendingHandle = null;
+    set({ folder: { name: h.name, ok: true } });
+    // Spara aktuellt block först, så att inget går förlorat.
+    const nb = get().notebook;
+    if (nb) await idbSet(nbKey(nb.id), nb);
+    await get().syncFolder();
+    set({ notice: { kind: "info", message: `Klart. Blocken sparas nu i mappen ${h.name}, ett block per mapp och en fil per sida.` } });
+  },
+
+  async reconnectFolder() {
+    const h = pendingHandle ?? folderHandle;
+    if (!h) return;
+    if (!(await folder.hasPermission(h, true))) {
+      set({ notice: { kind: "error", message: "Appen fick inte använda mappen. Blocken sparas bara i webbläsaren tills vidare." } });
+      return;
+    }
+    folderHandle = h;
+    pendingHandle = null;
+    set({ folder: { name: h.name, ok: true }, notice: null });
+    await get().syncFolder();
+  },
+
+  async disconnectFolder() {
+    folderHandle = null;
+    pendingHandle = null;
+    await folder.forgetFolder();
+    set({ folder: null });
+  },
+
+  async syncFolder() {
+    const h = folderHandle;
+    if (!h) return;
+    try {
+      await queueFolder(async () => {
+        const blocks = await folder.listBlocks(h);
+        const synced = await folder.syncedIds();
+        let index = [...(((await idbGet(INDEX_KEY)) as NotebookIndexEntry[] | undefined) ?? get().index)];
+        const current = get().notebook;
+        let reopen = false;
+
+        // Från mappen: block som är nya eller nyare än det som finns här.
+        for (const b of blocks) {
+          const local = index.find((e) => e.id === b.meta.id);
+          const localTime = current?.id === b.meta.id ? current.updatedAt : (local?.updatedAt ?? -1);
+          if (localTime >= b.meta.updatedAt) continue;
+          const nb = await folder.readBlock(h, b);
+          await idbSet(nbKey(nb.id), nb);
+          const entry = { id: nb.id, title: nb.title, updatedAt: nb.updatedAt };
+          index = local ? index.map((e) => (e.id === nb.id ? entry : e)) : [...index, entry];
+          if (current?.id === nb.id) reopen = true;
+        }
+
+        // Till mappen: lokala block som saknas där eller är nyare.
+        const inFolder = new Map(blocks.map((b) => [b.meta.id, b]));
+        for (const e of [...index]) {
+          const b = inFolder.get(e.id);
+          if (!b && synced.has(e.id)) {
+            // Fanns i mappen förut men är borttaget där: radera här också.
+            await del(nbKey(e.id));
+            await folder.forgetBlock(e.id);
+            index = index.filter((x) => x.id !== e.id);
+            continue;
+          }
+          const nb = current?.id === e.id ? current : ((await idbGet(nbKey(e.id))) as Notebook | undefined);
+          if (nb && (!b || nb.updatedAt > b.meta.updatedAt)) await folder.writeBlock(h, nb);
+        }
+
+        await idbSet(INDEX_KEY, index);
+        set({ index });
+        if (current && !index.some((e) => e.id === current.id)) {
+          if (index.length) await get().openNotebook(index[0].id);
+          else get().createNotebook();
+        } else if (reopen && current) {
+          await get().openNotebook(current.id);
+        }
+      });
+    } catch (e) {
+      console.error(e);
+      folderFailed(e);
     }
   },
 }));
+
+// --- Mappen ---
+let folderHandle: folder.DirHandle | null = null;
+/** Sparad mapp som väntar på att Chrome ger lov igen. */
+let pendingHandle: folder.DirHandle | null = null;
+let folderChain: Promise<unknown> = Promise.resolve();
+
+/** Mappåtgärder körs en i taget, så att två skrivningar aldrig krockar. */
+function queueFolder<T>(fn: () => Promise<T>): Promise<T> {
+  const next = folderChain.then(fn, fn);
+  folderChain = next.catch(() => undefined);
+  return next;
+}
+
+function folderFailed(e: unknown) {
+  const h = folderHandle;
+  if (!h) return;
+  console.error(e);
+  folderHandle = null;
+  pendingHandle = h;
+  useStore.setState({
+    folder: { name: h.name, ok: false },
+    notice: {
+      kind: "error",
+      message: `Kunde inte spara i mappen ${h.name}. Blocket finns kvar i webbläsaren.`,
+      action: { label: "Försök igen", run: () => void useStore.getState().reconnectFolder() },
+    },
+  });
+}
 
 /** Ämne och namn från dialogen; datumet sätts första gången och behålls. */
 function driveLinkFor(nb: Notebook, subject: string, name: string): DriveLink {
@@ -494,5 +684,13 @@ useStore.subscribe((s, prev) => {
     const next = index.some((e) => e.id === nb.id) ? index.map((e) => (e.id === nb.id ? entry : e)) : [...index, entry];
     await idbSet(INDEX_KEY, next);
     useStore.setState({ index: next });
+    const h = folderHandle;
+    if (h) {
+      try {
+        await queueFolder(() => folder.writeBlock(h, nb));
+      } catch (e) {
+        folderFailed(e);
+      }
+    }
   }, 400);
 });

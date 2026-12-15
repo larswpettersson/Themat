@@ -25,6 +25,19 @@ function NoticeBanner() {
             </a>
           </>
         )}
+        {notice.action && (
+          <>
+            {" "}
+            <button
+              className="link-button"
+              onClick={() => {
+                notice.action!.run();
+              }}
+            >
+              {notice.action.label}
+            </button>
+          </>
+        )}
       </span>
       {notice.kind !== "busy" && (
         <button onClick={() => setNotice(null)} aria-label="Stäng">
@@ -38,11 +51,20 @@ function NoticeBanner() {
 function StatusBanner() {
   const tutor = useStore((s) => s.tutor);
   const clear = useStore((s) => s.clearTutorStatus);
-  if (tutor.kind === "idle") return null;
+  const lassoTool = useStore((s) => s.tool === "lasso");
+  const lassoAsk = useStore((s) => !!s.lasso);
+  if (tutor.kind === "idle") {
+    if (!lassoTool) return null;
+    return (
+      <div className="status info no-print" role="status">
+        Ring in det du vill fråga om. Tryck på lasson igen (eller Esc) för att avbryta.
+      </div>
+    );
+  }
   if (tutor.kind === "thinking") {
     return (
       <div className="status thinking no-print" role="status">
-        Handledaren tittar på din sida…
+        {lassoAsk ? "Handledaren tittar på det du ringat in…" : "Handledaren tittar på din sida…"}
       </div>
     );
   }
@@ -83,6 +105,8 @@ export default function App() {
         e.preventDefault();
         useStore.getState().undo();
       }
+      const s = useStore.getState();
+      if (e.key === "Escape" && s.tool === "lasso") s.setTool(s.prevTool);
     };
     window.addEventListener("paste", onPaste);
     window.addEventListener("keydown", onKey);

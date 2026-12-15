@@ -29,10 +29,10 @@ function dataUrlParts(dataUrl: string): { media: "image/jpeg" | "image/png" | "i
  */
 export async function askTutor(
   page: Page,
-  opts: { apiKey: string; lastAskAt: number },
+  opts: { apiKey: string; lastAskAt: number; lasso?: [number, number][] },
 ): Promise<TutorResult> {
-  const snap = await renderPagePng(page);
-  const context = buildContext(page, snap.scale, { w: snap.w, h: snap.h }, opts.lastAskAt);
+  const snap = await renderPagePng(page, opts.lasso);
+  const context = buildContext(page, snap.scale, { w: snap.w, h: snap.h }, opts.lastAskAt, opts.lasso);
 
   const taskImages = page.elements.flatMap((e) => (e.type === "image" ? [e] : []));
   const content: Anthropic.ContentBlockParam[] = [
@@ -49,7 +49,9 @@ export async function askTutor(
     text:
       `Sidans innehåll (koordinater i pixlar i sidbilden, ${snap.w}×${snap.h}):\n` +
       JSON.stringify(context) +
-      "\n\nTitta på sidan och skriv din anteckning.",
+      (opts.lasso
+        ? "\n\nEleven har ringat in ett område med orange streckad linje (focus) och frågar om just det. Svara bara om det som är innanför."
+        : "\n\nTitta på sidan och skriv din anteckning."),
   });
 
   const client = new Anthropic({ apiKey: opts.apiKey, dangerouslyAllowBrowser: true });

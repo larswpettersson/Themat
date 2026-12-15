@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { boxesOverlap, clusterBoxes, strokeHit } from "./geometry";
+import { boxesOverlap, clusterBoxes, pointInPolygon, strokeHit, strokeInLasso } from "./geometry";
+import { dirName } from "./folder";
 import { placeHint } from "./hints/placement";
 import { wrapText } from "./hints/wrap";
 import { markupPath } from "./hints/markup";
@@ -198,5 +199,39 @@ describe("filnamn för sparade block (K-SAVE-01)", () => {
     expect(slug("  Prov på Fredag ")).toBe("prov-på-fredag");
     expect(fileName("Fysik", "261214", "kap_3/övn")).toBe("fysik_261214_kap-3-övn");
     expect(fileName("matte", "261214", "")).toBe("matte_261214_uppgift");
+  });
+});
+
+describe("lasso", () => {
+  const square: [number, number][] = [[0, 0], [100, 0], [100, 100], [0, 100]];
+  it("punkt i polygon", () => {
+    expect(pointInPolygon(50, 50, square)).toBe(true);
+    expect(pointInPolygon(150, 50, square)).toBe(false);
+  });
+  it("drag räknas som inringat om minst hälften är innanför", () => {
+    expect(strokeInLasso([[10, 10, 0.5], [90, 90, 0.5]], square)).toBe(true);
+    expect(strokeInLasso([[150, 10, 0.5], [190, 90, 0.5], [50, 50, 0.5]], square)).toBe(false);
+  });
+  it("sammanhanget får focus och in_focus bara med lasso", () => {
+    const page: Page = {
+      id: "p",
+      elements: [stroke("a", { x: 10, y: 10, w: 50, h: 20 }), stroke("b", { x: 10, y: 400, w: 50, h: 20 })],
+    };
+    const plain = buildContext(page, 2, { w: 1588, h: 2246 }, 0);
+    expect(plain.focus).toBeUndefined();
+    expect(plain.student_regions[0].in_focus).toBeUndefined();
+    const lasso: [number, number][] = [[0, 380], [100, 380], [100, 440], [0, 440]];
+    const ctx = buildContext(page, 2, { w: 1588, h: 2246 }, 0, lasso);
+    expect(ctx.student_regions.map((r) => r.in_focus)).toEqual([false, true]);
+    expect(ctx.focus!.bbox).toEqual({ x: 0, y: 760, w: 200, h: 120 });
+  });
+});
+
+describe("mappnamn", () => {
+  it("tar bort tecken som inte får finnas i filnamn men behåller åäö", () => {
+    expect(dirName("matte_261215_bråk")).toBe("matte_261215_bråk");
+    expect(dirName('a/b:c*?"<>|')).toBe("a-b-c------");
+    expect(dirName("  ..dold  ")).toBe("dold");
+    expect(dirName("")).toBe("block");
   });
 });
