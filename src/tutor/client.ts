@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { Page } from "../types";
 import { buildContext } from "./context";
-import { EFFORT, MODEL, SYSTEM_PROMPT, TutorReplySchema, type TutorReply } from "./prompt";
+import { EFFORT, MODEL, SYSTEM_PROMPT, type Effort, TutorReplySchema, type TutorReply } from "./prompt";
 import { snapshot } from "./snapshot";
 
 export class TutorError extends Error {}
@@ -28,7 +28,7 @@ function dataUrlParts(dataUrl: string): { media: "image/jpeg" | "image/png" | "i
  */
 export async function askTutor(
   page: Page,
-  opts: { apiKey: string; lastAskAt: number; lasso?: [number, number][] },
+  opts: { apiKey: string; lastAskAt: number; lasso?: [number, number][]; effort?: Effort },
 ): Promise<TutorResult> {
   const t0 = performance.now();
   const snap = await snapshot(page, opts.lasso);
@@ -66,7 +66,7 @@ export async function askTutor(
     max_tokens: 16000,
     // Låg ansträngning: korta ledtrådar behöver sällan lång eftertanke, och
     // tänkandet är det som tar mest tid. Modellen tänker ändå när det behövs.
-    output_config: { effort: EFFORT, format: zodOutputFormat(TutorReplySchema) },
+    output_config: { effort: opts.effort ?? EFFORT, format: zodOutputFormat(TutorReplySchema) },
     system: SYSTEM_PROMPT,
     messages: [{ role: "user", content }],
   });

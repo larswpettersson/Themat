@@ -417,3 +417,102 @@ button.icon {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+fieldset.effort {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px 8px;
+  margin: 8px 0;
+}
+fieldset.effort legend {
+  padding: 0 4px;
+}
+label.radio {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-direction: row;
+  margin: 4px 0;
+}
+label.radio .hint-text {
+  margin: 0;
+}
+
+/* Snabbmenyn */
+.pie-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  touch-action: none;
+}
+.pie {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+}
+.pie-ring {
+  position: absolute;
+  border-radius: 50%;
+  background: rgb(250 250 249 / 0.92);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.18);
+  border: 1px solid var(--line);
+}
+.pie-center {
+  position: absolute;
+  left: -16px;
+  top: -16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #78716c;
+  font-size: 18px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.pie-item {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: #1c1917;
+  cursor: pointer;
+  padding: 0;
+}
+.pie-item.active {
+  border-color: #0f766e;
+  box-shadow: 0 0 0 2px rgb(15 118 110 / 0.35);
+}
+.pie-item.hot {
+  background: #ccfbf1;
+  transform: scale(1.12);
+}
+.pie-item:disabled {
+  opacity: 0.35;
+}
+.pie-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.icon-stack {
+  position: relative;
+  display: inline-block;
+}
+.icon-stack > svg {
+  display: block;
+}
+.icon-q {
+  position: absolute;
+  left: 52%;
+  top: 2%;
+  transform: translateX(-50%);
+  font-weight: 700;
+  line-height: 1;
+}
+.selection-move {
+  cursor: move;
+}

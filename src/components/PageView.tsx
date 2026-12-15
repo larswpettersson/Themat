@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from "react";
+import { unionBox } from "../geometry";
 import { markupPath } from "../hints/markup";
 import { strokePath } from "../ink";
 import { useStore } from "../store";
@@ -173,14 +174,14 @@ function LiveStroke({ points, color, size, pressure }: { points: Pt[]; color: st
 }
 
 /** Lasso: streckad orange linje. Stängd och svagt fylld när frågan är skickad. */
-function LassoPath({ points, closed }: { points: [number, number][]; closed: boolean }) {
+function LassoPath({ points, closed, color = LASSO_COLOR }: { points: [number, number][]; closed: boolean; color?: string }) {
   const d = points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ") + (closed ? " Z" : "");
   return (
     <path
       d={d}
-      fill={closed ? LASSO_COLOR : "none"}
+      fill={closed ? color : "none"}
       fillOpacity={0.06}
-      stroke={LASSO_COLOR}
+      stroke={color}
       strokeWidth={2.5}
       strokeDasharray="9 6"
       strokeLinejoin="round"
@@ -189,6 +190,18 @@ function LassoPath({ points, closed }: { points: [number, number][]; closed: boo
       pointerEvents="none"
     />
   );
+}
+
+/** Ruta runt markerade element. */
+function selectionBox(elements: El[], ids: string[]): Box | null {
+  const set = new Set(ids);
+  let box: Box | null = null;
+  for (const e of elements) {
+    if (!set.has(e.id)) continue;
+    const b = e.type === "stroke" ? e.bbox : e.box;
+    box = box ? unionBox(box, b) : b;
+  }
+  return box;
 }
 
 /** Minsta storlek på en inringning, i sidpixlar. */
@@ -203,6 +216,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const pendingLasso = useStore((s) => (s.lasso?.pageIndex === index ? s.lasso : null));
   const [liveLasso, setLiveLasso] = useState<[number, number][] | null>(null);
   const lassoPoints = useRef<[number, number][]>([]);
+  const selection = useStore((s) => (s.selection?.pageIndex === index ? s.selection : null));
+  const moveDrag = useRef<{ x: number; y: number } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [live, setLive] = useState<{ points: Pt[]; pressure: boolean } | null>(null);
   const activePointer = useRef<number | null>(null);
@@ -230,6 +245,12 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       return;
     }
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    // Pennans knapp (eller högerknapp med penna): öppna snabbmenyn direkt.
+    if (e.pointerType === "pen" && e.buttons & 2) {
+      e.preventDefault();
+      s.openPie(e.clientX, e.clientY);
+      return;
+    }
     s.setActivePage(index);
     if (tool === "select") {
       s.select(null);
@@ -238,7 +259,16 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     svgRef.current!.setPointerCapture(e.pointerId);
     activePointer.current = e.pointerId;
     const [x, y] = toPage(e);
-    if (tool === "lasso") {
+    if (tool === "lassoSelect") {
+      const box = selection ? selectionBox(elements, selection.ids) : null;
+      if (box && x >= box.x - 6 && x <= box.x + box.w + 6 && y >= box.y - 6 && y <= box.y + box.h + 6) {
+        s.checkpoint();
+        moveDrag.current = { x, y };
+        return;
+      }
+      s.clearSelection();
+    }
+    if (tool === "lasso" || tool === "lassoSelect") {
       lassoPoints.current = [[x, y]];
       setLiveLasso(lassoPoints.current);
     } else if (tool === "pen") {
@@ -260,7 +290,13 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     }
     if (activePointer.current !== e.pointerId) return;
     const events = e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent];
-    if (tool === "lasso") {
+    if (moveDrag.current) {
+      const [x, y] = toPage(e);
+      useStore.getState().moveSelection(x - moveDrag.current.x, y - moveDrag.current.y);
+      moveDrag.current = { x, y };
+      return;
+    }
+    if (tool === "lasso" || tool === "lassoSelect") {
       lassoPoints.current.push(toPage(e));
       if (!raf.current) {
         raf.current = requestAnimationFrame(() => {
@@ -296,14 +332,21 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (tool === "pen" && livePoints.current.length) {
       useStore.getState().addStroke(index, livePoints.current, livePressure.current);
     }
-    if (tool === "lasso") {
+    if (moveDrag.current) {
+      moveDrag.current = null;
+      return;
+    }
+    if (tool === "lasso" || tool === "lassoSelect") {
       const pts = lassoPoints.current;
       lassoPoints.current = [];
       setLiveLasso(null);
       const xs = pts.map((p) => p[0]);
       const ys = pts.map((p) => p[1]);
       const big = Math.max(...xs) - Math.min(...xs) >= MIN_LASSO && Math.max(...ys) - Math.min(...ys) >= MIN_LASSO;
-      if (e.type === "pointerup" && pts.length >= 3 && big) void useStore.getState().askTutor({ pageIndex: index, points: pts });
+      if (e.type === "pointerup" && pts.length >= 3 && big) {
+        if (tool === "lasso") void useStore.getState().askTutor({ pageIndex: index, points: pts });
+        else useStore.getState().selectInLasso(index, pts);
+      }
     }
     livePoints.current = [];
     cancelAnimationFrame(raf.current);
@@ -311,7 +354,22 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     setLive(null);
   };
 
-  const drawing = tool === "pen" || tool === "eraser" || tool === "lasso";
+  const drawing = tool === "pen" || tool === "eraser" || tool === "lasso" || tool === "lassoSelect";
+
+  // Långt tryck med pennan, pennans knapp eller högerklick: snabbmenyn i stället för webbläsarens meny.
+  const onContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    activePointer.current = null;
+    livePoints.current = [];
+    lassoPoints.current = [];
+    moveDrag.current = null;
+    cancelAnimationFrame(raf.current);
+    raf.current = 0;
+    setLive(null);
+    setLiveLasso(null);
+    useStore.getState().openPie(e.clientX, e.clientY);
+  };
+  const selBox = selection ? selectionBox(elements, selection.ids) : null;
   const images = elements.filter((e): e is ImageEl => e.type === "image");
   const hints = elements.filter((e): e is HintEl => e.type === "hint");
 
@@ -330,6 +388,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onContextMenu={onContextMenu}
       >
         <defs>
           <pattern id={`grid-${index}`} width={GRID} height={GRID} patternUnits="userSpaceOnUse">
@@ -345,8 +404,38 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         {hints.map((h) => (
           <HintView key={h.id} hint={h} dimAll={hintsDimmed} interactive={tool === "select"} />
         ))}
+        {selBox && (
+          <g className="no-print" data-testid="selection">
+            <rect
+              x={selBox.x - 6}
+              y={selBox.y - 6}
+              width={selBox.w + 12}
+              height={selBox.h + 12}
+              fill="rgb(37 99 235 / 0.05)"
+              stroke="#2563eb"
+              strokeDasharray="6 4"
+              className={tool === "lassoSelect" ? "selection-move" : undefined}
+              pointerEvents="none"
+            />
+            <g
+              className="image-delete"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => useStore.getState().deleteSelection()}
+              role="button"
+              aria-label="Ta bort markerat"
+            >
+              <title>Ta bort det markerade</title>
+              <circle cx={selBox.x + selBox.w + 6} cy={selBox.y - 6} r={12} />
+              <path
+                d={`M${selBox.x + selBox.w + 1} ${selBox.y - 11} l10 10 m0 -10 l-10 10`}
+                stroke="#fff"
+                strokeWidth={2}
+              />
+            </g>
+          </g>
+        )}
         {pendingLasso && <LassoPath points={pendingLasso.points} closed />}
-        {liveLasso && <LassoPath points={liveLasso} closed={false} />}
+        {liveLasso && <LassoPath points={liveLasso} closed={false} color={tool === "lassoSelect" ? "#2563eb" : LASSO_COLOR} />}
         {live && <LiveStroke points={live.points} color={penColor} size={penSize} pressure={live.pressure} />}
       </svg>
       <button

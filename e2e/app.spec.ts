@@ -248,6 +248,99 @@ test("K-SET-01: inställningarna visar fast modell, inget modellval", async ({ p
   await expect(dialog.locator("select")).toHaveCount(0);
 });
 
+test("K-SET-02: valet Noggrann skickas som effort high, Snabb är standard", async ({ page }) => {
+  const efforts: string[] = [];
+  await page.route("https://api.anthropic.com/**", async (route) => {
+    efforts.push((route.request().postDataJSON() as { output_config: { effort: string } }).output_config.effort);
+    await route.fulfill({ json: mockReply([{ text: "Hej", target: { x: 10, y: 10, w: 50, h: 50 }, markup: "none" }]) });
+  });
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  await expect(page.getByTestId("hint")).toHaveCount(1);
+  await page.getByRole("button", { name: "Inställningar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Inställningar" });
+  await dialog.getByRole("radio", { name: /Noggrann/ }).check();
+  await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  await expect(page.getByTestId("hint")).toHaveCount(2);
+  expect(efforts).toEqual(["low", "high"]);
+});
+
+test("K-EDIT-02: Gör om tar tillbaka det som ångrats", async ({ page }) => {
+  await draw(page, [100, 100], [300, 140]);
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "Gör om" }).click();
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+y");
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Gör om" })).toBeDisabled();
+});
+
+test("K-PIE-01: snabbmenyn öppnas med högerklick/långt tryck och väljer med en gest", async ({ page }) => {
+  const svg = page.getByTestId("page").first();
+  const box = (await svg.boundingBox())!;
+  const cx = box.x + 300;
+  const cy = box.y + 300;
+  // Tryck och dra mot ett val, släpp: väljer (en gest).
+  await page.mouse.move(cx, cy);
+  await page.mouse.down({ button: "right" });
+  const menu = page.getByRole("menu", { name: "Snabbmeny" });
+  await expect(menu).toBeVisible();
+  const eraser = (await menu.getByRole("menuitem", { name: "Sudd" }).boundingBox())!;
+  await page.mouse.move(eraser.x + eraser.width / 2, eraser.y + eraser.height / 2, { steps: 5 });
+  await page.mouse.up({ button: "right" });
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sudd" })).toHaveAttribute("aria-pressed", "true");
+  // Inget penndrag blev kvar av gesten.
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(0);
+
+  // Högerklick och sedan tryck på ett val.
+  await page.mouse.click(cx, cy, { button: "right" });
+  await expect(menu).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Penna Röd" }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Penna Röd" })).toHaveClass(/active/);
+
+  // Esc stänger utan val.
+  await page.mouse.click(cx, cy, { button: "right" });
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+});
+
+test("K-LSEL-01: lasso-markering flyttar och tar bort dina drag", async ({ page }) => {
+  await draw(page, [100, 100], [300, 140]);
+  await draw(page, [100, 400], [300, 440]);
+  await page.getByRole("button", { name: "Markera med lasso" }).click();
+  const svg = page.getByTestId("page").first();
+  const box = (await svg.boundingBox())!;
+  const k = box.width / 794;
+  const at = (x: number, y: number) => [box.x + x * k, box.y + y * k] as const;
+  const loop: [number, number][] = [[80, 380], [330, 380], [330, 460], [80, 460], [80, 382]];
+  await page.mouse.move(...at(...loop[0]));
+  await page.mouse.down();
+  for (const p of loop.slice(1)) await page.mouse.move(...at(...p), { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByTestId("selection")).toHaveCount(1);
+
+  // Dra markeringen 100 px nedåt.
+  const strokes = page.locator('path[data-author="student"]');
+  const before = (await strokes.nth(1).boundingBox())!;
+  await page.mouse.move(...at(200, 420));
+  await page.mouse.down();
+  await page.mouse.move(...at(200, 520), { steps: 5 });
+  await page.mouse.up();
+  const after = (await strokes.nth(1).boundingBox())!;
+  expect(after.y - before.y).toBeGreaterThan(80 * k);
+  expect((await strokes.nth(0).boundingBox())!.y).toBeLessThan(before.y); // den andra raden rördes inte
+
+  // Ta bort med ×, och Ångra tar tillbaka.
+  await page.getByRole("button", { name: "Ta bort markerat" }).click();
+  await expect(strokes).toHaveCount(1);
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(strokes).toHaveCount(2);
+});
+
 test("K-SAVE-04: utskrift med filnamnet som förslag", async ({ page }) => {
   await page.evaluate(() => {
     (window as unknown as { printedTitle: string }).printedTitle = "";

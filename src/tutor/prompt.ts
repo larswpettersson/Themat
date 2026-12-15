@@ -50,4 +50,10 @@ export type TutorNote = z.infer<typeof NoteSchema>;
 export const MODEL = "claude-haiku-5-5";
 export const MODEL_LABEL = "Claude Haiku 5.5";
 /** Hur mycket modellen tänker. "low" ger snabbast svar; modellen tänker ändå när det behövs. */
-export const EFFORT = "low" as const;
+export type Effort = "low" | "medium" | "high";
+export const EFFORT: Effort = "low";
+export const EFFORT_OPTIONS: { value: Effort; label: string; help: string }[] = [
+  { value: "low", label: "Snabb", help: "Svarar fortast. Tänker kort, kan missa fel ibland." },
+  { value: "medium", label: "Mellan", help: "Tänker lite längre. Några sekunder till." },
+  { value: "high", label: "Noggrann", help: "Tänker längst och hittar fler fel, men tar tid." },
+];

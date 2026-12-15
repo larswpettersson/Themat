@@ -95,7 +95,8 @@ export interface NotebookIndexEntry {
   updatedAt: number;
 }
 
-export type Tool = "pen" | "eraser" | "select" | "pan" | "lasso";
+/** lasso = fråga om det inringade, lassoSelect = markera och flytta. */
+export type Tool = "pen" | "eraser" | "select" | "pan" | "lasso" | "lassoSelect";
 
 /** En inringning med lasso-verktyget: eleven frågar bara om det som är innanför. */
 export interface Lasso {

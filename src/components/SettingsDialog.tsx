@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { folderSupported } from "../folder";
 import { useStore } from "../store";
-import { MODEL_LABEL } from "../tutor/prompt";
+import { EFFORT_OPTIONS, MODEL_LABEL } from "../tutor/prompt";
 
 export function SettingsDialog() {
   const open = useStore((s) => s.settingsOpen);
@@ -16,6 +16,7 @@ function SettingsForm() {
   const folder = useStore((s) => s.folder);
   const { connectFolder, reconnectFolder, disconnectFolder } = useStore.getState();
   const [apiKey, setApiKey] = useState(settings.apiKey);
+  const [effort, setEffort] = useState(settings.effort);
 
   return (
     <div className="modal-backdrop" role="dialog" aria-label="Inställningar">
@@ -23,7 +24,7 @@ function SettingsForm() {
         className="modal"
         onSubmit={(e) => {
           e.preventDefault();
-          save({ apiKey: apiKey.trim() });
+          save({ apiKey: apiKey.trim(), effort });
         }}
       >
         <h2>Inställningar</h2>
@@ -41,8 +42,23 @@ function SettingsForm() {
           Nyckeln sparas bara i den här webbläsaren och skickas direkt till Anthropic. Sätt en månadsgräns för
           kostnaden i Anthropic Console.
         </p>
+        <fieldset className="effort">
+          <legend>Hur länge handledaren tänker</legend>
+          {EFFORT_OPTIONS.map((o) => (
+            <label key={o.value} className="radio">
+              <input
+                type="radio"
+                name="effort"
+                value={o.value}
+                checked={effort === o.value}
+                onChange={() => setEffort(o.value)}
+              />
+              <strong>{o.label}</strong> <span className="hint-text">{o.help}</span>
+            </label>
+          ))}
+        </fieldset>
         <p className="hint-text">
-          Modell: {MODEL_LABEL}, den billigaste. Varje fråga kostar ungefär ett par öre.
+          Modell: {MODEL_LABEL}, den billigaste. Varje fråga kostar ungefär ett par öre, lite mer om den tänker länge.
         </p>
         {folderSupported() && (
           <>

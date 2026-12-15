@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { CropDialog } from "./components/CropDialog";
 import { SaveDialog } from "./components/SaveDialog";
 import { PageView } from "./components/PageView";
+import { PieMenu } from "./components/PieMenu";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { Toolbar } from "./components/Toolbar";
 import { imageFromDataTransfer, readAsDataUrl } from "./images";
@@ -100,12 +101,21 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target.closest("input, textarea, select")) return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        useStore.getState().undo();
-      }
       const s = useStore.getState();
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && ((k === "z" && e.shiftKey) || k === "y")) {
+        e.preventDefault();
+        s.redo();
+      } else if ((e.ctrlKey || e.metaKey) && k === "z") {
+        e.preventDefault();
+        s.undo();
+      }
       if (e.key === "Escape" && s.tool === "lasso") s.setTool(s.prevTool);
+      if (e.key === "Escape") s.clearSelection();
+      if ((e.key === "Delete" || e.key === "Backspace") && s.selection) {
+        e.preventDefault();
+        s.deleteSelection();
+      }
     };
     window.addEventListener("paste", onPaste);
     window.addEventListener("keydown", onKey);
@@ -173,6 +183,7 @@ export default function App() {
       </main>
       <CropDialog />
       <SettingsDialog />
+      <PieMenu />
       <SaveDialog />
     </>
   );

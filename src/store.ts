@@ -1,9 +1,10 @@
 import { del, get as idbGet, set as idbSet } from "idb-keyval";
 import { create } from "zustand";
-import { boundsOf, strokeHit } from "./geometry";
+import { boundsOf, pointInPolygon, strokeHit, strokeInLasso } from "./geometry";
 import { measureHintText } from "./measure";
 import { fileName, yymmdd } from "./google/fileName";
 import { layoutNotes } from "./tutor/layout";
+import type { Effort } from "./tutor/prompt";
 import * as folder from "./folder";
 import {
   PAGE_H,
@@ -39,14 +40,17 @@ const SETTINGS_KEY = "themat.settings";
 
 export interface Settings {
   apiKey: string;
+  /** Hur länge handledaren tänker: snabb (low), mellan (medium) eller noggrann (high). */
+  effort: Effort;
 }
 
 function loadSettings(): Settings {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
-    return { apiKey: s.apiKey ?? "" };
+    const effort: Effort = ["low", "medium", "high"].includes(s.effort) ? s.effort : "low";
+    return { apiKey: s.apiKey ?? "", effort };
   } catch {
-    return { apiKey: "" };
+    return { apiKey: "", effort: "low" };
   }
 }
 
@@ -73,6 +77,12 @@ interface State {
   index: NotebookIndexEntry[];
   notebook: Notebook | null;
   history: Page[][];
+  /** Det som ångrats, för Gör om. Töms så fort något nytt görs. */
+  future: Page[][];
+  /** Markerade element (lasso-markering) på en sida. */
+  selection: { pageIndex: number; ids: string[] } | null;
+  /** Snabbmenyn (cirkelmeny) vid långt tryck eller högerklick, i skärmkoordinater. */
+  pie: { x: number; y: number } | null;
 
   tool: Tool;
   /** Verktyget som gäller igen när lasso-frågan är skickad. */
@@ -113,6 +123,16 @@ interface State {
   /** Spara nuvarande läge i ångra-historiken. Anropas i början av en gest. */
   checkpoint(): void;
   undo(): void;
+  redo(): void;
+
+  /** Markera elevens drag och uppgiftsbilder inuti en lasso. */
+  selectInLasso(pageIndex: number, points: [number, number][]): void;
+  /** Flytta markeringen (anropa checkpoint i början av draget). */
+  moveSelection(dx: number, dy: number): void;
+  deleteSelection(): void;
+  clearSelection(): void;
+  openPie(x: number, y: number): void;
+  closePie(): void;
 
   addStroke(pageIndex: number, points: Pt[], pressure: boolean): void;
   eraseAt(pageIndex: number, x: number, y: number, r: number): void;
@@ -169,6 +189,9 @@ export const useStore = create<State>()((set, get) => ({
   index: [],
   notebook: null,
   history: [],
+  future: [],
+  selection: null,
+  pie: null,
   tool: "pen",
   prevTool: "pen",
   lasso: null,
@@ -226,7 +249,7 @@ export const useStore = create<State>()((set, get) => ({
   async openNotebook(id) {
     const nb = (await idbGet(nbKey(id))) as Notebook | undefined;
     if (!nb) return;
-    set({ notebook: nb, history: [], selectedId: null, activePage: 0, tutor: { kind: "idle" } });
+    set({ notebook: nb, history: [], future: [], selection: null, selectedId: null, activePage: 0, tutor: { kind: "idle" } });
   },
 
   createNotebook() {
@@ -236,6 +259,8 @@ export const useStore = create<State>()((set, get) => ({
       notebook: nb,
       index: [...s.index, { id: nb.id, title: nb.title, updatedAt: nb.updatedAt }],
       history: [],
+      future: [],
+      selection: null,
       selectedId: null,
       activePage: 0,
     }));
@@ -267,10 +292,11 @@ export const useStore = create<State>()((set, get) => ({
     set((s) => ({
       tool,
       selectedId: null,
+      selection: null,
       // Kom ihåg verktyget före lasso, så att det kommer tillbaka efter frågan.
       prevTool: tool === "lasso" && s.tool !== "lasso" ? s.tool : s.prevTool,
     })),
-  setPen: (penColor) => set({ penColor, tool: "pen", selectedId: null }),
+  setPen: (penColor) => set({ penColor, tool: "pen", selectedId: null, selection: null }),
   setPenSeen: () => {
     if (!get().penSeen) set({ penSeen: true });
   },
@@ -297,20 +323,85 @@ export const useStore = create<State>()((set, get) => ({
   checkpoint() {
     const nb = get().notebook;
     if (!nb) return;
-    set((s) => ({ history: [...s.history.slice(-49), nb.pages] }));
+    set((s) => ({ history: [...s.history.slice(-49), nb.pages], future: [] }));
   },
 
   undo() {
-    const { history, notebook } = get();
+    const { history, future, notebook } = get();
     if (!notebook || history.length === 0) return;
     const pages = history[history.length - 1];
     set({
       notebook: withPages(notebook, pages),
       history: history.slice(0, -1),
+      future: [...future, notebook.pages],
       selectedId: null,
+      selection: null,
       activePage: Math.min(get().activePage, pages.length - 1),
     });
   },
+
+  redo() {
+    const { history, future, notebook } = get();
+    if (!notebook || future.length === 0) return;
+    const pages = future[future.length - 1];
+    set({
+      notebook: withPages(notebook, pages),
+      history: [...history.slice(-49), notebook.pages],
+      future: future.slice(0, -1),
+      selectedId: null,
+      selection: null,
+      activePage: Math.min(get().activePage, pages.length - 1),
+    });
+  },
+
+  selectInLasso(pageIndex, points) {
+    const page = get().notebook?.pages[pageIndex];
+    if (!page) return;
+    const ids = page.elements
+      .filter((e) => {
+        if (e.type === "stroke") return e.meta.author === "student" && strokeInLasso(e.points, points);
+        if (e.type === "image") return pointInPolygon(e.box.x + e.box.w / 2, e.box.y + e.box.h / 2, points);
+        return false; // handledarens tips flyttas inte med
+      })
+      .map((e) => e.id);
+    set({ selection: ids.length ? { pageIndex, ids } : null, activePage: pageIndex });
+  },
+
+  moveSelection(dx, dy) {
+    const { notebook, selection } = get();
+    if (!notebook || !selection) return;
+    const ids = new Set(selection.ids);
+    set({
+      notebook: mapPage(notebook, selection.pageIndex, (els) =>
+        els.map((e) => {
+          if (!ids.has(e.id)) return e;
+          if (e.type === "stroke") {
+            return {
+              ...e,
+              points: e.points.map(([x, y, p]) => [x + dx, y + dy, p] as Pt),
+              bbox: { ...e.bbox, x: e.bbox.x + dx, y: e.bbox.y + dy },
+            };
+          }
+          if (e.type === "image") return { ...e, box: { ...e.box, x: e.box.x + dx, y: e.box.y + dy } };
+          return e;
+        }),
+      ),
+    });
+  },
+
+  deleteSelection() {
+    const { notebook, selection } = get();
+    if (!notebook || !selection) return;
+    get().checkpoint();
+    const ids = new Set(selection.ids);
+    set({ notebook: mapPage(notebook, selection.pageIndex, (els) => els.filter((e) => !ids.has(e.id))), selection: null });
+  },
+
+  clearSelection: () => {
+    if (get().selection) set({ selection: null });
+  },
+  openPie: (x, y) => set({ pie: { x, y } }),
+  closePie: () => set({ pie: null }),
 
   // Motsvarar tldraws "beforeCreate"-krok: elevens drag kan bara skapas här,
   // och får alltid author "student".
@@ -478,6 +569,7 @@ export const useStore = create<State>()((set, get) => ({
         apiKey: settings.apiKey,
         lastAskAt: notebook.lastAskAt,
         lasso: lasso?.points,
+        effort: settings.effort,
       });
       const round = notebook.round + 1;
       // Hämta färskt läge: eleven kan ha fortsatt skriva medan handledaren tänkte.

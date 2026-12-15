@@ -6,7 +6,7 @@ import {
   FolderOpen,
   Trash2,
   Hand,
-  Lasso,
+  LassoSelect,
   ImagePlus,
   Maximize,
   Minimize,
@@ -16,22 +16,19 @@ import {
   RotateCw,
   Save,
   Settings,
+  Redo2,
   Undo2,
-  type LucideIcon,
 } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { readAsDataUrl } from "../images";
 import { toggleFullscreen, useIsFullscreen } from "../fullscreen";
 import { rotateScreen } from "../rotate";
 import { CameraDialog } from "./CameraDialog";
+import { PEN_COLORS } from "../penColors";
+import { LassoAsk, type IconType } from "./icons";
 import { useStore } from "../store";
 import type { Tool } from "../types";
 
-const PEN_COLORS = [
-  { color: "#1f2937", label: "Svart" },
-  { color: "#1d4ed8", label: "Blå" },
-  { color: "#b91c1c", label: "Röd" },
-];
 
 /** Ikonknapp: aria-label ger namnet för skärmläsare och tester, title visar ett tips. */
 function IconButton({
@@ -42,7 +39,7 @@ function IconButton({
   active,
   disabled,
 }: {
-  icon: LucideIcon;
+  icon: IconType;
   label: string;
   title?: string;
   onClick: () => void;
@@ -63,7 +60,7 @@ function IconButton({
   );
 }
 
-function ToolButton({ tool, icon, label, title }: { tool: Tool; icon: LucideIcon; label: string; title: string }) {
+function ToolButton({ tool, icon, label, title }: { tool: Tool; icon: IconType; label: string; title: string }) {
   const active = useStore((s) => s.tool === tool);
   const setTool = useStore((s) => s.setTool);
   return <IconButton icon={icon} label={label} title={title} active={active} onClick={() => setTool(tool)} />;
@@ -150,7 +147,20 @@ export function Toolbar() {
       <ToolButton tool="eraser" icon={Eraser} label="Sudd" title="Sudd: tar bort dina penndrag" />
       <ToolButton tool="select" icon={MousePointer2} label="Markera" title="Markera: flytta uppgifter, dämpa eller ta bort tips" />
       <ToolButton tool="pan" icon={MoveVertical} label="Bläddra" title="Bläddra: scrolla med fingret" />
+      <ToolButton
+        tool="lassoSelect"
+        icon={LassoSelect}
+        label="Markera med lasso"
+        title="Ring in dina drag för att flytta eller ta bort dem"
+      />
       <IconButton icon={Undo2} label="Ångra" title="Ångra (Ctrl+Z)" onClick={s.undo} disabled={s.history.length === 0} />
+      <IconButton
+        icon={Redo2}
+        label="Gör om"
+        title="Gör om (Ctrl+Shift+Z eller Ctrl+Y)"
+        onClick={s.redo}
+        disabled={s.future.length === 0}
+      />
       <Sep />
       <IconButton
         icon={ImagePlus}
@@ -178,7 +188,7 @@ export function Toolbar() {
         {s.tutor.kind === "thinking" ? "Tänker…" : "Fråga"}
       </button>
       <IconButton
-        icon={Lasso}
+        icon={LassoAsk}
         label="Fråga om markering"
         title="Ring in det du vill fråga om, så tittar handledaren bara på det"
         active={s.tool === "lasso"}
