@@ -14,6 +14,18 @@
 
 body {
   margin: 0;
+  /* iPad: ett långt tryck med pennan ska inte markera text (t.ex. ×) och visa iOS
+     kopieringsmeny. Text går att markera bara i inmatningsfält. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+input,
+textarea,
+[contenteditable="true"] {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
 }
 
 button,
@@ -615,6 +627,7 @@ label.radio .hint-text {
   border-radius: 6px;
   white-space: pre-wrap;
   user-select: text;
+  -webkit-user-select: text;
 }
 
 .save-status {

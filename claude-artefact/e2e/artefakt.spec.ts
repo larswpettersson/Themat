@@ -161,6 +161,8 @@ test.describe("med Claude", () => {
   });
 
   test("A-UI-01: bara Google Drive som lagring, inga andra sparval", async ({ page }) => {
+    // iPad: långt tryck med pennan får inte markera text och visa iOS kopieringsmeny.
+    expect(await page.evaluate(() => getComputedStyle(document.body).webkitUserSelect || getComputedStyle(document.body).userSelect)).toBe("none");
     for (const name of ["Kamera", "Rotera", "Spara", "Öppna fil", "Från Drive"]) {
       await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
     }
