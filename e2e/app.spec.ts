@@ -648,7 +648,7 @@ test("K-RULER-02: två fingrar flyttar och roterar linjalen utan att rita", asyn
   const top = await ruler.evaluate((g) => (g as SVGGElement).getBoundingClientRect().top);
   const y = top + 25 * k;
   const cdp = await page.context().newCDPSession(page);
-  const touch = (type: string, pts: [number, number][]) =>
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", pts: [number, number][]) =>
     cdp.send("Input.dispatchTouchEvent", {
       type,
       touchPoints: pts.map(([x, yy], id) => ({ x, y: yy, id, radiusX: 4, radiusY: 4, force: 1 })),
