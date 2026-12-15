@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { CropDialog } from "./components/CropDialog";
+import { DriveOpenDialog } from "./components/DriveOpenDialog";
 import { SaveDialog } from "./components/SaveDialog";
 import { PageView } from "./components/PageView";
 import { PieMenu } from "./components/PieMenu";
@@ -185,6 +186,7 @@ export default function App() {
       <SettingsDialog />
       <PieMenu />
       <SaveDialog />
+      <DriveOpenDialog />
     </>
   );
 }

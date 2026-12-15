@@ -12,7 +12,8 @@ export function SaveDialog() {
 
 function SaveForm() {
   const nb = useStore((s) => s.notebook);
-  const { setSaveOpen, printAs, saveFile } = useStore.getState();
+  const hasClientId = useStore((s) => !!s.settings.googleClientId);
+  const { setSaveOpen, printAs, saveFile, saveToDrive } = useStore.getState();
   const [subject, setSubject] = useState(nb?.drive?.subject ?? localStorage.getItem(LAST_SUBJECT) ?? "matte");
   const [name, setName] = useState(nb?.drive?.name ?? "uppgift");
   const [date] = useState(() => nb?.drive?.date ?? yymmdd(new Date()));
@@ -73,6 +74,18 @@ function SaveForm() {
           >
             Spara som fil
           </button>
+          {hasClientId && (
+            <button
+              type="button"
+              onClick={() => {
+                remember();
+                void saveToDrive(subject, name);
+              }}
+              title="Sparar ett Google-dokument och blocket i mappen Themat i Google Drive"
+            >
+              Spara i Google Docs
+            </button>
+          )}
         </div>
       </form>
     </div>

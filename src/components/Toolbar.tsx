@@ -1,5 +1,6 @@
 import {
   Camera,
+  CloudDownload,
   Eraser,
   EyeOff,
   FilePlus,
@@ -132,6 +133,14 @@ export function Toolbar() {
         onChange={onNotebookFile}
         data-testid="notebook-input"
       />
+      {s.settings.googleClientId && (
+        <IconButton
+          icon={CloudDownload}
+          label="Från Drive"
+          title="Öppna ett block som sparats i Google Drive"
+          onClick={() => s.setDriveOpen(true)}
+        />
+      )}
       <Sep />
       {PEN_COLORS.map((p) => (
         <button
@@ -197,7 +206,7 @@ export function Toolbar() {
       />
       <IconButton icon={EyeOff} label="Dämpa tips" active={s.hintsDimmed} onClick={s.toggleDimAll} />
       <span className="grow" />
-      <IconButton icon={Save} label="Spara" title="Spara som fil, som PDF eller skriv ut" onClick={() => s.setSaveOpen(true)} />
+      <IconButton icon={Save} label="Spara" title="Spara som fil, i Google Docs, som PDF eller skriv ut" onClick={() => s.setSaveOpen(true)} />
       <IconButton
         icon={fullscreen ? Minimize : Maximize}
         label={fullscreen ? "Lämna helskärm" : "Helskärm"}

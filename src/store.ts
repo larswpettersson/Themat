@@ -42,15 +42,17 @@ export interface Settings {
   apiKey: string;
   /** Hur länge handledaren tänker: snabb (low), mellan (medium) eller noggrann (high). */
   effort: Effort;
+  /** OAuth-klient-ID från Google Cloud, för att spara i Google Drive. Inte hemligt. */
+  googleClientId: string;
 }
 
 function loadSettings(): Settings {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
     const effort: Effort = ["low", "medium", "high"].includes(s.effort) ? s.effort : "low";
-    return { apiKey: s.apiKey ?? "", effort };
+    return { apiKey: s.apiKey ?? "", effort, googleClientId: s.googleClientId ?? "" };
   } catch {
-    return { apiKey: "", effort: "low" };
+    return { apiKey: "", effort: "low", googleClientId: "" };
   }
 }
 
@@ -99,6 +101,7 @@ interface State {
   tutor: TutorStatus;
   notice: Notice;
   saveOpen: boolean;
+  driveOpen: boolean;
   settings: Settings;
   settingsOpen: boolean;
   pendingImage: PendingImage | null;
@@ -149,6 +152,9 @@ interface State {
   clearTutorStatus(): void;
   setNotice(n: Notice): void;
   setSaveOpen(open: boolean): void;
+  setDriveOpen(open: boolean): void;
+  /** Sparar i Google Drive som Google-dokument + JSON för att kunna öppnas igen. */
+  saveToDrive(subject: string, name: string): Promise<void>;
   /** Öppnar utskriftsdialogen med filnamnet som förslag (t.ex. Spara på Google Drive som PDF). */
   printAs(subject: string, name: string): void;
   saveFile(subject: string, name: string): Promise<void>;
@@ -206,6 +212,7 @@ export const useStore = create<State>()((set, get) => ({
   settingsOpen: false,
   notice: null,
   saveOpen: false,
+  driveOpen: false,
   pendingImage: null,
   cameraOpen: false,
   folder: null,
@@ -493,6 +500,45 @@ export const useStore = create<State>()((set, get) => ({
   clearTutorStatus: () => set({ tutor: { kind: "idle" } }),
   setNotice: (notice) => set({ notice }),
   setSaveOpen: (saveOpen) => set({ saveOpen }),
+  setDriveOpen: (driveOpen) => set({ driveOpen }),
+
+  async saveToDrive(subject, name) {
+    const { notebook, settings } = get();
+    if (!notebook) return;
+    if (!settings.googleClientId) {
+      set({ settingsOpen: true, notice: { kind: "error", message: "Lägg in Googles klient-ID under Inställningar först." } });
+      return;
+    }
+    const drive = driveLinkFor(notebook, subject, name);
+    const title = fileName(drive.subject, drive.date, drive.name);
+    set({ saveOpen: false, notice: { kind: "busy", message: `Sparar ${title} i Google Drive…` } });
+    try {
+      const [{ buildDocx }, g] = await Promise.all([import("./google/docx"), import("./google/drive")]);
+      const docx = await buildDocx(notebook, title);
+      const saved = { ...notebook, title, drive };
+      const res = await g.saveToDrive({
+        clientId: settings.googleClientId,
+        name: title,
+        docx,
+        json: JSON.stringify(saved),
+        previous: notebook.drive,
+      });
+      const cur = get().notebook;
+      if (cur?.id === notebook.id) {
+        set({ notebook: { ...cur, title, drive: { ...drive, docId: res.docId, docUrl: res.docUrl, jsonId: res.jsonId } } });
+      }
+      set({
+        notice: {
+          kind: "info",
+          message: `Sparat i Google Drive, mappen Themat: ${title}`,
+          link: { href: res.docUrl, label: "Öppna i Google Docs" },
+        },
+      });
+    } catch (e) {
+      console.error(e);
+      set({ notice: { kind: "error", message: e instanceof Error ? e.message : String(e) } });
+    }
+  },
 
   printAs(subject, name) {
     const nb = get().notebook;
@@ -538,7 +584,8 @@ export const useStore = create<State>()((set, get) => ({
       index: s.index.some((e) => e.id === nb.id)
         ? s.index.map((e) => (e.id === nb.id ? { id: nb.id, title: nb.title, updatedAt: nb.updatedAt } : e))
         : [...s.index, { id: nb.id, title: nb.title, updatedAt: nb.updatedAt }],
-        }));
+      driveOpen: false,
+    }));
     await get().openNotebook(nb.id);
     set({ notice: { kind: "info", message: `Öppnade ${nb.title} från ${source}.` } });
   },

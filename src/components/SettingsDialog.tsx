@@ -17,6 +17,7 @@ function SettingsForm() {
   const { connectFolder, reconnectFolder, disconnectFolder } = useStore.getState();
   const [apiKey, setApiKey] = useState(settings.apiKey);
   const [effort, setEffort] = useState(settings.effort);
+  const [googleClientId, setGoogleClientId] = useState(settings.googleClientId);
 
   return (
     <div className="modal-backdrop" role="dialog" aria-label="Inställningar">
@@ -24,7 +25,7 @@ function SettingsForm() {
         className="modal"
         onSubmit={(e) => {
           e.preventDefault();
-          save({ apiKey: apiKey.trim(), effort });
+          save({ apiKey: apiKey.trim(), effort, googleClientId: googleClientId.trim() });
         }}
       >
         <h2>Inställningar</h2>
@@ -59,6 +60,19 @@ function SettingsForm() {
         </fieldset>
         <p className="hint-text">
           Modell: {MODEL_LABEL}, den billigaste. Varje fråga kostar ungefär ett par öre, lite mer om den tänker länge.
+        </p>
+        <label>
+          Google klient-ID (för att spara i Google Docs)
+          <input
+            value={googleClientId}
+            onChange={(e) => setGoogleClientId(e.target.value)}
+            placeholder="123…apps.googleusercontent.com"
+            autoComplete="off"
+          />
+        </label>
+        <p className="hint-text">
+          Skapas en gång i Google Cloud Console, se README. Appen får bara se filer som den själv har sparat. Skolkonton
+          kan vara spärrade av skolan; ett privat Google-konto fungerar.
         </p>
         {folderSupported() && (
           <>
