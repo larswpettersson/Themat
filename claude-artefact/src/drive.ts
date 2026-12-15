@@ -97,30 +97,57 @@ export interface Schema {
 }
 const schemas = new Map<string, Schema>();
 
+/**
+ * Argumenten hos den riktiga Google Drive-kopplingen (december 2026). Används när
+ * kopplingen inte vill beskriva ett verktyg: det gör den först när verktyget
+ * tillåtits, och Claude frågar om lov först när verktyget anropas. Utan reserven
+ * fastnar appen före anropet och frågan kommer aldrig.
+ */
+const KNOWN: Record<string, Schema> = (() => {
+  const t = (type: string) => ({ type });
+  const id = { fileId: t("string") };
+  return {
+    search_files: {
+      props: { query: t("string"), excludeContentSnippets: t("boolean"), pageSize: t("integer") },
+      required: [],
+    },
+    list_recent_files: { props: { excludeContentSnippets: t("boolean"), pageSize: t("integer") }, required: [] },
+    download_file_content: { props: id, required: ["fileId"] },
+    read_file_content: { props: id, required: ["fileId"] },
+    create_file: {
+      props: {
+        title: t("string"),
+        textContent: t("string"),
+        base64Content: t("string"),
+        contentMimeType: t("string"),
+        disableConversionToGoogleType: t("boolean"),
+      },
+      required: ["title"],
+    },
+    trash_file: { props: id, required: ["fileId"] },
+  };
+})();
+/** Verktyg vars argument kommer från reserven ovan (inte tillåtna än). */
+export const assumed = new Set<string>();
+
 export async function schema(tool: string): Promise<Schema> {
   const hit = schemas.get(tool);
   if (hit) return hit;
   const m = await mcp();
-  const read = async () => {
+  try {
     const d = await m.describeTool(SERVER, tool);
     const s = (d.inputSchema ?? {}) as { properties?: Schema["props"]; required?: string[] };
-    return { props: s.properties ?? {}, required: s.required ?? [] };
-  };
-  let s: Schema;
-  try {
-    s = await read();
-  } catch {
-    // Schemat visas först när eleven tillåtit kopplingen. Ett ofarligt läsanrop
-    // gör att Claude frågar; sedan går det att läsa.
-    await m.callTool(SERVER, "list_recent_files", {}).catch(() => undefined);
-    try {
-      s = await read();
-    } catch (e) {
-      throw describe(e);
-    }
+    const out = { props: s.properties ?? {}, required: s.required ?? [] };
+    schemas.set(tool, out);
+    assumed.delete(tool);
+    return out;
+  } catch (e) {
+    const known = KNOWN[tool];
+    if (!known) throw describe(e);
+    // Inte sparad: nästa gång provas kopplingens egen beskrivning igen.
+    assumed.add(tool);
+    return known;
   }
-  schemas.set(tool, s);
-  return s;
 }
 
 /** Första argumentnamnet som finns i schemat (skiftlägesokänsligt). */
@@ -394,6 +421,10 @@ export async function diagnose(): Promise<string> {
   for (const t of TOOLS) {
     try {
       const s = await schema(t);
+      if (assumed.has(t)) {
+        lines.push(`${t}: inte tillåtet än – Claude frågar när appen använder det första gången`);
+        continue;
+      }
       const args = Object.entries(s.props)
         .map(
           ([k, v]) =>
@@ -403,6 +434,18 @@ export async function diagnose(): Promise<string> {
       lines.push(`${t}\n    ${args || "(inga argument)"}`);
     } catch (e) {
       lines.push(`${t}: ${describe(e).message}`);
+    }
+  }
+  // Läsverktyget tillåts först när det anropas: gör det här, så att Claude frågar.
+  if (assumed.has("download_file_content")) {
+    try {
+      const [first] = await listSaved();
+      if (first) {
+        await call("download_file_content", { fileId: first.id });
+        lines.push("download_file_content: nu tillåtet");
+      }
+    } catch (e) {
+      lines.push(`download_file_content: ${describe(e).message}`);
     }
   }
   return lines.join("\n");

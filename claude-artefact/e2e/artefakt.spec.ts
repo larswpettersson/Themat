@@ -46,6 +46,7 @@ function installMock() {
     list_recent_files: { type: "object", properties: {} },
     read_file_content: { type: "object", properties: fileProps, required: ["fileId"] },
   };
+  const allowed = new Set<string>();
   const text = (v: unknown) => ({ content: [{ type: "text", text: JSON.stringify(v) }], payload: v });
   const caps: Record<string, unknown> = {
     sample: Object.assign(async () => ({ text: "", truncated: false }), {
@@ -61,11 +62,16 @@ function installMock() {
     }),
     mcp: {
       listTools: async () => ({ servers: [{ server: "Google Drive", authStatus: "connected", tools: [] }], fileArgs: false }),
-      describeTool: async (_s: string, tool: string) => ({ name: tool, description: "", inputSchema: schemas[tool] }),
+      // Som i Claude: ett verktyg beskrivs först när det tillåtits, och det tillåts när det anropas.
+      describeTool: async (_s: string, tool: string) => {
+        if (!allowed.has(tool)) throw { code: "not_in_manifest", message: "" };
+        return { name: tool, description: "", inputSchema: schemas[tool] };
+      },
       callTool: async (server: string, tool: string, input: Record<string, unknown>) => {
         if (m.driveDown) throw { code: "server_not_connected", message: "" };
         if (server !== "Google Drive") throw { code: "server_not_connected", message: "" };
         m.mcp.push({ tool, input });
+        allowed.add(tool);
         const now = new Date().toISOString();
         if (tool === "create_file") {
           const b64 = (input.base64Content ?? input.content) as string | undefined;
