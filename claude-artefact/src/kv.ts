@@ -1,35 +1,28 @@
 // Artefaktversionen: ersätter idb-keyval. All lagring sker i elevens Google
 // Drive via Google Drive-kopplingen i Claude. Varje block är en fil,
 // "<namn>.themat.json". Listan över block är de filer som finns i Drive, inget
-// annat. Radera lägger filen i Drives papperskorg (kvar i 30 dagar), och äldre
-// versioner av en fil finns under "Hantera versioner" i Drive.
+// annat. Kopplingen kan inte skriva om innehållet i en fil, så varje sparning
+// skapar en ny fil och lägger den förra i papperskorgen. Papperskorgen blir
+// därmed också blockets versionshistorik (30 dagar). Radera lägger filen där.
 //
 // Appens nycklar: "notebooks" (listan) och "nb:<id>" (ett block). Blockets id i
-// appen är Drive-filens id; ett nytt block får ett eget id tills filen skapats.
+// appen är Drive-filens id när det lästes in; ett nytt block får ett eget id.
 
 import type { Notebook, NotebookIndexEntry } from "../../src/types";
 import { cap } from "./claude";
-import {
-  call,
-  contentInput,
-  describe,
-  DriveError,
-  findNotebook,
-  firstId,
-  listSaved,
-  pick,
-  schema,
-  texts,
-} from "./drive";
+import { call, contentInput, describe, download, DriveError, firstId, listSaved, pick, schema } from "./drive";
 
 const MIME = "application/json";
-/** Minst så här lång tid mellan två sparningar av samma block. */
-const MIN_INTERVAL = 3000;
+/** Spara när det varit stilla så här länge efter en ändring… */
+const QUIET = 8_000;
+/** …men aldrig senare än så här länge efter första osparade ändringen. */
+const MAX_WAIT = 45_000;
 /** Över så här många tecken går blocket inte att skicka direkt i anropet (gränsen är 1 MiB). */
 const INLINE_MAX = 900_000;
 
 export type SaveState =
   | { kind: "idle" }
+  | { kind: "pending" }
   | { kind: "saving" }
   | { kind: "saved"; at: number }
   | { kind: "error"; message: string };
@@ -50,8 +43,6 @@ const fileOf = new Map<string, string>();
 /** Id:n som är Drive-filer (från listan i Drive eller skapade här). */
 const driveIds = new Set<string>();
 const fileIdOf = (id: string) => fileOf.get(id) ?? (driveIds.has(id) ? id : null);
-/** Filnamnet som senast skrevs, så att namnbyten skickas bara när de behövs. */
-const nameOf = new Map<string, string>();
 
 const fileName = (title: string) =>
   (title
@@ -73,7 +64,6 @@ function fileArgs(): Promise<boolean> {
 
 async function writeNotebook(id: string, nb: Notebook): Promise<void> {
   const json = JSON.stringify({ ...nb, id });
-  const name = fileName(nb.title);
   const big = json.length > INLINE_MAX;
   const files = await fileArgs();
   if (big && !files) {
@@ -82,44 +72,37 @@ async function writeNotebook(id: string, nb: Notebook): Promise<void> {
     );
   }
   const data = big ? new Blob([json], { type: MIME }) : json;
-  const fileId = fileIdOf(id); // null: nytt block utan fil än
-  if (!fileId) {
-    const r = await call(
-      "create_file",
-      await contentInput("create_file", await schema("create_file"), name, MIME, data, files),
-    );
-    const created = firstId(r).id;
-    if (!created) throw new DriveError("Google Drive sa inte vilken fil som skapades.");
-    fileOf.set(id, created);
-    driveIds.add(created);
-  } else {
-    const s = await schema("update_file");
-    const idKey = pick(s, ["fileId", "file_id", "id", "documentId"]) ?? "fileId";
-    const input = await contentInput("update_file", s, nameOf.get(id) === name ? null : name, MIME, data, files);
-    await call("update_file", { [idKey]: fileId, ...input });
+  const r = await call(
+    "create_file",
+    await contentInput("create_file", await schema("create_file"), fileName(nb.title), MIME, data, files),
+  );
+  const created = firstId(r).id;
+  if (!created) throw new DriveError("Google Drive sa inte vilken fil som skapades.");
+  const previous = fileIdOf(id);
+  fileOf.set(id, created);
+  driveIds.add(created);
+  // Den förra versionen till papperskorgen. Misslyckas det finns blocket bara två gånger i listan.
+  if (previous && previous !== created) {
+    await trashFile(previous).catch((e) => console.warn("[drive] förra versionen låg kvar", e));
   }
-  nameOf.set(id, name);
 }
 
 async function readNotebook(id: string): Promise<Notebook | undefined> {
   const fileId = fileIdOf(id);
   if (!fileId) return undefined;
-  const s = await schema("read_file_content");
-  const key = pick(s, ["fileId", "file_id", "id", "documentId", "document_id"]) ?? "fileId";
-  const r = await call("read_file_content", { [key]: fileId });
-  const json = findNotebook(r.structuredContent) ?? findNotebook(texts(r)) ?? findNotebook(r.payload);
-  if (!json) throw new DriveError("Filen i Drive innehåll inget block som gick att läsa.");
-  const nb = JSON.parse(json) as Notebook;
-  nameOf.set(id, fileName(nb.title));
+  const nb = JSON.parse(await download(undefined, fileId)) as Notebook;
   return { ...nb, id };
+}
+
+async function trashFile(fileId: string): Promise<void> {
+  const s = await schema("trash_file");
+  const key = pick(s, ["fileId", "file_id", "id", "documentId"]) ?? "fileId";
+  await call("trash_file", { [key]: fileId });
 }
 
 async function trash(id: string): Promise<void> {
   const fileId = fileIdOf(id);
-  if (!fileId) return; // aldrig sparat
-  const s = await schema("trash_file");
-  const key = pick(s, ["fileId", "file_id", "id", "documentId"]) ?? "fileId";
-  await call("trash_file", { [key]: fileId });
+  if (fileId) await trashFile(fileId); // annars aldrig sparat
 }
 
 async function listIndex(): Promise<NotebookIndexEntry[]> {
@@ -133,10 +116,41 @@ async function listIndex(): Promise<NotebookIndexEntry[]> {
 }
 
 // --- Sparkö: en skrivning i taget per block, bara det senaste innehållet ---
+// Varje sparning blir en ny fil, så det sparas när det varit stilla en stund
+// (eller senast efter MAX_WAIT), och direkt när appen stängs eller göms.
 const pending = new Map<string, Notebook>();
 const running = new Set<string>();
+const timers = new Map<string, { quiet: number; max: number }>();
 /** Senaste innehållet per block, så att get() direkt efter set() ger det nya. */
 const latest = new Map<string, Notebook | undefined>();
+
+function schedule(id: string) {
+  const t = timers.get(id);
+  if (t) clearTimeout(t.quiet);
+  const quiet = window.setTimeout(() => flush(id), QUIET);
+  const max = t?.max ?? window.setTimeout(() => flush(id), MAX_WAIT);
+  timers.set(id, { quiet, max });
+}
+
+function flush(id: string) {
+  const t = timers.get(id);
+  if (t) {
+    clearTimeout(t.quiet);
+    clearTimeout(t.max);
+    timers.delete(id);
+  }
+  void pump(id);
+}
+
+function flushAll() {
+  [...pending.keys()].forEach(flush);
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushAll();
+  });
+  window.addEventListener("pagehide", flushAll);
+}
 
 async function pump(id: string) {
   if (running.has(id)) return;
@@ -145,21 +159,20 @@ async function pump(id: string) {
     while (pending.has(id)) {
       const nb = pending.get(id)!;
       pending.delete(id);
-      const started = Date.now();
       setState({ kind: "saving" });
       try {
         await writeNotebook(id, nb);
-        if (!pending.size) setState({ kind: "saved", at: Date.now() });
+        setState(pending.size ? { kind: "pending" } : { kind: "saved", at: Date.now() });
       } catch (e) {
         console.error("[drive] kunde inte spara", e);
         setState({ kind: "error", message: describe(e).message });
       }
-      const wait = MIN_INTERVAL - (Date.now() - started);
-      if (pending.has(id) && wait > 0) await new Promise((r) => setTimeout(r, wait));
     }
   } finally {
     running.delete(id);
   }
+  // Ändringar som kom under skrivningen väntar på nästa stilla stund.
+  if (pending.has(id) && !timers.has(id)) schedule(id);
 }
 
 const isNb = (key: string) => key.startsWith("nb:");
@@ -192,13 +205,20 @@ export async function set(key: string, value: unknown): Promise<void> {
   const id = idOf(key);
   latest.set(id, value as Notebook);
   pending.set(id, value as Notebook);
-  void pump(id);
+  if (saveState.kind !== "saving") setState({ kind: "pending" });
+  schedule(id);
 }
 
 export async function del(key: string): Promise<void> {
   if (!isNb(key)) return;
   const id = idOf(key);
   pending.delete(id);
+  const t = timers.get(id);
+  if (t) {
+    clearTimeout(t.quiet);
+    clearTimeout(t.max);
+    timers.delete(id);
+  }
   latest.set(id, undefined);
   // Vänta in en pågående sparning, så att en ny fil inte skapas efter raderingen.
   while (running.has(id)) await new Promise((r) => setTimeout(r, 100));

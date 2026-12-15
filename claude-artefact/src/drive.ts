@@ -4,17 +4,20 @@
 // gäller inte på samma sätt (det är Claudes koppling som är godkänd, om skolan
 // tillåter den).
 //
-// Kopplingens verktyg heter create_file, search_files, list_recent_files,
-// read_file_content och download_file_content. Exakt vilka argument de tar
-// läses från kopplingen själv (describeTool) när de används, i stället för
-// att gissas. "Visa Drive-kopplingens verktyg" i Inställningar visar dem.
+// Kopplingens verktyg: create_file (title, textContent eller base64Content,
+// contentMimeType), search_files (query med Drives frågespråk, "title contains"),
+// download_file_content (filens exakta innehåll), read_file_content (en
+// textversion där bl.a. [ ] är bakstreck-skyddade), trash_file. update_file
+// ändrar bara metadata, inte innehåll, så ett block sparas som en ny fil och
+// den förra läggs i papperskorgen. Argumentnamnen läses ändå från kopplingen
+// (describeTool) när de används. "Visa Drive-kopplingens verktyg" visar dem.
 
 import { cap, errorCode, type Mcp, type McpError, type McpResult } from "./claude";
 
 export const SERVER = "Google Drive";
 export const FOLDER_NAME = "Themat";
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-const TOOLS = ["search_files", "list_recent_files", "read_file_content", "create_file", "update_file", "trash_file"];
+const TOOLS = ["search_files", "list_recent_files", "download_file_content", "read_file_content", "create_file", "trash_file"];
 
 export class DriveError extends Error {
   readonly status?: number;
@@ -190,9 +193,12 @@ export async function contentInput(
   fileArgs: boolean,
 ): Promise<Record<string, unknown>> {
   const nameKey = pick(s, ["title", "name", "fileName", "filename", "file_name", "newName", "new_name"]);
-  const mimeKey = pick(s, ["mimeType", "mime_type", "contentMimeType", "content_mime_type"]);
-  const textKey = pick(s, ["content", "text", "textContent", "text_content", "body", "newContent", "new_content"]);
+  const mimeKey = pick(s, ["contentMimeType", "content_mime_type", "mimeType", "mime_type"]);
   const b64Key = pick(s, ["base64Content", "base64_content", "contentBase64", "content_base64", "base64", "data"]);
+  // "content" är i Drive-kopplingen ett gammalt base64-fält: text dit bara om inget annat finns.
+  const textKey =
+    pick(s, ["textContent", "text_content", "text", "body", "newContent", "new_content"]) ??
+    (b64Key ? null : pick(s, ["content"]));
   if (!(textKey || b64Key) || (name !== null && tool === "create_file" && !nameKey)) {
     throw new DriveError(
       `Google Drive-kopplingens ${tool} tar andra argument än väntat. Öppna ⚙ → Visa Drive-kopplingens verktyg och skicka texten till den som byggt appen.`,
@@ -201,6 +207,9 @@ export async function contentInput(
   const input: Record<string, unknown> = {};
   if (name !== null && nameKey) input[nameKey] = name;
   if (mimeKey) input[mimeKey] = mime;
+  // Behåll filtypen: annars kan Drive göra om filen till ett Google-dokument.
+  const keep = pick(s, ["disableConversionToGoogleType"]);
+  if (keep) input[keep] = true;
   if (typeof data === "string" && textKey) {
     input[textKey] = data;
   } else if (b64Key) {
@@ -271,11 +280,20 @@ export async function listSaved(_clientId?: string): Promise<DriveNotebookFile[]
   try {
     const s = await schema("search_files");
     const q = pick(s, ["query", "q", "searchQuery", "search_query", "text"]);
+    const extra: Record<string, unknown> = {};
+    const noSnip = pick(s, ["excludeContentSnippets"]);
+    if (noSnip) extra[noSnip] = true;
+    const size = pick(s, ["pageSize", "page_size"]);
+    if (size) extra[size] = 100;
     if (q) {
-      // Kopplingen kan ta fritext eller Drives frågespråk: prova båda.
-      for (const value of ["name contains '.themat.json'", "themat.json"]) {
+      // Drives frågespråk i första hand; fritext om kopplingen tar det i stället.
+      for (const value of [
+        "title contains '.themat.json' and trashed = false",
+        "name contains '.themat.json' and trashed = false",
+        "themat.json",
+      ]) {
         try {
-          add(filesIn(await call("search_files", { [q]: value })));
+          add(filesIn(await call("search_files", { [q]: value, ...extra })));
           if (found.size) break;
         } catch (e) {
           lastError = e;
@@ -305,7 +323,15 @@ export function findNotebook(v: unknown, depth = 0): string | null {
       try {
         return findNotebook(JSON.parse(t), depth + 1);
       } catch {
-        /* inte JSON */
+        // read_file_content skyddar tecken som [ ] _ * med bakstreck: ta bort dem och prova igen.
+        const plain = t.replace(/\\([[\]_*#~`<>|])/g, "$1");
+        if (plain !== t) {
+          try {
+            return findNotebook(JSON.parse(plain), depth + 1);
+          } catch {
+            /* inte JSON */
+          }
+        }
       }
     }
     if (/^[A-Za-z0-9+/=\s]{40,}$/.test(t)) {
@@ -330,12 +356,17 @@ export function findNotebook(v: unknown, depth = 0): string | null {
 
 export async function download(_clientId: string | undefined, id: string): Promise<string> {
   let lastError: unknown = null;
-  for (const tool of ["read_file_content", "download_file_content"]) {
+  // download_file_content ger filens exakta byte; read_file_content en textversion.
+  for (const tool of ["download_file_content", "read_file_content"]) {
     try {
       const s = await schema(tool);
       const key = pick(s, ["fileId", "file_id", "id", "documentId", "document_id"]) ?? "fileId";
       const r = await call(tool, { [key]: id });
-      const nb = findNotebook(r.structuredContent) ?? findNotebook(texts(r)) ?? findNotebook(r.payload);
+      const nb =
+        findNotebook(r.structuredContent) ??
+        findNotebook(texts(r)) ??
+        findNotebook(r.payload) ??
+        findNotebook(r.content); // t.ex. {type:"resource", resource:{blob}}
       if (nb) return nb;
     } catch (e) {
       lastError = e;

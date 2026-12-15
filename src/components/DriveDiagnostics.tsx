@@ -23,12 +23,9 @@ export function DriveDiagnostics() {
         , välj filen och Återställ.
       </p>
       <p className="hint-text">
-        <strong>Vill du tillbaka till en äldre version?</strong> Öppna{" "}
-        <a href="https://drive.google.com/drive/search?q=themat.json" target="_blank" rel="noreferrer">
-          blocken i Google Drive
-        </a>
-        , högerklicka (eller tryck på ⋮) på filen och välj Filinformation → Hantera versioner. Där finns äldre versioner
-        i 30 dagar.
+        <strong>Vill du tillbaka till en äldre version?</strong> Varje gång blocket sparas läggs den förra versionen i
+        papperskorgen, så äldre versioner finns också där i 30 dagar. Återställ den du vill ha; då syns den i listan
+        bredvid den nya.
       </p>
       <button
         type="button"

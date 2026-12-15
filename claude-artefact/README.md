@@ -24,7 +24,7 @@ assets/). Artefakten deklarerar:
 ```json
 { "sample": { "images": true },
   "mcp": { "servers": [{ "server": "Google Drive",
-    "tools": ["search_files", "list_recent_files", "read_file_content", "create_file", "update_file", "trash_file"] }] } }
+    "tools": ["search_files", "list_recent_files", "read_file_content", "create_file", "download_file_content", "trash_file"] }] } }
 ```
 
 ## Google Drive är den enda lagringen
@@ -35,7 +35,7 @@ gången Themat använder Drive frågar Claude om lov.
 - Blocket sparas automatiskt (högst var tredje sekund) genom att filen skrivs
   över. "Sparat i Drive" / "Sparar…" / "Inte sparat" syns i verktygsraden.
 - Radera lägger filen i Drives papperskorg, där den finns i 30 dagar.
-- Äldre versioner: i Drive, Filinformation → Hantera versioner (30 dagar).
+- Äldre versioner: kopplingen kan inte skriva om en fils innehåll, så varje sparning skapar en ny fil och lägger den förra i papperskorgen (30 dagar). Appen sparar när det varit stilla 8 s, senast efter 45 s och direkt när appen göms.
 - Ett block över ~900 kB (många stora bilder) kan bara sparas om kopplingen
   tar emot filer som bilaga; annars visas ett fel.
 

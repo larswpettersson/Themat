@@ -6,7 +6,14 @@ export function SaveStatus() {
   const [s, setS] = useState<SaveState>({ kind: "idle" });
   useEffect(() => onSaveState(setS), []);
   if (s.kind === "idle") return null;
-  const text = s.kind === "saving" ? "Sparar…" : s.kind === "saved" ? "Sparat i Drive" : "Inte sparat";
+  const text =
+    s.kind === "pending"
+      ? "Sparas snart"
+      : s.kind === "saving"
+        ? "Sparar…"
+        : s.kind === "saved"
+          ? "Sparat i Drive"
+          : "Inte sparat";
   return (
     <span
       className={`save-status ${s.kind}`}

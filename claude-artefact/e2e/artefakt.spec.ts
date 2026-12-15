@@ -23,18 +23,26 @@ function installMock() {
   let n = Object.keys(saved).length;
   const fileProps = { fileId: { type: "string" } };
   const schemas: Record<string, unknown> = {
+    // Som den riktiga kopplingen: "content" är ett gammalt base64-fält, update_file ändrar inte innehåll.
     create_file: {
       type: "object",
-      properties: { title: { type: "string" }, mimeType: { type: "string" }, content: { type: "string" } },
+      properties: {
+        title: { type: "string" },
+        mimeType: { type: "string" },
+        content: { type: "string" },
+        textContent: { type: "string" },
+        base64Content: { type: "string" },
+        contentMimeType: { type: "string" },
+        disableConversionToGoogleType: { type: "boolean" },
+      },
       required: ["title"],
     },
-    update_file: {
-      type: "object",
-      properties: { ...fileProps, title: { type: "string" }, mimeType: { type: "string" }, content: { type: "string" } },
-      required: ["fileId"],
-    },
+    download_file_content: { type: "object", properties: fileProps, required: ["fileId"] },
     trash_file: { type: "object", properties: fileProps, required: ["fileId"] },
-    search_files: { type: "object", properties: { query: { type: "string" } } },
+    search_files: {
+      type: "object",
+      properties: { query: { type: "string" }, excludeContentSnippets: { type: "boolean" }, pageSize: { type: "integer" } },
+    },
     list_recent_files: { type: "object", properties: {} },
     read_file_content: { type: "object", properties: fileProps, required: ["fileId"] },
   };
@@ -60,19 +68,18 @@ function installMock() {
         m.mcp.push({ tool, input });
         const now = new Date().toISOString();
         if (tool === "create_file") {
+          const b64 = (input.base64Content ?? input.content) as string | undefined;
+          if (input.textContent !== undefined && b64 !== undefined) throw { code: "tool_error", message: "both" };
+          let content = String(input.textContent ?? "");
+          if (b64 !== undefined) {
+            if (!/^[A-Za-z0-9+/=]*$/.test(b64)) throw { code: "tool_error", message: "The file content is not a valid base64 string." };
+            content = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+          }
+          if (!input.contentMimeType) throw { code: "tool_error", message: "contentMimeType required" };
           const id = `fil${++n}`;
-          m.files[id] = { name: String(input.title), content: String(input.content ?? ""), modified: now };
+          m.files[id] = { name: String(input.title), content, modified: now };
           persist();
-          return text({ id, name: input.title });
-        }
-        if (tool === "update_file") {
-          const f = m.files[String(input.fileId)];
-          if (!f) throw { code: "tool_error", message: "File not found" };
-          if (input.title) f.name = String(input.title);
-          if (input.content !== undefined) f.content = String(input.content);
-          f.modified = now;
-          persist();
-          return text({ id: input.fileId });
+          return text({ id, title: input.title, modifiedTime: now, mimeType: input.contentMimeType });
         }
         if (tool === "trash_file") {
           m.files[String(input.fileId)].trashed = true;
@@ -83,13 +90,27 @@ function installMock() {
           return text({
             files: Object.entries(m.files)
               .filter(([, f]) => !f.trashed)
-              .map(([id, f]) => ({ id, name: f.name, modifiedTime: f.modified })),
+              .map(([id, f]) => ({ id, title: f.name, modifiedTime: f.modified, capabilities: { canTrash: true } })),
           });
         }
-        if (tool === "read_file_content") {
+        if (tool === "download_file_content") {
           const f = m.files[String(input.fileId)];
           if (!f) throw { code: "tool_error", message: "not found" };
-          return { content: [{ type: "text", text: f.content }], payload: JSON.parse(f.content) };
+          const blob = btoa(String.fromCharCode(...new TextEncoder().encode(f.content)));
+          return {
+            content: [
+              { type: "resource", resource: { uri: `googledrive://file/${input.fileId}`, mimeType: "application/json", blob } },
+              { type: "text", text: JSON.stringify({ id: input.fileId, title: f.name, content: "(file sent separately)" }) },
+            ],
+            payload: { id: input.fileId, title: f.name, content: "(file sent separately)" },
+          };
+        }
+        if (tool === "read_file_content") {
+          // Textversionen: [ och ] skyddas med bakstreck, som hos den riktiga kopplingen.
+          const f = m.files[String(input.fileId)];
+          if (!f) throw { code: "tool_error", message: "not found" };
+          const v = { fileContent: f.content.replace(/[[\]]/g, "\\$&"), title: f.name };
+          return text(v);
         }
         throw { code: "tool_error", message: "okänt verktyg" };
       },
@@ -146,22 +167,24 @@ test.describe("med Claude", () => {
       "https://drive.google.com/drive/trash",
     );
     await dlg.getByRole("button", { name: "Visa Drive-kopplingens verktyg" }).click();
-    await expect(page.getByTestId("drive-diagnostics")).toContainText("update_file");
+    await expect(page.getByTestId("drive-diagnostics")).toContainText("download_file_content");
     await expect(page.getByTestId("drive-diagnostics")).toContainText("trash_file");
   });
 
-  test("A-DRIVE-01: blocket sparas som en fil i Drive, skrivs över och läses in igen", async ({ page }) => {
+  test("A-DRIVE-01: blocket sparas som en fil i Drive, ersätts och läses in igen", async ({ page }) => {
+    test.setTimeout(120_000);
     await draw(page, [100, 120], [300, 130]);
-    await expect(page.getByTestId("save-status")).toHaveText("Sparat i Drive");
-    await expect.poll(async () => (await liveFiles(page)).length).toBe(1);
+    await expect(page.getByTestId("save-status")).toHaveText("Sparas snart");
+    await expect(page.getByTestId("save-status")).toHaveText("Sparat i Drive", { timeout: 20_000 });
+    await expect.poll(async () => (await liveFiles(page)).length, { timeout: 20_000 }).toBe(1);
     const [first] = await liveFiles(page);
     expect(first.name).toBe("Mitt block.themat.json");
     expect(JSON.parse(first.content).pages[0].elements).toHaveLength(1);
 
-    // Mer skrift: samma fil skrivs över, ingen ny skapas.
+    // Mer skrift: en ny fil ersätter den gamla, som hamnar i papperskorgen.
     await draw(page, [100, 300], [300, 330]);
     await expect
-      .poll(async () => JSON.parse((await liveFiles(page))[0].content).pages[0].elements.length, { timeout: 10_000 })
+      .poll(async () => JSON.parse((await liveFiles(page))[0].content).pages[0].elements.length, { timeout: 30_000 })
       .toBe(2);
     expect(await liveFiles(page)).toHaveLength(1);
 
@@ -170,7 +193,10 @@ test.describe("med Claude", () => {
     const box = page.getByRole("textbox", { name: "Nytt namn på blocket:" });
     await box.fill("Ekvationer");
     await box.press("Enter");
-    await expect.poll(async () => (await liveFiles(page))[0].name, { timeout: 10_000 }).toBe("Ekvationer.themat.json");
+    await expect.poll(async () => (await liveFiles(page))[0].name, { timeout: 30_000 }).toBe("Ekvationer.themat.json");
+
+    const trashed = await page.evaluate(() => Object.values(window.__mock.files).filter((f) => f.trashed).length);
+    expect(trashed).toBeGreaterThanOrEqual(2);
 
     // Ladda om: listan och blocket kommer från Drive.
     await page.reload();
@@ -179,14 +205,14 @@ test.describe("med Claude", () => {
     // Ändring efter omladdning skriver över samma fil.
     await draw(page, [100, 500], [300, 530]);
     await expect
-      .poll(async () => JSON.parse((await liveFiles(page))[0].content).pages[0].elements.length, { timeout: 10_000 })
+      .poll(async () => JSON.parse((await liveFiles(page))[0].content).pages[0].elements.length, { timeout: 30_000 })
       .toBe(3);
     expect(await liveFiles(page)).toHaveLength(1);
   });
 
   test("A-DRIVE-02: radera lägger blocket i Drives papperskorg och visar var det finns", async ({ page }) => {
     await draw(page, [100, 120], [300, 130]);
-    await expect.poll(async () => (await liveFiles(page)).length).toBe(1);
+    await expect.poll(async () => (await liveFiles(page)).length, { timeout: 20_000 }).toBe(1);
     await page.getByRole("button", { name: "Radera block" }).click();
     await expect(page.getByText(/papperskorgen i Google Drive och kan hämtas tillbaka/)).toBeVisible();
     await page.getByRole("button", { name: "Avbryt" }).click();
@@ -206,7 +232,9 @@ test.describe("med Claude", () => {
     await page.evaluate(() => sessionStorage.setItem("driveDown", "1"));
     await page.reload();
     await draw(page, [100, 120], [300, 130]);
-    await expect(page.getByText(/Inte sparat i Google Drive\. Google Drive är inte kopplat i Claude/)).toBeVisible();
+    await expect(page.getByText(/Inte sparat i Google Drive\. Google Drive är inte kopplat i Claude/)).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(page.getByTestId("save-status")).toHaveText("Inte sparat");
   });
 });
