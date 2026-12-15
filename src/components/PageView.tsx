@@ -16,6 +16,7 @@ import {
   type Ruler,
 } from "../ruler";
 import { RulerView } from "./RulerView";
+import { confirmDialog } from "../platform";
 import {
   GRID,
   GRID_COLOR,
@@ -35,7 +36,6 @@ import {
 } from "../types";
 
 const ERASER_RADIUS = 10;
-
 
 /** Elevens färdiga drag. Memoiserad så att den inte ritas om vid varje pennrörelse. */
 const StrokeLayer = memo(function StrokeLayer({ elements }: { elements: El[] }) {
@@ -182,13 +182,32 @@ function ImageView({
 }
 
 /** Pågående penndrag: egen komponent så att bara den ritas om under ritandet. */
-function LiveStroke({ points, color, size, pressure }: { points: Pt[]; color: string; size: number; pressure: boolean }) {
+function LiveStroke({
+  points,
+  color,
+  size,
+  pressure,
+}: {
+  points: Pt[];
+  color: string;
+  size: number;
+  pressure: boolean;
+}) {
   return <path d={strokePath(points, size, pressure, false)} fill={color} />;
 }
 
 /** Lasso: streckad orange linje. Stängd och svagt fylld när frågan är skickad. */
-function LassoPath({ points, closed, color = LASSO_COLOR }: { points: [number, number][]; closed: boolean; color?: string }) {
-  const d = points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ") + (closed ? " Z" : "");
+function LassoPath({
+  points,
+  closed,
+  color = LASSO_COLOR,
+}: {
+  points: [number, number][];
+  closed: boolean;
+  color?: string;
+}) {
+  const d =
+    points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ") + (closed ? " Z" : "");
   return (
     <path
       d={d}
@@ -232,7 +251,8 @@ function rulerHit(r: Ruler, lx: number, ly: number, isPen: boolean): RulerDrag |
     const orig = { ...seg };
     if (Math.abs(lx - seg.a) <= g.r) return { kind: "seg", which: "a", startX: lx, orig };
     if (Math.abs(lx - seg.b) <= g.r) return { kind: "seg", which: "b", startX: lx, orig };
-    if (lx > Math.min(seg.a, seg.b) && lx < Math.max(seg.a, seg.b)) return { kind: "seg", which: "both", startX: lx, orig };
+    if (lx > Math.min(seg.a, seg.b) && lx < Math.max(seg.a, seg.b))
+      return { kind: "seg", which: "both", startX: lx, orig };
   }
   // Pennan nära kanten ritar (låst till kanten); längre in på bandet flyttar den linjalen.
   if (onBand(lx, ly) && !(isPen && ly <= SNAP_INSIDE)) return { kind: "gesture", raw: r.angle };
@@ -271,7 +291,6 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const lastDot = useRef<{ id: string; at: number } | null>(null);
 
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
-
 
   const toPage = (e: { clientX: number; clientY: number }): [number, number] => {
     const r = svgRef.current!.getBoundingClientRect();
@@ -578,7 +597,13 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         <rect width={PAGE_W} height={PAGE_H} fill="#fff" />
         <rect width={PAGE_W} height={PAGE_H} fill={`url(#grid-${index})`} data-testid="grid" />
         {images.map((img) => (
-          <ImageView key={img.id} img={img} selected={selectedId === img.id} interactive={tool === "select"} toPage={toPage} />
+          <ImageView
+            key={img.id}
+            img={img}
+            selected={selectedId === img.id}
+            interactive={tool === "select"}
+            toPage={toPage}
+          />
         ))}
         <StrokeLayer elements={elements} />
         {hints.map((h) => (
@@ -615,7 +640,9 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
           </g>
         )}
         {pendingLasso && <LassoPath points={pendingLasso.points} closed />}
-        {liveLasso && <LassoPath points={liveLasso} closed={false} color={tool === "lassoSelect" ? "#2563eb" : LASSO_COLOR} />}
+        {liveLasso && (
+          <LassoPath points={liveLasso} closed={false} color={tool === "lassoSelect" ? "#2563eb" : LASSO_COLOR} />
+        )}
         {ruler && <RulerView ruler={ruler} penColor={penColor} penSize={penSize} />}
         {live && <LiveStroke points={live.points} color={penColor} size={penSize} pressure={live.pressure} />}
       </svg>
@@ -627,7 +654,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
           const s = useStore.getState();
           const many = (s.notebook?.pages.length ?? 1) > 1;
           const msg = many ? `Radera sida ${index + 1}?` : "Det här är enda sidan. Tömma den?";
-          if (elements.length === 0 || confirm(`${msg} Du kan ångra med Ångra-knappen.`)) s.deletePage(index);
+          if (elements.length === 0) s.deletePage(index);
+          else void confirmDialog(`${msg} Du kan ångra med Ångra-knappen.`).then((ok) => ok && s.deletePage(index));
         }}
       >
         ×

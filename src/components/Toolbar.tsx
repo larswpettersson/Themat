@@ -22,6 +22,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { toggleRulerOnActivePage } from "./rulerToggle";
+import { ARTEFACT, confirmDialog, promptDialog } from "../platform";
 import { useRef, type ReactNode } from "react";
 import { readAsDataUrl } from "../images";
 import { toggleFullscreen, useIsFullscreen } from "../fullscreen";
@@ -31,7 +32,6 @@ import { PEN_COLORS } from "../penColors";
 import { LassoAsk, type IconType } from "./icons";
 import { useStore } from "../store";
 import type { Tool } from "../types";
-
 
 /** Ikonknapp: aria-label ger namnet för skärmläsare och tester, title visar ett tips. */
 function IconButton({
@@ -109,7 +109,9 @@ export function Toolbar() {
         title="Radera blocket"
         onClick={() => {
           const where = s.folder?.ok ? ` Det tas också bort ur mappen ${s.folder.name}.` : "";
-          if (confirm(`Radera blocket "${nb?.title}"?${where} Det går inte att ångra.`)) void s.deleteNotebook();
+          void confirmDialog(`Radera blocket "${nb?.title}"?${where} Det går inte att ångra.`).then(
+            (ok) => ok && void s.deleteNotebook(),
+          );
         }}
       />
       <IconButton
@@ -117,8 +119,7 @@ export function Toolbar() {
         label="Byt namn"
         title="Byt namn på blocket"
         onClick={() => {
-          const t = prompt("Nytt namn på blocket:", nb?.title);
-          if (t) s.renameNotebook(t);
+          void promptDialog("Nytt namn på blocket:", nb?.title).then((t) => t && s.renameNotebook(t));
         }}
       />
       <IconButton
@@ -135,7 +136,7 @@ export function Toolbar() {
         onChange={onNotebookFile}
         data-testid="notebook-input"
       />
-      {s.settings.googleClientId && (
+      {(ARTEFACT || s.settings.googleClientId) && (
         <IconButton
           icon={CloudDownload}
           label="Från Drive"
@@ -156,7 +157,12 @@ export function Toolbar() {
         </button>
       ))}
       <ToolButton tool="eraser" icon={Eraser} label="Sudd" title="Sudd: tar bort dina penndrag" />
-      <ToolButton tool="select" icon={MousePointer2} label="Markera" title="Markera: flytta uppgifter, dämpa eller ta bort tips" />
+      <ToolButton
+        tool="select"
+        icon={MousePointer2}
+        label="Markera"
+        title="Markera: flytta uppgifter, dämpa eller ta bort tips"
+      />
       <ToolButton tool="pan" icon={MoveVertical} label="Bläddra" title="Bläddra: scrolla med fingret" />
       <ToolButton
         tool="lassoSelect"
@@ -171,7 +177,13 @@ export function Toolbar() {
         active={!!s.ruler}
         onClick={toggleRulerOnActivePage}
       />
-      <IconButton icon={Undo2} label="Ångra" title="Ångra (Ctrl+Z)" onClick={s.undo} disabled={s.history.length === 0} />
+      <IconButton
+        icon={Undo2}
+        label="Ångra"
+        title="Ångra (Ctrl+Z)"
+        onClick={s.undo}
+        disabled={s.history.length === 0}
+      />
       <IconButton
         icon={Redo2}
         label="Gör om"
@@ -186,14 +198,16 @@ export function Toolbar() {
         title="Infoga uppgift (eller Ctrl+V, eller dra in en bild)"
         onClick={() => fileInput.current?.click()}
       />
-      <IconButton
-        icon={Camera}
-        label="Kamera"
-        title="Fota uppgiften"
-        onClick={() => ("mediaDevices" in navigator ? s.setCameraOpen(true) : fileInput.current?.click())}
-      />
+      {!ARTEFACT && (
+        <IconButton
+          icon={Camera}
+          label="Kamera"
+          title="Fota uppgiften"
+          onClick={() => ("mediaDevices" in navigator ? s.setCameraOpen(true) : fileInput.current?.click())}
+        />
+      )}
       <input ref={fileInput} type="file" accept="image/*" hidden onChange={onFile} data-testid="file-input" />
-      <CameraDialog onFallback={() => fileInput.current?.click()} />
+      {!ARTEFACT && <CameraDialog onFallback={() => fileInput.current?.click()} />}
       <Sep />
       <button
         className="ask"
@@ -215,7 +229,12 @@ export function Toolbar() {
       />
       <IconButton icon={EyeOff} label="Dämpa tips" active={s.hintsDimmed} onClick={s.toggleDimAll} />
       <span className="grow" />
-      <IconButton icon={Save} label="Spara" title="Spara som fil, i Google Docs, som PDF eller skriv ut" onClick={() => s.setSaveOpen(true)} />
+      <IconButton
+        icon={Save}
+        label="Spara"
+        title="Spara som fil, i Google Docs, som PDF eller skriv ut"
+        onClick={() => s.setSaveOpen(true)}
+      />
       <IconButton
         icon={fullscreen ? Minimize : Maximize}
         label={fullscreen ? "Lämna helskärm" : "Helskärm"}
@@ -223,7 +242,14 @@ export function Toolbar() {
         active={fullscreen}
         onClick={() => void toggleFullscreen()}
       />
-      <IconButton icon={RotateCw} label="Rotera" title="Rotera skärmen (Ctrl + Shift + ⟳)" onClick={() => void rotateScreen()} />
+      {!ARTEFACT && (
+        <IconButton
+          icon={RotateCw}
+          label="Rotera"
+          title="Rotera skärmen (Ctrl + Shift + ⟳)"
+          onClick={() => void rotateScreen()}
+        />
+      )}
       <IconButton icon={Settings} label="Inställningar" onClick={() => s.setSettingsOpen(true)} />
     </header>
   );

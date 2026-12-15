@@ -5,13 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && vite build --config claude-artefact/vite.config.ts",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run src",
     "test:e2e": "playwright test --trace off",
     "eval": "tsx scripts/eval.ts",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "dev:artefakt": "vite --config claude-artefact/vite.config.ts --port 5198",
+    "build:artefakt": "vite build --config claude-artefact/vite.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",

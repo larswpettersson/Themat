@@ -2,6 +2,8 @@ import { useState } from "react";
 import { folderSupported } from "../folder";
 import { useStore } from "../store";
 import { EFFORT_OPTIONS, MODEL_LABEL } from "../tutor/prompt";
+import { ARTEFACT } from "../platform";
+import { DriveDiagnostics } from "./DriveDiagnostics";
 
 export function SettingsDialog() {
   const open = useStore((s) => s.settingsOpen);
@@ -29,20 +31,24 @@ function SettingsForm() {
         }}
       >
         <h2>Inställningar</h2>
-        <label>
-          Claude API-nyckel
-          <input
-            type="password"
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            placeholder="sk-ant-…"
-            autoComplete="off"
-          />
-        </label>
-        <p className="hint-text">
-          Nyckeln sparas bara i den här webbläsaren och skickas direkt till Anthropic. Sätt en månadsgräns för
-          kostnaden i Anthropic Console.
-        </p>
+        {!ARTEFACT && (
+          <>
+            <label>
+              Claude API-nyckel
+              <input
+                type="password"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder="sk-ant-…"
+                autoComplete="off"
+              />
+            </label>
+            <p className="hint-text">
+              Nyckeln sparas bara i den här webbläsaren och skickas direkt till Anthropic. Sätt en månadsgräns för
+              kostnaden i Anthropic Console.
+            </p>
+          </>
+        )}
         <fieldset className="effort">
           <legend>Hur länge handledaren tänker</legend>
           {EFFORT_OPTIONS.map((o) => (
@@ -58,23 +64,36 @@ function SettingsForm() {
             </label>
           ))}
         </fieldset>
-        <p className="hint-text">
-          Modell: {MODEL_LABEL}, den billigaste. Varje fråga kostar ungefär ett par öre, lite mer om den tänker länge.
-        </p>
-        <label>
-          Google klient-ID (för att spara i Google Docs)
-          <input
-            value={googleClientId}
-            onChange={(e) => setGoogleClientId(e.target.value)}
-            placeholder="123…apps.googleusercontent.com"
-            autoComplete="off"
-          />
-        </label>
-        <p className="hint-text">
-          Skapas en gång i Google Cloud Console, se README. Appen får bara se filer som den själv har sparat. Skolkonton
-          kan vara spärrade av skolan; ett privat Google-konto fungerar.
-        </p>
-        {folderSupported() && (
+        {ARTEFACT ? (
+          <p className="hint-text">
+            Handledaren körs på ditt Claude-konto. Snabb använder den snabbaste modellen; Mellan och Noggrann en större
+            som tänker längre. Frågorna räknas mot kontots användning.
+          </p>
+        ) : (
+          <p className="hint-text">
+            Modell: {MODEL_LABEL}, den billigaste. Varje fråga kostar ungefär ett par öre, lite mer om den tänker länge.
+          </p>
+        )}
+        {ARTEFACT ? (
+          <DriveDiagnostics />
+        ) : (
+          <>
+            <label>
+              Google klient-ID (för att spara i Google Docs)
+              <input
+                value={googleClientId}
+                onChange={(e) => setGoogleClientId(e.target.value)}
+                placeholder="123…apps.googleusercontent.com"
+                autoComplete="off"
+              />
+            </label>
+            <p className="hint-text">
+              Skapas en gång i Google Cloud Console, se README. Appen får bara se filer som den själv har sparat.
+              Skolkonton kan vara spärrade av skolan; ett privat Google-konto fungerar.
+            </p>
+          </>
+        )}
+        {!ARTEFACT && folderSupported() && (
           <>
             <div className="folder-row">
               <span>

@@ -9,10 +9,15 @@ import App from "./App";
 // sidan en gång så att den nya versionen används.
 window.addEventListener("vite:preloadError", (e) => {
   const key = "themat.reloadedAt";
-  const last = Number(sessionStorage.getItem(key) || 0);
-  if (Date.now() - last < 10_000) return;
+  let last = 0;
+  try {
+    last = Number(sessionStorage.getItem(key) || 0);
+    if (Date.now() - last < 10_000) return;
+    sessionStorage.setItem(key, String(Date.now()));
+  } catch {
+    return; // utan sessionStorage (artefakten) finns ingen spärr mot omladdningsloop
+  }
   e.preventDefault();
-  sessionStorage.setItem(key, String(Date.now()));
   window.location.reload();
 });
 

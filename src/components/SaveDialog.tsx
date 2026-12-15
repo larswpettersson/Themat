@@ -1,8 +1,17 @@
 import { useState } from "react";
 import { fileName, SUBJECTS, yymmdd } from "../google/fileName";
 import { useStore } from "../store";
+import { ARTEFACT } from "../platform";
 
 const LAST_SUBJECT = "themat.lastSubject";
+
+function safeGet(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
 
 /** Spara blocket: välj ämne och namn, datumet sätts automatiskt. */
 export function SaveDialog() {
@@ -12,13 +21,19 @@ export function SaveDialog() {
 
 function SaveForm() {
   const nb = useStore((s) => s.notebook);
-  const hasClientId = useStore((s) => !!s.settings.googleClientId);
+  const hasClientId = useStore((s) => ARTEFACT || !!s.settings.googleClientId);
   const { setSaveOpen, printAs, saveFile, saveToDrive } = useStore.getState();
-  const [subject, setSubject] = useState(nb?.drive?.subject ?? localStorage.getItem(LAST_SUBJECT) ?? "matte");
+  const [subject, setSubject] = useState(nb?.drive?.subject ?? safeGet(LAST_SUBJECT) ?? "matte");
   const [name, setName] = useState(nb?.drive?.name ?? "uppgift");
   const [date] = useState(() => nb?.drive?.date ?? yymmdd(new Date()));
   const preview = fileName(subject, date, name);
-  const remember = () => localStorage.setItem(LAST_SUBJECT, subject);
+  const remember = () => {
+    try {
+      localStorage.setItem(LAST_SUBJECT, subject);
+    } catch {
+      /* ingen localStorage i artefakten */
+    }
+  };
 
   return (
     <div className="modal-backdrop" role="dialog" aria-label="Spara">
@@ -48,25 +63,35 @@ function SaveForm() {
         <p>
           Filnamn: <strong data-testid="file-name">{preview}</strong>
         </p>
-        <p className="hint-text">
-          <em>Spara som fil</em> sparar blocket så att du kan öppna det igen och jobba vidare (mappikonen). Välj
-          Google Drive i Filer-rutan så finns det kvar. <em>Skriv ut / PDF</em> ger en fil att visa eller lämna in.
-        </p>
+        {ARTEFACT ? (
+          <p className="hint-text">
+            Blocken sparas automatiskt i ditt Claude-konto. <em>Spara som fil</em> ger en fil att öppna igen.{" "}
+            <em>Spara i Google Drive</em> sparar ett Word-dokument och blocket i din Drive, via Google Drive-kopplingen
+            i Claude.
+          </p>
+        ) : (
+          <p className="hint-text">
+            <em>Spara som fil</em> sparar blocket så att du kan öppna det igen och jobba vidare (mappikonen). Välj
+            Google Drive i Filer-rutan så finns det kvar. <em>Skriv ut / PDF</em> ger en fil att visa eller lämna in.
+          </p>
+        )}
         <div className="modal-actions">
           <button type="button" onClick={() => setSaveOpen(false)}>
             Avbryt
           </button>
           <span className="spacer" />
-          <button
-            type="button"
-            onClick={() => {
-              remember();
-              printAs(subject, name);
-            }}
-            title="Öppnar utskriftsrutan. Välj Spara på Google Drive eller Spara som PDF."
-          >
-            Skriv ut / PDF
-          </button>
+          {!ARTEFACT && (
+            <button
+              type="button"
+              onClick={() => {
+                remember();
+                printAs(subject, name);
+              }}
+              title="Öppnar utskriftsrutan. Välj Spara på Google Drive eller Spara som PDF."
+            >
+              Skriv ut / PDF
+            </button>
+          )}
           <button
             type="submit"
             className="primary"
@@ -83,7 +108,7 @@ function SaveForm() {
               }}
               title="Sparar ett Google-dokument och blocket i mappen Themat i Google Drive"
             >
-              Spara i Google Docs
+              {ARTEFACT ? "Spara i Google Drive" : "Spara i Google Docs"}
             </button>
           )}
         </div>

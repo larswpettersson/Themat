@@ -169,3 +169,10 @@ Skriptet kontrollerar att inget i `forbidden` står i tipset och kontrollerar an
 
 - En andra kontroll av varje tips ("avslöjar det svaret?") innan det visas.
 - Rutat eller linjerat papper som bakgrund.
+
+## Artefaktversionen (inuti Claude)
+
+Mappen [`claude-artefact/`](claude-artefact/README.md) bygger samma app som en
+Claude-artefakt: handledaren körs på elevens Claude-konto (ingen API-nyckel),
+blocken sparas i kontot och Google Drive nås via Claudes Drive-koppling.
+Fungerar i Claude-appen på t.ex. en iPad.

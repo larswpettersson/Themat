@@ -603,3 +603,14 @@ label.radio .hint-text {
   stroke-width: 2.5;
   cursor: ew-resize;
 }
+
+.diagnostics {
+  max-height: 240px;
+  overflow: auto;
+  font-size: 12px;
+  background: #f1f5f9;
+  padding: 8px;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  user-select: text;
+}

@@ -139,9 +139,14 @@ async function render(page: Page, w: number, h: number, scale: number, lasso?: [
  * (koordinaterna gäller det) plus en liten översikt av hela sidan.
  * En lasso ritas som en streckad orange linje.
  */
-export async function snapshot(page: Page, lasso?: [number, number][]): Promise<Snapshot> {
+export async function snapshot(
+  page: Page,
+  lasso?: [number, number][],
+  /** Högsta antal bildtokens. Artefakten använder mindre bilder (Claude-appen skalar ner till ~1,2 MP). */
+  budget: { page: number; crop: number } = { page: PAGE_TOKENS, crop: CROP_TOKENS },
+): Promise<Snapshot> {
   if (!lasso) {
-    const [w, h] = resizedSize(PAGE_W * 4, PAGE_H * 4, MAX_EDGE, PAGE_TOKENS);
+    const [w, h] = resizedSize(PAGE_W * 4, PAGE_H * 4, MAX_EDGE, budget.page);
     return { main: await render(page, w, h, w / PAGE_W), scale: w / PAGE_W, offset: { x: 0, y: 0 } };
   }
   const xs = lasso.map((p) => p[0]);
@@ -152,7 +157,7 @@ export async function snapshot(page: Page, lasso?: [number, number][]): Promise<
   const y1 = Math.min(PAGE_H, Math.max(...ys) + CROP_PAD);
   const cw = Math.max(1, x1 - x0);
   const ch = Math.max(1, y1 - y0);
-  const [w, h] = resizedSize(Math.round(cw * CROP_MAX_SCALE), Math.round(ch * CROP_MAX_SCALE), MAX_EDGE, CROP_TOKENS);
+  const [w, h] = resizedSize(Math.round(cw * CROP_MAX_SCALE), Math.round(ch * CROP_MAX_SCALE), MAX_EDGE, budget.crop);
   const scale = w / cw;
   const offset = { x: x0, y: y0 };
   const [ow, oh] = resizedSize(PAGE_W, PAGE_H, MAX_EDGE, OVERVIEW_TOKENS);

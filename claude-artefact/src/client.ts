@@ -1,0 +1,125 @@
+// Artefaktversionen av handledaren: frågan går till Claude via artefaktens
+// sample-förmåga, på elevens eget Claude-konto. Ingen API-nyckel behövs.
+//
+// Samma innehåll som webbappen skickar (sidbild, uppgiftsbilder, JSON), men
+// sample har ingen systemprompt och tar bilderna separat, så instruktionen,
+// bildernas ordning och svarsformatet står i själva texten.
+
+import type { Page } from "../../src/types";
+import { buildContext } from "../../src/tutor/context";
+import { SYSTEM_PROMPT, type Effort, TutorReplySchema, type TutorReply } from "../../src/tutor/prompt";
+import { snapshot } from "../../src/tutor/snapshot";
+import { cap, errorCode } from "./claude";
+
+export class TutorError extends Error {}
+
+export interface TutorResult {
+  reply: TutorReply;
+}
+
+/** Claude-appen skalar ner bilder till ungefär 1,2 megapixel; håll bilderna under det så att koordinaterna stämmer. */
+const BUDGET = { page: 1450, crop: 1450 };
+
+/** Snabb = snabbaste modellen, Mellan = standard, Noggrann = den kraftfullaste. */
+const TIER: Record<Effort, "quick" | "default" | "complex"> = { low: "quick", medium: "default", high: "complex" };
+
+const FORMAT = `Svara med enbart ett JSON-objekt, utan annan text, i exakt den här formen:
+{"seen": "kort: vad du läser på sidan",
+ "notes": [{"text": "anteckningen, högst cirka 30 ord",
+            "target": {"x": 0, "y": 0, "w": 0, "h": 0},
+            "markup": "circle" | "underline" | "arrow" | "none"}]}
+"notes" har en eller två anteckningar. "target" är en ruta i bildens pixlar runt det anteckningen gäller.`;
+
+async function blobFrom(dataUrl: string): Promise<Blob> {
+  return (await fetch(dataUrl)).blob();
+}
+
+export async function askTutor(
+  page: Page,
+  opts: { apiKey?: string; lastAskAt: number; lasso?: [number, number][]; effort?: Effort },
+): Promise<TutorResult> {
+  const sample = await cap("sample");
+  if (!sample) throw new TutorError("Handledaren finns bara när Themat är öppen i Claude (appen eller claude.ai).");
+  const limits = await sample.limits().catch(() => null);
+  if (!limits?.images) throw new TutorError("Den här vyn kan inte skicka bilder till Claude. Öppna Themat i Claude-appen eller på claude.ai.");
+
+  const t0 = performance.now();
+  const { main, overview, scale, offset } = await snapshot(page, opts.lasso, BUDGET);
+  const context = buildContext(page, scale, { w: main.w, h: main.h }, opts.lastAskAt, opts.lasso, offset);
+
+  // Bilderna i den ordning texten beskriver dem. Får inte alla plats tas uppgiftsbilderna bort sist först.
+  const images: Blob[] = [];
+  const order: string[] = [];
+  images.push(await blobFrom(`data:${main.media};base64,${main.base64}`));
+  order.push(overview ? "Utsnitt runt det eleven ringat in (koordinaterna gäller den här bilden)." : "Elevens sida.");
+  if (overview) {
+    images.push(await blobFrom(`data:${overview.media};base64,${overview.base64}`));
+    order.push("Hela sidan, liten, bara för sammanhanget.");
+  }
+  for (const img of page.elements.flatMap((e) => (e.type === "image" ? [e] : []))) {
+    if (images.length >= limits.images.maxCount) break;
+    images.push(await blobFrom(img.src));
+    order.push(`Uppgiftsbild ${img.id} (detta är uppgiften, inte elevens lösning).`);
+  }
+
+  const prompt =
+    `${SYSTEM_PROMPT}\n\n---\n\nDu får ${images.length} bilder, i den här ordningen:\n` +
+    order.map((o, i) => `${i + 1}. ${o}`).join("\n") +
+    `\n\nSidans innehåll (koordinater i pixlar i ${overview ? "utsnittet" : "sidbilden"}, ${main.w}×${main.h}):\n` +
+    JSON.stringify(context) +
+    (opts.lasso
+      ? "\n\nEleven har ringat in ett område med orange streckad linje (focus) och frågar om just det. Svara bara om det som är innanför."
+      : "\n\nTitta på sidan och skriv din anteckning.") +
+    `\n\n${FORMAT}`;
+  const t1 = performance.now();
+
+  const raw = await sample.json(prompt, { images, modelTier: TIER[opts.effort ?? "low"], cache: false });
+  const parsed = TutorReplySchema.safeParse(raw);
+  if (!parsed.success) {
+    console.warn("[handledare] oväntat svar", raw);
+    throw new TutorError("Svaret gick inte att läsa. Försök igen.");
+  }
+  const t2 = performance.now();
+  console.info(`[handledare] bild ${Math.round(t1 - t0)} ms, Claude ${Math.round(t2 - t1)} ms. Läste:`, parsed.data.seen);
+
+  const toPage = (t: TutorReply["notes"][number]["target"]) => ({
+    x: t.x / scale + offset.x,
+    y: t.y / scale + offset.y,
+    w: t.w / scale,
+    h: t.h / scale,
+  });
+  return { reply: { ...parsed.data, notes: parsed.data.notes.map((n) => ({ ...n, target: toPage(n.target) })) } };
+}
+
+/** Plattformens felkoder som begripliga meddelanden. */
+export function describeError(e: unknown): string {
+  if (e instanceof TutorError) return e.message;
+  switch (errorCode(e)) {
+    case "not_granted":
+      return "Themat har inte fått lov att använda Claude. Ladda om sidan och välj Tillåt när Claude frågar.";
+    case "sampling_disabled":
+    case "capability_disabled":
+    case "not_declared":
+      return "Claude går inte att använda härifrån för det här kontot.";
+    case "rate_limited":
+      return "För många frågor just nu, eller så är kontots användning slut för stunden. Vänta en stund och fråga igen.";
+    case "session_expired":
+      return "Du behöver logga in i Claude igen.";
+    case "refused":
+      return "Handledaren kunde inte svara på den här sidan. Försök formulera om eller sudda något.";
+    case "invalid_json":
+    case "empty_completion":
+      return "Svaret gick inte att läsa. Försök igen.";
+    case "images_unavailable":
+    case "image_rejected":
+      return "Bilden av sidan kunde inte skickas till Claude. Försök igen, eller ta bort en stor uppgiftsbild.";
+    case "prompt_too_large":
+      return "Sidan är för stor att skicka. Ring in en del med lassot och fråga om den.";
+    case "cancelled":
+      return "Frågan avbröts.";
+    case null:
+      return e instanceof Error ? e.message : String(e);
+    default:
+      return "Något gick fel hos Claude. Försök igen.";
+  }
+}

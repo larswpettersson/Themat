@@ -6,6 +6,7 @@ import { fileName, yymmdd } from "./google/fileName";
 import { layoutNotes } from "./tutor/layout";
 import type { Effort } from "./tutor/prompt";
 import * as folder from "./folder";
+import { ARTEFACT } from "./platform";
 import { clipToPage, edgeOffset, edgeStroke, MM, type Ruler } from "./ruler";
 import {
   PAGE_H,
@@ -567,7 +568,11 @@ export const useStore = create<State>()((set, get) => ({
   setCameraOpen: (cameraOpen) => set({ cameraOpen }),
 
   saveSettings(settings) {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      /* artefakten kan sakna localStorage: inställningen gäller tills sidan laddas om */
+    }
     set({ settings, settingsOpen: false });
   },
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
@@ -579,7 +584,7 @@ export const useStore = create<State>()((set, get) => ({
   async saveToDrive(subject, name) {
     const { notebook, settings } = get();
     if (!notebook) return;
-    if (!settings.googleClientId) {
+    if (!ARTEFACT && !settings.googleClientId) {
       set({ settingsOpen: true, notice: { kind: "error", message: "Lägg in Googles klient-ID under Inställningar först." } });
       return;
     }
@@ -604,8 +609,8 @@ export const useStore = create<State>()((set, get) => ({
       set({
         notice: {
           kind: "info",
-          message: `Sparat i Google Drive, mappen Themat: ${title}`,
-          link: { href: res.docUrl, label: "Öppna i Google Docs" },
+          message: ARTEFACT ? `Sparat i Google Drive: ${title}` : `Sparat i Google Drive, mappen Themat: ${title}`,
+          link: { href: res.docUrl, label: ARTEFACT ? "Öppna i Google Drive" : "Öppna i Google Docs" },
         },
       });
     } catch (e) {
@@ -638,9 +643,13 @@ export const useStore = create<State>()((set, get) => ({
       index: s.index.map((e) => (e.id === nb.id ? { ...e, title } : e)),
       saveOpen: false,
     }));
-    const { saveNotebookFile } = await import("./localFile");
-    if (await saveNotebookFile(next, title)) {
-      set({ notice: { kind: "info", message: `Sparade ${title}. Öppna den igen med mappikonen.` } });
+    try {
+      const { saveNotebookFile } = await import("./localFile");
+      if (await saveNotebookFile(next, title)) {
+        set({ notice: { kind: "info", message: `Sparade ${title}. Öppna den igen med mappikonen.` } });
+      }
+    } catch (e) {
+      set({ notice: { kind: "error", message: e instanceof Error ? e.message : String(e) } });
     }
   },
 
@@ -668,7 +677,7 @@ export const useStore = create<State>()((set, get) => ({
     const { notebook, activePage, settings, tutor } = get();
     if (!notebook || tutor.kind === "thinking") return;
     if (lasso) set({ tool: get().prevTool });
-    if (!settings.apiKey) {
+    if (!ARTEFACT && !settings.apiKey) {
       set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
       return;
     }
