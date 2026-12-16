@@ -34,6 +34,7 @@ test("U-UI-01: inga Google-funktioner", async ({ page }) => {
   const settings = page.getByRole("dialog", { name: "Inställningar" });
   await expect(settings.getByText("Claude API-nyckel")).toBeVisible();
   await expect(settings).not.toContainText("Google");
+  await expect(settings.getByRole("link", { name: "ladda ner Themat.html" })).toHaveAttribute("href", "./Themat.html");
 });
 
 test("U-STORE-01: blocket sparas i webbläsaren, i en egen databas", async ({ page }) => {

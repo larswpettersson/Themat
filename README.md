@@ -180,6 +180,12 @@ Samma webbapp utan några Google-funktioner: inget *Spara i Google Docs*, inget
 inte med webbappens block. Ingen kod som når Google finns med i bygget.
 
 - Webbadress: https://larswpettersson.github.io/Themat/utan-google/
+- Utan internet: https://larswpettersson.github.io/Themat/utan-google/Themat.html
+  (länk under ⚙). En enda html-fil med all kod, stilar och typsnittet inuti; ladda
+  ner den och öppna den i webbläsaren. Allt utom handledaren fungerar utan internet.
+  Filen har egna block, skilda från webbsidans. Byggs med `vite.offline.config.ts`
+  (vite-plugin-singlefile). Testet `e2e-offline/` öppnar filen från disken med
+  nätverket avstängt.
 - Bygge: `vite.utan-google.config.ts` byter `src/platform.ts` mot
   `src/utanGoogle/platform.ts` (`GOOGLE = false`), `src/google/drive.ts` mot en tom
   ersättare och lagringen mot `src/utanGoogle/kv.ts`.

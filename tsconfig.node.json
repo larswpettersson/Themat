@@ -19,5 +19,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "vite.utan-google.config.ts", "playwright.config.ts", "scripts", "e2e", "e2e-utan-google"]
+  "include": ["vite.config.ts", "vite.utan-google.config.ts", "vite.offline.config.ts", "playwright.config.ts", "scripts", "e2e", "e2e-utan-google", "e2e-offline"]
 }

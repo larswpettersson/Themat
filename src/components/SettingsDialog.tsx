@@ -138,6 +138,16 @@ function SettingsForm() {
             </p>
           </>
         )}
+        {!GOOGLE && location.protocol !== "file:" && (
+          <p className="hint-text">
+            <strong>Utan internet:</strong>{" "}
+            <a href="./Themat.html" download="Themat.html">
+              ladda ner Themat.html
+            </a>{" "}
+            och öppna filen i webbläsaren. Allt utom handledaren fungerar då utan internet. Filen har egna block, skilda
+            från den här webbsidans; flytta ett block med Spara som fil och Öppna fil.
+          </p>
+        )}
         <div className="modal-actions">
           <span className="spacer" />
           <button type="button" onClick={() => close(false)}>
