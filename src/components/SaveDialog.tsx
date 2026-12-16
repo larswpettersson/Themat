@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { fileName, SUBJECTS, yymmdd } from "../google/fileName";
 import { useStore } from "../store";
-import { ARTEFACT } from "../platform";
+import { ARTEFACT, GOOGLE } from "../platform";
 
 const LAST_SUBJECT = "themat.lastSubject";
 
@@ -21,9 +21,13 @@ export function SaveDialog() {
 
 function SaveForm() {
   const nb = useStore((s) => s.notebook);
-  const hasClientId = useStore((s) => ARTEFACT || !!s.settings.googleClientId);
+  const hasClientId = useStore(
+    (s) => ARTEFACT || (GOOGLE && !!s.settings.googleClientId),
+  );
   const { setSaveOpen, printAs, saveFile, saveToDrive } = useStore.getState();
-  const [subject, setSubject] = useState(nb?.drive?.subject ?? safeGet(LAST_SUBJECT) ?? "matte");
+  const [subject, setSubject] = useState(
+    nb?.drive?.subject ?? safeGet(LAST_SUBJECT) ?? "matte",
+  );
   const [name, setName] = useState(nb?.drive?.name ?? "uppgift");
   const [date] = useState(() => nb?.drive?.date ?? yymmdd(new Date()));
   const preview = fileName(subject, date, name);
@@ -58,21 +62,29 @@ function SaveForm() {
         </label>
         <label>
           Namn
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="uppgift" />
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="uppgift"
+          />
         </label>
         <p>
           Filnamn: <strong data-testid="file-name">{preview}</strong>
         </p>
         {ARTEFACT ? (
           <p className="hint-text">
-            Blocken sparas automatiskt i ditt Claude-konto. <em>Spara som fil</em> ger en fil att öppna igen.{" "}
-            <em>Spara i Google Drive</em> sparar ett Word-dokument och blocket i din Drive, via Google Drive-kopplingen
-            i Claude.
+            Blocken sparas automatiskt i ditt Claude-konto.{" "}
+            <em>Spara som fil</em> ger en fil att öppna igen.{" "}
+            <em>Spara i Google Drive</em> sparar ett Word-dokument och blocket i
+            din Drive, via Google Drive-kopplingen i Claude.
           </p>
         ) : (
           <p className="hint-text">
-            <em>Spara som fil</em> sparar blocket så att du kan öppna det igen och jobba vidare (mappikonen). Välj
-            Google Drive i Filer-rutan så finns det kvar. <em>Skriv ut / PDF</em> ger en fil att visa eller lämna in.
+            <em>Spara som fil</em> sparar blocket så att du kan öppna det igen
+            och jobba vidare (mappikonen).
+            {GOOGLE &&
+              " Välj Google Drive i Filer-rutan så finns det kvar."}{" "}
+            <em>Skriv ut / PDF</em> ger en fil att visa eller lämna in.
           </p>
         )}
         <div className="modal-actions">
@@ -87,7 +99,11 @@ function SaveForm() {
                 remember();
                 printAs(subject, name);
               }}
-              title="Öppnar utskriftsrutan. Välj Spara på Google Drive eller Spara som PDF."
+              title={
+                GOOGLE
+                  ? "Öppnar utskriftsrutan. Välj Spara på Google Drive eller Spara som PDF."
+                  : "Öppnar utskriftsrutan. Välj Spara som PDF."
+              }
             >
               Skriv ut / PDF
             </button>
@@ -95,7 +111,11 @@ function SaveForm() {
           <button
             type="submit"
             className="primary"
-            title="Sparar blocket som fil så att du kan jobba vidare senare. Välj gärna Google Drive i rutan."
+            title={
+              GOOGLE
+                ? "Sparar blocket som fil så att du kan jobba vidare senare. Välj gärna Google Drive i rutan."
+                : "Sparar blocket som fil så att du kan jobba vidare senare."
+            }
           >
             Spara som fil
           </button>

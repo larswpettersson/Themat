@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { CropDialog } from "./components/CropDialog";
 import { DriveOpenDialog } from "./components/DriveOpenDialog";
+import { GOOGLE } from "./platform";
 import { SaveDialog } from "./components/SaveDialog";
 import { PageView } from "./components/PageView";
 import { PieMenu } from "./components/PieMenu";
@@ -15,7 +16,10 @@ function NoticeBanner() {
   const setNotice = useStore((s) => s.setNotice);
   if (!notice) return null;
   return (
-    <div className={`status ${notice.kind === "error" ? "error" : notice.kind === "busy" ? "thinking" : "info"} no-print`} role={notice.kind === "error" ? "alert" : "status"}>
+    <div
+      className={`status ${notice.kind === "error" ? "error" : notice.kind === "busy" ? "thinking" : "info"} no-print`}
+      role={notice.kind === "error" ? "alert" : "status"}
+    >
       <span>
         {notice.message}
         {notice.link && (
@@ -58,14 +62,17 @@ function StatusBanner() {
     if (!lassoTool) return null;
     return (
       <div className="status info no-print" role="status">
-        Ring in det du vill fråga om. Tryck på lasson igen (eller Esc) för att avbryta.
+        Ring in det du vill fråga om. Tryck på lasson igen (eller Esc) för att
+        avbryta.
       </div>
     );
   }
   if (tutor.kind === "thinking") {
     return (
       <div className="status thinking no-print" role="status">
-        {lassoAsk ? "Handledaren tittar på det du ringat in…" : "Handledaren tittar på din sida…"}
+        {lassoAsk
+          ? "Handledaren tittar på det du ringat in…"
+          : "Handledaren tittar på din sida…"}
       </div>
     );
   }
@@ -97,14 +104,20 @@ export default function App() {
       if (!file) return;
       e.preventDefault();
       const s = useStore.getState();
-      s.setPendingImage({ src: await readAsDataUrl(file), pageIndex: s.activePage });
+      s.setPendingImage({
+        src: await readAsDataUrl(file),
+        pageIndex: s.activePage,
+      });
     };
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target.closest("input, textarea, select")) return;
       const s = useStore.getState();
       const k = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && ((k === "z" && e.shiftKey) || k === "y")) {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        ((k === "z" && e.shiftKey) || k === "y")
+      ) {
         e.preventDefault();
         s.redo();
       } else if ((e.ctrlKey || e.metaKey) && k === "z") {
@@ -133,7 +146,11 @@ export default function App() {
     const ratios = new Map<number, number>();
     const io = new IntersectionObserver(
       (entries) => {
-        for (const en of entries) ratios.set(Number((en.target as HTMLElement).dataset.pageIndex), en.intersectionRatio);
+        for (const en of entries)
+          ratios.set(
+            Number((en.target as HTMLElement).dataset.pageIndex),
+            en.intersectionRatio,
+          );
         let best = 0;
         let bestRatio = -1;
         ratios.forEach((r, i) => {
@@ -146,7 +163,9 @@ export default function App() {
       },
       { threshold: [0, 0.25, 0.5, 0.75, 1] },
     );
-    root.querySelectorAll<SVGSVGElement>("svg.page").forEach((el) => io.observe(el));
+    root
+      .querySelectorAll<SVGSVGElement>("svg.page")
+      .forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, [pages?.length, pages]);
 
@@ -161,8 +180,12 @@ export default function App() {
     if (!file) return;
     e.preventDefault();
     const target = (e.target as Element).closest<SVGSVGElement>("svg.page");
-    const pageIndex = target ? Number(target.dataset.pageIndex) : useStore.getState().activePage;
-    useStore.getState().setPendingImage({ src: await readAsDataUrl(file), pageIndex });
+    const pageIndex = target
+      ? Number(target.dataset.pageIndex)
+      : useStore.getState().activePage;
+    useStore
+      .getState()
+      .setPendingImage({ src: await readAsDataUrl(file), pageIndex });
   };
 
   if (!ready || !pages) return <div className="loading">Laddar…</div>;
@@ -172,9 +195,17 @@ export default function App() {
       <Toolbar />
       <StatusBanner />
       <NoticeBanner />
-      <main ref={mainRef} className="pages" onDragOver={(e) => e.preventDefault()} onDrop={(e) => void onDrop(e)}>
+      <main
+        ref={mainRef}
+        className="pages"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => void onDrop(e)}
+      >
         {pages.map((p, i) => (
-          <div key={p.id} className={i === activePage ? "page-slot active" : "page-slot"}>
+          <div
+            key={p.id}
+            className={i === activePage ? "page-slot active" : "page-slot"}
+          >
             <PageView index={i} elements={p.elements} />
           </div>
         ))}
@@ -186,7 +217,7 @@ export default function App() {
       <SettingsDialog />
       <PieMenu />
       <SaveDialog />
-      <DriveOpenDialog />
+      {GOOGLE && <DriveOpenDialog />}
     </>
   );
 }

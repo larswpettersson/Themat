@@ -172,6 +172,19 @@ Skriptet kontrollerar att inget i `forbidden` står i tipset och kontrollerar an
 - En andra kontroll av varje tips ("avslöjar det svaret?") innan det visas.
 - Rutat eller linjerat papper som bakgrund.
 
+## Versionen utan Google
+
+Samma webbapp utan några Google-funktioner: inget *Spara i Google Docs*, inget
+*Från Drive* och inget klient-ID. Blocken sparas bara i webbläsaren på datorn
+(*Spara som fil* och *Öppna fil* finns kvar), i en egen databas, så de blandas
+inte med webbappens block. Ingen kod som når Google finns med i bygget.
+
+- Webbadress: https://larswpettersson.github.io/Themat/utan-google/
+- Bygge: `vite.utan-google.config.ts` byter `src/platform.ts` mot
+  `src/utanGoogle/platform.ts` (`GOOGLE = false`), `src/google/drive.ts` mot en tom
+  ersättare och lagringen mot `src/utanGoogle/kv.ts`.
+- Utveckling: `npm run dev:utan-google`. Tester: `e2e-utan-google/`.
+
 ## Artefaktversionen (inuti Claude)
 
 Mappen [`claude-artefact/`](claude-artefact/README.md) bygger samma app som en

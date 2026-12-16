@@ -1,4 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+/** Elementets ruta. Väntar tills sidan har ritats klart (annars null direkt efter laddning). */
+async function boxOf(l: Locator) {
+  let box: Awaited<ReturnType<Locator["boundingBox"]>> = null;
+  await expect.poll(async () => (box = await l.boundingBox()) !== null, { timeout: 10_000 }).toBe(true);
+  return box!;
+}
 
 // End-to-end-tester. Claude-API:et mockas, så inga riktiga anrop görs och
 // ingen nyckel behövs. Varje test har krav-ID:n från README:n i namnet.
@@ -8,7 +15,7 @@ const TINY_PNG =
 
 async function draw(page: Page, from: [number, number], to: [number, number]) {
   const svg = page.getByTestId("page").first();
-  const box = (await svg.boundingBox())!;
+  const box = (await boxOf(svg));
   const k = box.width / 794;
   await page.mouse.move(box.x + from[0] * k, box.y + from[1] * k);
   await page.mouse.down();
@@ -86,8 +93,8 @@ test("K-HINT-01/03/05: handledarens tips hamnar på sidan, taggade, utan att tä
   expect(json).toBeTruthy();
 
   // Tipsets text får inte överlappa elevens drag.
-  const hintText = (await hint.locator("text").boundingBox())!;
-  const stroke = (await page.locator('path[data-author="student"]').boundingBox())!;
+  const hintText = (await boxOf(hint.locator("text")));
+  const stroke = (await boxOf(page.locator('path[data-author="student"]')));
   const overlap =
     hintText.x < stroke.x + stroke.width &&
     stroke.x < hintText.x + hintText.width &&
@@ -115,7 +122,7 @@ test("K-LASSO-01: lasso-frågan skickar bara det inringade som fokus och återg�
 
   // Ring in den nedre raden.
   const svg = page.getByTestId("page").first();
-  const box = (await svg.boundingBox())!;
+  const box = (await boxOf(svg));
   const k = box.width / 794;
   const loop: [number, number][] = [[80, 280], [330, 280], [330, 360], [80, 360], [80, 282]];
   await page.mouse.move(box.x + loop[0][0] * k, box.y + loop[0][1] * k);
@@ -174,7 +181,7 @@ test("K-TASK-01: inklistrad bild blir en låst uppgift med author=task", async (
   // Pennan ritar rakt över bilden utan att flytta den (låst i ritläge).
   const before = await task.boundingBox();
   const b = before!;
-  const svg = (await page.getByTestId("page").boundingBox())!;
+  const svg = (await boxOf(page.getByTestId("page")));
   const k = svg.width / 794;
   await draw(page, [(b.x - svg.x) / k + 5, (b.y - svg.y) / k + 5], [(b.x - svg.x) / k + 30, (b.y - svg.y) / k + 20]);
   expect(await task.boundingBox()).toEqual(before);
@@ -279,7 +286,7 @@ test("K-EDIT-02: Gör om tar tillbaka det som ångrats", async ({ page }) => {
 
 test("K-PIE-01: snabbmenyn öppnas med högerklick/långt tryck och väljer med en gest", async ({ page }) => {
   const svg = page.getByTestId("page").first();
-  const box = (await svg.boundingBox())!;
+  const box = (await boxOf(svg));
   const cx = box.x + 300;
   const cy = box.y + 300;
   // Tryck och dra mot ett val, släpp: väljer (en gest).
@@ -287,7 +294,7 @@ test("K-PIE-01: snabbmenyn öppnas med högerklick/långt tryck och väljer med 
   await page.mouse.down({ button: "right" });
   const menu = page.getByRole("menu", { name: "Snabbmeny" });
   await expect(menu).toBeVisible();
-  const eraser = (await menu.getByRole("menuitem", { name: "Sudd" }).boundingBox())!;
+  const eraser = (await boxOf(menu.getByRole("menuitem", { name: "Sudd" })));
   await page.mouse.move(eraser.x + eraser.width / 2, eraser.y + eraser.height / 2, { steps: 5 });
   await page.mouse.up({ button: "right" });
   await expect(menu).toHaveCount(0);
@@ -313,7 +320,7 @@ test("K-LSEL-01: lasso-markering flyttar och tar bort dina drag", async ({ page 
   await draw(page, [100, 400], [300, 440]);
   await page.getByRole("button", { name: "Markera med lasso" }).click();
   const svg = page.getByTestId("page").first();
-  const box = (await svg.boundingBox())!;
+  const box = (await boxOf(svg));
   const k = box.width / 794;
   const at = (x: number, y: number) => [box.x + x * k, box.y + y * k] as const;
   const loop: [number, number][] = [[80, 380], [330, 380], [330, 460], [80, 460], [80, 382]];
@@ -325,14 +332,14 @@ test("K-LSEL-01: lasso-markering flyttar och tar bort dina drag", async ({ page 
 
   // Dra markeringen 100 px nedåt.
   const strokes = page.locator('path[data-author="student"]');
-  const before = (await strokes.nth(1).boundingBox())!;
+  const before = (await boxOf(strokes.nth(1)));
   await page.mouse.move(...at(200, 420));
   await page.mouse.down();
   await page.mouse.move(...at(200, 520), { steps: 5 });
   await page.mouse.up();
-  const after = (await strokes.nth(1).boundingBox())!;
+  const after = (await boxOf(strokes.nth(1)));
   expect(after.y - before.y).toBeGreaterThan(80 * k);
-  expect((await strokes.nth(0).boundingBox())!.y).toBeLessThan(before.y); // den andra raden rördes inte
+  expect((await boxOf(strokes.nth(0))).y).toBeLessThan(before.y); // den andra raden rördes inte
 
   // Ta bort med ×, och Ångra tar tillbaka.
   await page.getByRole("button", { name: "Ta bort markerat" }).click();
@@ -585,8 +592,8 @@ test("K-RULER-01: linjalen ritar raka streck, hela och korta, och flyttas med mu
   await ruler.getByRole("button", { name: "Rita ett streck längs hela linjalen" }).click();
   await expect(strokes).toHaveCount(1);
   const svg = page.getByTestId("page").first();
-  const box = (await svg.boundingBox())!;
-  const full = (await strokes.first().boundingBox())!;
+  const box = (await boxOf(svg));
+  const full = (await boxOf(strokes.first()));
   expect(full.width).toBeGreaterThan(box.width * 0.97);
   expect(full.height).toBeLessThan(8);
 
@@ -596,26 +603,26 @@ test("K-RULER-01: linjalen ritar raka streck, hela och korta, och flyttas med mu
   const startY = (edgeY - box.y) / k - 12;
   await draw(page, [150, startY], [400, startY - 15]);
   await expect(strokes).toHaveCount(2);
-  const edge = (await strokes.nth(1).boundingBox())!;
+  const edge = (await boxOf(strokes.nth(1)));
   expect(edge.height).toBeLessThan(8);
   expect(edge.width).toBeGreaterThan(240 * k);
 
   // Kort linje: dra ut högra handtaget och rita.
   await ruler.getByRole("button", { name: /Lägg ett kort streck/ }).click();
   const grips = page.getByTestId("ruler-seg").locator("circle.ruler-grip");
-  const g = (await grips.nth(1).boundingBox())!;
+  const g = (await boxOf(grips.nth(1)));
   await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
   await page.mouse.down();
   await page.mouse.move(g.x + g.width / 2 + 100, g.y + g.height / 2, { steps: 5 });
   await page.mouse.up();
   await ruler.getByRole("button", { name: "Rita det korta strecket" }).click();
   await expect(strokes).toHaveCount(3);
-  const short = (await strokes.nth(2).boundingBox())!;
+  const short = (await boxOf(strokes.nth(2)));
   expect(short.width).toBeGreaterThan(240 * k);
   expect(short.width).toBeLessThan(box.width * 0.6);
 
   // Dra i bandet flyttar linjalen; vredet roterar den.
-  const band = (await ruler.locator(".ruler-band").boundingBox())!;
+  const band = (await boxOf(ruler.locator(".ruler-band")));
   const before = await ruler.getAttribute("transform");
   const y0 = edgeY + 30 * k;
   await page.mouse.move(box.x + 720 * k, y0);
@@ -625,7 +632,7 @@ test("K-RULER-01: linjalen ritar raka streck, hela och korta, och flyttas med mu
   expect(await ruler.getAttribute("transform")).not.toBe(before);
   expect(band.width).toBeGreaterThan(0);
   await expect(strokes).toHaveCount(3);
-  const knob = (await ruler.locator(".ruler-knob circle").boundingBox())!;
+  const knob = (await boxOf(ruler.locator(".ruler-knob circle")));
   const kx = knob.x + knob.width / 2;
   const ky = knob.y + knob.height / 2;
   await page.mouse.move(kx, ky);
@@ -643,7 +650,7 @@ test("K-RULER-02: två fingrar flyttar och roterar linjalen utan att rita", asyn
   await page.getByRole("button", { name: "Linjal" }).click();
   const ruler = page.getByTestId("ruler");
   const svg = page.getByTestId("page").first();
-  const box = (await svg.boundingBox())!;
+  const box = (await boxOf(svg));
   const k = box.width / 794;
   const top = await ruler.evaluate((g) => (g as SVGGElement).getBoundingClientRect().top);
   const y = top + 25 * k;
@@ -671,7 +678,7 @@ test("K-RULER-02: två fingrar flyttar och roterar linjalen utan att rita", asyn
 test("K-PIE-02: långt tryck med pennan lämnar ingen prick när menyn öppnas efter att pennan lyfts", async ({ page }) => {
   const svg = page.getByTestId("page").first();
   await expect(svg).toBeVisible();
-  const box = (await svg.boundingBox())!;
+  const box = (await boxOf(svg));
   const x = box.x + 300;
   const y = box.y + 300;
   const cdp = await page.context().newCDPSession(page);
@@ -710,7 +717,7 @@ test("K-PIE-02: långt tryck med pennan lämnar ingen prick när menyn öppnas e
 test("K-PIE-03: på iPad öppnar ett stilla finger snabbmenyn, en stilla penna gör det inte", async ({ page }) => {
   const svg = page.getByTestId("page").first();
   await expect(svg).toBeVisible();
-  const box = (await svg.boundingBox())!;
+  const box = (await boxOf(svg));
   const x = box.x + 300;
   const y = box.y + 300;
   const cdp = await page.context().newCDPSession(page);
@@ -754,7 +761,7 @@ test("K-PIE-03: på iPad öppnar ett stilla finger snabbmenyn, en stilla penna g
 test("K-TOUCH-01: sidan tar själv emot beröring (iOS gester stör inte), knappar i sidan går att trycka på", async ({ page }) => {
   const svg = page.getByTestId("page").first();
   await expect(svg).toBeVisible();
-  const box = (await svg.boundingBox())!;
+  const box = (await boxOf(svg));
   await page.evaluate(() => {
     const w = window as unknown as { __prevented: boolean[] };
     w.__prevented = [];
@@ -774,7 +781,7 @@ test("K-TOUCH-01: sidan tar själv emot beröring (iOS gester stör inte), knapp
   await page.getByRole("button", { name: "Linjal" }).click();
   const strokes = page.locator('path[data-author="student"]');
   const before = await strokes.count();
-  const btn = (await page.getByRole("button", { name: "Rita ett streck längs hela linjalen" }).boundingBox())!;
+  const btn = (await boxOf(page.getByRole("button", { name: "Rita ett streck längs hela linjalen" })));
   await tap(btn.x + btn.width / 2, btn.y + btn.height / 2);
   expect((await prevented()).at(-1)).toBe(false);
   await expect(strokes).toHaveCount(before + 1);

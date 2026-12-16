@@ -3,6 +3,8 @@
 // Google Drive, som är artefaktens enda lagring.
 
 export const ARTEFACT: boolean = true;
+/** Artefakten har Google Drive via Claude-kopplingen (styrs av ARTEFACT, inte av den här). */
+export const GOOGLE: boolean = true;
 
 export { SaveStatus } from "./SaveStatus";
 

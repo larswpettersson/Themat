@@ -10,6 +10,7 @@ export default defineConfig({
   projects: [
     { name: "webbapp", testDir: "e2e", use: { baseURL: "http://localhost:5199" } },
     { name: "artefakt", testDir: "claude-artefact/e2e", use: { baseURL: "http://localhost:5198" } },
+    { name: "utan-google", testDir: "e2e-utan-google", use: { baseURL: "http://localhost:5197" } },
   ],
   timeout: 30_000,
   use: {
@@ -27,6 +28,11 @@ export default defineConfig({
     {
       command: "npx vite --config claude-artefact/vite.config.ts --port 5198 --strictPort",
       url: "http://localhost:5198",
+      reuseExistingServer: true,
+    },
+    {
+      command: "npx vite --config vite.utan-google.config.ts --port 5197 --strictPort",
+      url: "http://localhost:5197",
       reuseExistingServer: true,
     },
   ],

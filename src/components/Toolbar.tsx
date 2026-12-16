@@ -22,7 +22,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { toggleRulerOnActivePage } from "./rulerToggle";
-import { ARTEFACT, confirmDialog, promptDialog, SaveStatus } from "../platform";
+import { ARTEFACT, confirmDialog, GOOGLE, promptDialog, SaveStatus } from "../platform";
 import { useRef, type ReactNode } from "react";
 import { readAsDataUrl } from "../images";
 import { toggleFullscreen, useIsFullscreen } from "../fullscreen";
@@ -139,7 +139,7 @@ export function Toolbar() {
         onChange={onNotebookFile}
         data-testid="notebook-input"
       />
-      {!ARTEFACT && s.settings.googleClientId && (
+      {!ARTEFACT && GOOGLE && s.settings.googleClientId && (
         <IconButton
           icon={CloudDownload}
           label="Från Drive"
@@ -237,7 +237,7 @@ export function Toolbar() {
         <IconButton
           icon={Save}
           label="Spara"
-          title="Spara som fil, i Google Docs, som PDF eller skriv ut"
+          title={GOOGLE ? "Spara som fil, i Google Docs, som PDF eller skriv ut" : "Spara som fil, som PDF eller skriv ut"}
           onClick={() => s.setSaveOpen(true)}
         />
       )}

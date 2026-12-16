@@ -2,7 +2,7 @@ import { useState } from "react";
 import { folderSupported } from "../folder";
 import { useStore } from "../store";
 import { EFFORT_OPTIONS, MODEL_LABEL } from "../tutor/prompt";
-import { ARTEFACT } from "../platform";
+import { ARTEFACT, GOOGLE } from "../platform";
 import { DriveDiagnostics } from "./DriveDiagnostics";
 
 export function SettingsDialog() {
@@ -16,7 +16,8 @@ function SettingsForm() {
   const save = useStore((s) => s.saveSettings);
   const close = useStore((s) => s.setSettingsOpen);
   const folder = useStore((s) => s.folder);
-  const { connectFolder, reconnectFolder, disconnectFolder } = useStore.getState();
+  const { connectFolder, reconnectFolder, disconnectFolder } =
+    useStore.getState();
   const [apiKey, setApiKey] = useState(settings.apiKey);
   const [effort, setEffort] = useState(settings.effort);
   const [googleClientId, setGoogleClientId] = useState(settings.googleClientId);
@@ -27,7 +28,11 @@ function SettingsForm() {
         className="modal"
         onSubmit={(e) => {
           e.preventDefault();
-          save({ apiKey: apiKey.trim(), effort, googleClientId: googleClientId.trim() });
+          save({
+            apiKey: apiKey.trim(),
+            effort,
+            googleClientId: googleClientId.trim(),
+          });
         }}
       >
         <h2>Inställningar</h2>
@@ -44,8 +49,8 @@ function SettingsForm() {
               />
             </label>
             <p className="hint-text">
-              Nyckeln sparas bara i den här webbläsaren och skickas direkt till Anthropic. Sätt en månadsgräns för
-              kostnaden i Anthropic Console.
+              Nyckeln sparas bara i den här webbläsaren och skickas direkt till
+              Anthropic. Sätt en månadsgräns för kostnaden i Anthropic Console.
             </p>
           </>
         )}
@@ -60,44 +65,53 @@ function SettingsForm() {
                 checked={effort === o.value}
                 onChange={() => setEffort(o.value)}
               />
-              <strong>{o.label}</strong> <span className="hint-text">{o.help}</span>
+              <strong>{o.label}</strong>{" "}
+              <span className="hint-text">{o.help}</span>
             </label>
           ))}
         </fieldset>
         {ARTEFACT ? (
           <p className="hint-text">
-            Handledaren körs på ditt Claude-konto. Snabb använder den snabbaste modellen; Mellan och Noggrann en större
-            som tänker längre. Frågorna räknas mot kontots användning.
+            Handledaren körs på ditt Claude-konto. Snabb använder den snabbaste
+            modellen; Mellan och Noggrann en större som tänker längre. Frågorna
+            räknas mot kontots användning.
           </p>
         ) : (
           <p className="hint-text">
-            Modell: {MODEL_LABEL}, den billigaste. Varje fråga kostar ungefär ett par öre, lite mer om den tänker länge.
+            Modell: {MODEL_LABEL}, den billigaste. Varje fråga kostar ungefär
+            ett par öre, lite mer om den tänker länge.
           </p>
         )}
         {ARTEFACT ? (
           <DriveDiagnostics />
         ) : (
-          <>
-            <label>
-              Google klient-ID (för att spara i Google Docs)
-              <input
-                value={googleClientId}
-                onChange={(e) => setGoogleClientId(e.target.value)}
-                placeholder="123…apps.googleusercontent.com"
-                autoComplete="off"
-              />
-            </label>
-            <p className="hint-text">
-              Skapas en gång i Google Cloud Console, se README. Appen får bara se filer som den själv har sparat.
-              Skolkonton kan vara spärrade av skolan; ett privat Google-konto fungerar.
-            </p>
-          </>
+          GOOGLE && (
+            <>
+              <label>
+                Google klient-ID (för att spara i Google Docs)
+                <input
+                  value={googleClientId}
+                  onChange={(e) => setGoogleClientId(e.target.value)}
+                  placeholder="123…apps.googleusercontent.com"
+                  autoComplete="off"
+                />
+              </label>
+              <p className="hint-text">
+                Skapas en gång i Google Cloud Console, se README. Appen får bara
+                se filer som den själv har sparat. Skolkonton kan vara spärrade
+                av skolan; ett privat Google-konto fungerar.
+              </p>
+            </>
+          )
         )}
         {!ARTEFACT && folderSupported() && (
           <>
             <div className="folder-row">
               <span>
-                Mapp för blocken: <strong data-testid="folder-name">{folder ? folder.name : "ingen"}</strong>
+                Mapp för blocken:{" "}
+                <strong data-testid="folder-name">
+                  {folder ? folder.name : "ingen"}
+                </strong>
                 {folder && !folder.ok && " (behöver kopplas igen)"}
               </span>
               <span className="spacer" />
@@ -116,8 +130,11 @@ function SettingsForm() {
               )}
             </div>
             <p className="hint-text">
-              Varje block sparas som en mapp och varje sida som en fil. Välj gärna en mapp i Google Drive, så finns
-              blocken kvar och kan öppnas på en annan dator. Raderar du en blockmapp försvinner blocket ur appen.
+              Varje block sparas som en mapp och varje sida som en fil.{" "}
+              {GOOGLE
+                ? "Välj gärna en mapp i Google Drive, så finns blocken kvar och kan öppnas på en annan dator. "
+                : "Välj en mapp på datorn, till exempel för säkerhetskopior. "}
+              Raderar du en blockmapp försvinner blocket ur appen.
             </p>
           </>
         )}

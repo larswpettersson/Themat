@@ -1,8 +1,12 @@
-// Det som skiljer webbappen från artefaktversionen (claude-artefact/).
-// Artefaktbygget byter ut den här filen mot claude-artefact/src/platform.ts.
+// Det som skiljer webbappen från artefaktversionen (claude-artefact/) och från
+// versionen utan Google (vite.utan-google.config.ts). De byggena byter ut den här
+// filen mot claude-artefact/src/platform.ts respektive src/utanGoogle/platform.ts.
 
 /** true i artefaktversionen som körs inuti Claude. */
 export const ARTEFACT: boolean = false;
+
+/** false i versionen utan Google: inget Spara i Google Docs, Från Drive eller klient-ID. */
+export const GOOGLE: boolean = true;
 
 /** Visar om blocket är sparat (bara i artefakten, där allt sparas i Google Drive). */
 export function SaveStatus(): null {
