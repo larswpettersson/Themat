@@ -57,8 +57,6 @@ export interface Selection {
 }
 
 let selectionSeq = 0;
-/** När en meny som hölls med pennans knapp stängdes. */
-let lastHoldClose = 0;
 
 /** Störst tillåtna zoom (400 %). */
 export const ZOOM_MAX = 4;
@@ -109,7 +107,8 @@ interface State {
   /** Det som ringats in med lassot: markerade element och själva inringningen. */
   selection: Selection | null;
   /** Snabbmenyn (cirkelmeny) vid långt tryck eller högerklick, i skärmkoordinater. */
-  pie: { x: number; y: number; hold?: boolean } | null;
+  /** holdBy: fingret som håller knappen Snabbmeny. Menyn stängs när det släpps. */
+  pie: { x: number; y: number; holdBy?: number } | null;
   /** Linjalen, om den ligger framme. */
   ruler: Ruler | null;
 
@@ -176,8 +175,7 @@ interface State {
   moveSelection(dx: number, dy: number): void;
   deleteSelection(): void;
   clearSelection(): void;
-  /** hold: menyn syns bara så länge pennans knapp hålls inne. */
-  openPie(x: number, y: number, hold?: boolean): void;
+  openPie(x: number, y: number, holdBy?: number): void;
   /** Lägg fram linjalen på sidan (mitt i det som syns), eller ta bort den. */
   toggleRuler(pageIndex: number, cy: number): void;
   moveRuler(r: Partial<Ruler>): void;
@@ -187,6 +185,8 @@ interface State {
   rulerStartSeg(): void;
   rulerCommitSeg(): void;
   closePie(): void;
+  /** Menyn står kvar fast fingret släpps (ett kort tryck på knappen). */
+  releasePieHold(): void;
 
   /** Lägger till ett drag och returnerar dess id. */
   /** time: när draget började (ms sedan 1970) och tiden för varje punkt i ms sedan dess. */
@@ -537,12 +537,10 @@ export const useStore = create<State>()((set, get) => ({
   },
   doneWithLasso: () =>
     set((s) => ({ selection: null, tool: s.tool === "lassoSelect" ? s.prevTool : s.tool })),
-  openPie: (x, y, hold = false) => {
-    if (get().pie?.hold) return;
-    // Chromebook skickar ibland högerklick först när pennans knapp släpps:
-    // då ska menyn inte komma tillbaka.
-    if (!hold && Date.now() - lastHoldClose < 800) return;
-    set({ pie: { x, y, hold } });
+  openPie: (x, y, holdBy) => set({ pie: { x, y, holdBy } }),
+  releasePieHold: () => {
+    const p = get().pie;
+    if (p?.holdBy !== undefined) set({ pie: { x: p.x, y: p.y } });
   },
 
   toggleRuler(pageIndex, cy) {
@@ -574,10 +572,7 @@ export const useStore = create<State>()((set, get) => ({
     if (Math.abs(b - a) < 2) return;
     get().addStroke(ruler.pageIndex, edgeStroke(ruler, a, b, edgeOffset(penSize)), true);
   },
-  closePie: () => {
-    if (get().pie?.hold) lastHoldClose = Date.now();
-    set({ pie: null });
-  },
+  closePie: () => set({ pie: null }),
 
   // Motsvarar tldraws "beforeCreate"-krok: elevens drag kan bara skapas här,
   // och får alltid author "student".

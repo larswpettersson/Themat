@@ -4,9 +4,9 @@ import { useStore } from "../store";
 import { PEN_COLORS } from "../penColors";
 import { zoomAt } from "../zoom";
 
-// Snabbmeny i en cirkel. Öppnas med långt tryck med pennan, pennans knapp
-// eller högerklick. Välj genom att dra mot ett val och lyfta pennan (en gest),
-// eller genom att trycka på valet.
+// Snabbmeny i en cirkel. Öppnas med knappen Snabbmeny (håll fingret på den),
+// långt tryck med pennan eller ett finger, eller högerklick. Välj genom att dra
+// mot ett val och lyfta pennan (en gest), eller genom att trycka på valet.
 
 const R = 88; // radie till mitten av valen
 const ITEM = 48;
@@ -26,24 +26,11 @@ interface Item {
 
 export function PieMenu() {
   const pie = useStore((s) => s.pie);
-  // Pennans knapp hålls inne (även när pennan bara hovrar): menyn där pennan är.
-  useEffect(() => {
-    const onPen = (e: PointerEvent) => {
-      if (e.pointerType !== "pen" || !(e.buttons & 2) || useStore.getState().pie) return;
-      useStore.getState().openPie(e.clientX, e.clientY, true);
-    };
-    window.addEventListener("pointerdown", onPen, true);
-    window.addEventListener("pointermove", onPen, true);
-    return () => {
-      window.removeEventListener("pointerdown", onPen, true);
-      window.removeEventListener("pointermove", onPen, true);
-    };
-  }, []);
   if (!pie) return null;
-  return <Pie x={pie.x} y={pie.y} hold={!!pie.hold} />;
+  return <Pie x={pie.x} y={pie.y} holdBy={pie.holdBy} />;
 }
 
-function Pie({ x, y, hold }: { x: number; y: number; hold: boolean }) {
+function Pie({ x, y, holdBy }: { x: number; y: number; holdBy?: number }) {
   const s = useStore();
   const [hot, setHot] = useState<number | null>(null);
   // Håll menyn på skärmen.
@@ -106,21 +93,14 @@ function Pie({ x, y, hold }: { x: number; y: number; hold: boolean }) {
       close();
       if (it && !it.disabled) it.run();
     };
-    /** Pennans knapp släpps: välj det pennan pekar på, annars stäng. */
-    const release = (e: PointerEvent) => {
-      const sec = sectorAt(e.clientX, e.clientY);
-      if (typeof sec === "number") choose(sec);
-      else close();
-    };
     const onMove = (e: PointerEvent) => {
+      if (e.pointerId === holdBy) return;
       const sec = sectorAt(e.clientX, e.clientY);
       setHot(typeof sec === "number" ? sec : null);
-      if (hold && e.pointerType === "pen" && !(e.buttons & 2)) release(e);
-      // Pennans spets mot skärmen medan knappen hålls: välj det den pekar på.
-      else if (hold && e.pointerType === "pen" && e.buttons & 1 && typeof sec === "number") choose(sec);
     };
     const onUp = (e: PointerEvent) => {
-      if (hold && e.pointerType === "pen") return release(e);
+      // Fingret på knappen Snabbmeny sköts av knappen själv.
+      if (e.pointerId === holdBy) return;
       const sec = sectorAt(e.clientX, e.clientY);
       if (sec === "outside") close();
       else if (sec !== null) choose(sec);

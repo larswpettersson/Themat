@@ -32,7 +32,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 
 ## 6. Snabbmenyn går att lära sig med handen
 - Snabbmenyn har **högst 8 platser**, placerade **symmetriskt** som väderstreck. Det gör att handen lär sig var valen finns (proprioception, muskelminne) och kan välja med en gest utan att titta. Forskning om cirkelmenyer (marking menus) visar att 8 riktningar är gränsen för säkra val.
-- Med pennans knapp är menyn **fjädrande**: den syns där pennan hovrar så länge knappen hålls inne och försvinner när den släpps. För pennan mot ett val och släpp för att välja. Det är snabbt och kräver ingen extra knapp i verktygsraden.
+- Knappen **Snabbmeny** längst till vänster är **fjädrande**: håll fingret på den (vänster hand) så syns menyn direkt där pennspetsen är, hovrar eller senast var, och pennan väljer. Släpps fingret försvinner menyn. Pennorna (Chromebook, Apple Pencil) har ingen knapp som appen kan använda.
 - En plats betyder **alltid samma sak**. Valen byter inte plats beroende på läge eller historik.
 - Färgplatser är därför **fasta favoriter** som eleven själv väljer, inte "senast använda". Senast använda flyttar runt färgerna, och då kan handen inte lära sig dem.
 - Platserna (medurs från norr):

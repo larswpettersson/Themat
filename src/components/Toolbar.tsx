@@ -12,12 +12,65 @@ import { Popover } from "./Popover";
 import { MORE, TOOLS, type ToolHelp } from "./toolHelp";
 import { useStore } from "../store";
 import { zoomAt } from "../zoom";
+import { penPosition } from "../penPosition";
 import type { Tool } from "../types";
 
 /**
  * Ikonknapp: aria-label ger namnet för skärmläsare och tester, data-tip visar
  * ett eget tips vid hovring (se Tooltip).
  */
+/** Snabbmenyn så länge fingret hålls på knappen, där pennan är eller senast var. Ett kort tryck: menyn står kvar. */
+function PieButton() {
+  const open = useStore((s) => s.pie !== null);
+  const onDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.preventDefault();
+    const s = useStore.getState();
+    if (s.pie) {
+      s.closePie();
+      return;
+    }
+    const id = e.pointerId;
+    const at = performance.now();
+    const p = penPosition();
+    s.openPie(p.x, p.y, id);
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return;
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+      const st = useStore.getState();
+      if (st.pie?.holdBy !== id) return;
+      // Efter att menyn själv sett händelsen, så att den inte tar fingret för ett val.
+      if (ev.type === "pointerup" && performance.now() - at < 300) setTimeout(() => useStore.getState().releasePieHold());
+      else st.closePie();
+    };
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+  };
+  return (
+    <button
+      className={`icon${open ? " active" : ""}`}
+      aria-label={TOOLS.pie.label}
+      aria-pressed={open}
+      data-tip={TOOLS.pie.tip}
+      onPointerDown={onDown}
+      onContextMenu={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        const s = useStore.getState();
+        if (s.pie) s.closePie();
+        else {
+          const p = penPosition();
+          s.openPie(p.x, p.y);
+        }
+      }}
+    >
+      <TOOLS.pie.icon size={20} strokeWidth={1.8} aria-hidden />
+    </button>
+  );
+}
+
 function IconButton({
   t,
   icon,
@@ -207,6 +260,7 @@ export function Toolbar() {
           ))}
       </select>
       <Sep />
+      <PieButton />
       <ToolButton tool="pen" t={TOOLS.pen} />
       <ColorButton />
       <SizeButton />

@@ -499,12 +499,6 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       return;
     }
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    // Pennans knapp (eller högerknapp med penna): öppna snabbmenyn direkt.
-    if (e.pointerType === "pen" && e.buttons & 2) {
-      e.preventDefault();
-      s.openPie(e.clientX, e.clientY, true);
-      return;
-    }
     s.setActivePage(index);
     if (tool === "select") {
       s.select(null);
@@ -673,7 +667,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
 
   const drawing = tool === "pen" || tool === "eraser" || tool === "lassoSelect";
 
-  // Långt tryck med pennan, pennans knapp eller högerklick: snabbmenyn i stället för webbläsarens meny.
+  // Långt tryck med pennan eller högerklick: snabbmenyn i stället för webbläsarens meny.
   const onContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
     // Långt tryck med fingret på linjalen ska inte öppna menyn.
