@@ -252,7 +252,7 @@ const KNOB_BASE = (Math.atan2(RULER_UI.knob.y, RULER_UI.knob.x) * 180) / Math.PI
 
 /** Långt tryck (penna eller finger) öppnar snabbmenyn. iPad skickar inget
  * contextmenu-event vid långt tryck, så appen mäter själv. */
-const LONG_PRESS_MS = 600;
+const LONG_PRESS_MS = 350;
 /** Delar av sidan som tas emot med klick, så beröring där lämnas åt webbläsaren. */
 const TAPPABLE = ".ruler-button, .ruler-close, .hint.interactive, .image-delete";
 const LONG_PRESS_SLOP = 8;
