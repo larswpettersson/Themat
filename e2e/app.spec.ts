@@ -186,6 +186,62 @@ test("K-LASSO-02: skriv en fråga om det inringade, och raden ligger på skärme
   await expect(page.getByRole("button", { name: "Penna", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
+test("K-HINT-05: sudda över ett tips tar bort det, och lasso + Radera gör det också", async ({ page }) => {
+  await page.route("https://api.anthropic.com/**", (route) =>
+    route.fulfill({ json: mockReply([{ text: "Vad betyder x här?", target: { x: 200, y: 200, w: 100, h: 50 }, markup: "none" }]) }),
+  );
+  await draw(page, [100, 100], [300, 140]);
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  const hint = page.getByTestId("hint");
+  await expect(hint).toHaveCount(1);
+  const strokes = page.locator('path[data-author="student"]');
+
+  // Sudda tvärs över tipsets text.
+  const t = await boxOf(hint.locator("text"));
+  await page.getByRole("button", { name: "Sudd", exact: true }).click();
+  await page.mouse.move(t.x + 2, t.y + t.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(hint).toHaveCount(0);
+  await expect(strokes).toHaveCount(1);
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(hint).toHaveCount(1);
+
+  // Ring in tipset med lassot och radera.
+  const svg = await boxOf(page.getByTestId("page").first());
+  const k = svg.width / 794;
+  const p = (x: number, y: number) => [(x - svg.x) / k, (y - svg.y) / k] as [number, number];
+  const [x0, y0] = p(t.x - 15, t.y - 15);
+  const [x1, y1] = p(t.x + t.width + 15, t.y + t.height + 15);
+  const bar = await lassoAround(page, [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0 + 2]]);
+  await bar.getByRole("button", { name: "Radera" }).click();
+  await expect(hint).toHaveCount(0);
+  await expect(strokes).toHaveCount(1);
+});
+
+test("K-TOOLBAR-02: när raden radbryter ligger menyerna helt inne på skärmen", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 800 });
+  for (const name of ["Mer", "Färg", "Tjocklek"]) {
+    await page.locator("header.toolbar").getByRole("button", { name: new RegExp(`^${name}`) }).click();
+    const menu = page.getByRole("menu", { name });
+    await expect(menu).toBeVisible();
+    const m = await boxOf(menu);
+    expect(m.x, name).toBeGreaterThanOrEqual(0);
+    expect(m.x + m.width, name).toBeLessThanOrEqual(700);
+    await page.keyboard.press("Escape");
+  }
+  // Mer längst till vänster (som när raden radbryter på Chromebook): menyn flyttas in.
+  await page.evaluate(() => {
+    const root = [...document.querySelectorAll("header.toolbar .popover-root")].find((r) => r.querySelector('[aria-label="Mer"]'));
+    (root as HTMLElement).style.order = "-1";
+  });
+  await page.locator("header.toolbar").getByRole("button", { name: "Mer", exact: true }).click();
+  const m = await boxOf(page.getByRole("menu", { name: "Mer" }));
+  expect(m.x).toBeGreaterThanOrEqual(0);
+  expect(m.x + m.width).toBeLessThanOrEqual(700);
+});
+
 test("K-HINT-04: äldre tips dämpas när nya kommer, och nästa fråga ser dem som AI:ns egna", async ({ page }) => {
   const bodies: string[] = [];
   let n = 0;

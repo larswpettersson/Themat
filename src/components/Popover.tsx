@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 /**
  * En knapp i verktygsraden som fäller ut en liten meny under sig. Menyn lägger
@@ -44,6 +44,26 @@ export function Popover({
     };
   }, [open]);
 
+  const menu = useRef<HTMLDivElement>(null);
+  // Håll menyn inne på skärmen (t.ex. när verktygsraden radbryter och Mer hamnar till vänster).
+  useLayoutEffect(() => {
+    if (!open) return;
+    const fit = () => {
+      const el = menu.current;
+      if (!el) return;
+      el.style.translate = "";
+      const r = el.getBoundingClientRect();
+      const m = 8;
+      let dx = 0;
+      if (r.right > window.innerWidth - m) dx = window.innerWidth - m - r.right;
+      if (r.left + dx < m) dx = m - r.left;
+      if (dx) el.style.translate = `${Math.round(dx)}px 0`;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [open]);
+
   // Fokus till det valda (eller första) alternativet när menyn öppnas.
   useEffect(() => {
     if (!open) return;
@@ -74,7 +94,7 @@ export function Popover({
         {trigger}
       </button>
       {open && (
-        <div className={`popover ${align}`} role="menu" aria-label={menuLabel} onKeyDown={onMenuKey}>
+        <div ref={menu} className={`popover ${align}`} role="menu" aria-label={menuLabel} onKeyDown={onMenuKey}>
           {children(() => setOpen(false))}
         </div>
       )}

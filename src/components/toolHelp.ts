@@ -71,12 +71,12 @@ export const TOOLS = {
     tip: "Pennans tjocklek",
     help: "Välj tunn, mellan eller tjock penna. Knappen visar tjockleken som är vald.",
   },
-  eraser: { label: "Sudd", icon: Eraser, tip: "Sudd", help: "Sudda bort dina penndrag." },
+  eraser: { label: "Sudd", icon: Eraser, tip: "Sudd", help: "Suddar dina penndrag och handledarens anteckningar (sudda över texten). Ångra tar tillbaka." },
   lassoSelect: {
     label: "Lasso",
     icon: LassoSelect,
     tip: "Ring in något: fråga, zooma eller radera",
-    help: "Ring in något på sidan. Under det inringade kommer en rad där du kan fråga om det, zooma till det eller radera det. Dra i det inringade för att flytta det.",
+    help: "Ring in något på sidan. Under det inringade kommer en rad där du kan fråga om det, zooma till det eller radera det (även handledarens anteckningar). Dra i det inringade för att flytta det.",
   },
   undo: { label: "Ångra", icon: Undo2, tip: "Ångra (Ctrl+Z)", help: "Ångra det senaste du gjorde." },
   redo: { label: "Gör om", icon: Redo2, tip: "Gör om (Ctrl+Y)", help: "Gör om det du ångrade." },
@@ -183,6 +183,7 @@ export const MORE = {
 export const GESTURES: { what: string; how: string }[] = [
   { what: "Zooma", how: "Ring in med lassot och välj Zooma. Eller tryck två gånger med fingret, håll kvar och dra nedåt (in) eller uppåt (ut). Ctrl + hjul fungerar också. Zoom 100 % finns i snabbmenyn och verktygsraden." },
   { what: "Snabbmeny", how: "Håll fingret på knappen längst till vänster i verktygsraden: menyn syns där pennan är, och försvinner när du släpper. Långt tryck med pennan, ett finger som hålls still på sidan eller högerklick ger en meny som står kvar. Pennorna ligger upptill, Ångra till vänster, Gör om till höger, Sudd nedåt, Lasso snett nedåt vänster och Zoom 100 % snett nedåt höger." },
+  { what: "Ta bort ett tips", how: "Sudda över tipsets text, eller ring in det med lassot och tryck Radera." },
   { what: "Linjalen", how: "Flytta med ett finger, vrid med två. Med musen: hjulet vrider." },
   { what: "Scrolla", how: "När du har skrivit med pennan scrollar fingret sidan. Pennan skriver alltid." },
 ];

@@ -494,7 +494,8 @@ export const useStore = create<State>()((set, get) => ({
       .filter((e) => {
         if (e.type === "stroke") return e.meta.author === "student" && strokeInLasso(e.points, points);
         if (e.type === "image") return pointInPolygon(e.box.x + e.box.w / 2, e.box.y + e.box.h / 2, points);
-        return false; // handledarens tips flyttas inte med
+        // Handledarens anteckningar följer med när texten ligger i inringningen.
+        return pointInPolygon(e.box.x + e.box.w / 2, e.box.y + e.box.h / 2, points);
       })
       .map((e) => e.id);
     // Även en inringning utan drag (t.ex. runt en tryckt uppgift) går att fråga om och zooma till.
@@ -518,7 +519,11 @@ export const useStore = create<State>()((set, get) => ({
             };
           }
           if (e.type === "image") return { ...e, box: { ...e.box, x: e.box.x + dx, y: e.box.y + dy } };
-          return e;
+          return {
+            ...e,
+            box: { ...e.box, x: e.box.x + dx, y: e.box.y + dy },
+            target: { ...e.target, x: e.target.x + dx, y: e.target.y + dy },
+          };
         }),
       ),
     });
@@ -613,7 +618,15 @@ export const useStore = create<State>()((set, get) => ({
     const nb = get().notebook;
     if (!nb) return;
     const els = nb.pages[pageIndex]?.elements ?? [];
-    const hit = (e: El) => e.type === "stroke" && e.meta.author === "student" && strokeHit(e.points, x, y, r + e.size / 2);
+    const hit = (e: El) =>
+      e.type === "stroke"
+        ? e.meta.author === "student" && strokeHit(e.points, x, y, r + e.size / 2)
+        : // Handledarens anteckning: suddet över texten tar bort den (inte över markeringen runt elevens arbete).
+          e.type === "hint" &&
+          x >= e.box.x - r &&
+          x <= e.box.x + e.box.w + r &&
+          y >= e.box.y - r &&
+          y <= e.box.y + e.box.h + r;
     if (!els.some(hit)) return;
     set({ notebook: erasePage(nb, pageIndex, hit) });
   },

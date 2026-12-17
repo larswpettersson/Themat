@@ -34,7 +34,7 @@ Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DE
 | Färg | Knappen visar vald färg. Menyn har svart, blått och rött. Att välja färg byter inte verktyg. |
 | Tjocklek | Knappen visar vald tjocklek. Menyn har tunn, mellan och tjock. |
 | Zoom (100 %) | Visar zoomen. Zooma med lassot (Zooma → Anpassa till området, 150, 200 eller 300 %), med dubbeltryck och dra med ett finger (nedåt in, uppåt ut), eller Ctrl + hjul, upp till 400 %. Ett finger scrollar då även i sidled. Tryck på procenten för att gå tillbaka till 100 %. Det finns ingen nypzoom med två fingrar. |
-| Sudd | Tar bort hela penndrag. Påverkar aldrig uppgifter eller tips. |
+| Sudd | Tar bort hela penndrag, och handledarens anteckningar när man suddar över texten. Påverkar aldrig uppgifter. Ångra tar tillbaka. |
 | Markera (under Mer) | Flytta och ändra storlek på uppgiftsbilder. Klicka på ett tips för att dämpa det, × tar bort det. |
 | Lasso | Ring in något på sidan. Under det inringade kommer en rad: **?** (fråga handledaren om det inringade), **Skriv en fråga** (tangentbord, eller handskrift med pennan i rutan), **Säg en fråga** (inte i versionen utan Google), **Zooma** och **Radera** (eller Delete). Dra i det inringade för att flytta det. Efteråt är pennan tillbaka; Esc avbryter. |
 | Ångra / Gör om | Ctrl+Z och Ctrl+Shift+Z (eller Ctrl+Y). |
@@ -150,6 +150,8 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-EDIT-02 | Gör om tar tillbaka det som ångrats | e2e |
 | K-PIE-01 | Snabbmenyn öppnas med högerklick/långt tryck, väljer med en gest eller ett tryck, Esc stänger | e2e |
 | K-PIE-04 | Snabbmenyn har exakt 8 val på fasta väderstreck (designprincip 6) | e2e |
+| K-HINT-05 | Sudda över ett tips tar bort det (Ångra tar tillbaka), lasso + Radera tar bort tips | e2e |
+| K-TOOLBAR-02 | När raden radbryter ligger menyerna (Mer, Färg, Tjocklek) helt inne på skärmen | e2e |
 | K-PIE-05 | Fingret på knappen Snabbmeny visar menyn där pennan senast var; pennan väljer; släpps fingret försvinner menyn; ett kort tryck låter den stå kvar | e2e |
 | K-PIE-03 | På iPad öppnar ett stilla finger snabbmenyn; en penna som står still mitt i skrivandet gör det inte | e2e |
 | K-TOUCH-01 | Sidan tar själv emot beröring så att iOS gester (Scribble, långt tryck) inte tappar snabba streck; knappar i sidan och Bläddra fungerar | e2e |
