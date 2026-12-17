@@ -581,6 +581,16 @@ label.radio .hint-text {
   inset: 0;
   z-index: 50;
   touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Tummen hålls här medan pennan väljer: inga webbläsargester (nyp, lupp, markering). */
+.pie-button {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 .pie {
   position: absolute;

@@ -1103,8 +1103,8 @@ test("K-PIE-05: fingret på knappen Snabbmeny visar menyn där pennan senast var
   await page.mouse.down();
   await expect(menu).toBeVisible();
   const sudd = await boxOf(menu.getByRole("menuitem", { name: "Sudd", exact: true }));
+  // Pennan nuddar valet: det väljs direkt, utan att vänta på lyftet (iPad kan avbryta det).
   await pen("pointerdown", sudd.x + sudd.width / 2, sudd.y + sudd.height / 2);
-  await pen("pointerup", sudd.x + sudd.width / 2, sudd.y + sudd.height / 2);
   await expect(menu).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Sudd", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.mouse.up();

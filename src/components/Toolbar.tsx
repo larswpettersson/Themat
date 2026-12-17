@@ -1,7 +1,7 @@
 import { Camera, Check, Image, Minimize } from "lucide-react";
 import { toggleRulerOnActivePage } from "./rulerToggle";
 import { ARTEFACT, confirmDialog, GOOGLE, promptDialog, SaveStatus } from "../platform";
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { readAsDataUrl } from "../images";
 import { toggleFullscreen, useIsFullscreen } from "../fullscreen";
 import { rotateScreen } from "../rotate";
@@ -22,6 +22,20 @@ import type { Tool } from "../types";
 /** Snabbmenyn så länge fingret hålls på knappen, där pennan är eller senast var. Ett kort tryck: menyn står kvar. */
 function PieButton() {
   const open = useStore((s) => s.pie !== null);
+  const ref = useRef<HTMLButtonElement>(null);
+  // iPad: tummen här och pennan på menyn får inte bli en nypgest för
+  // webbläsaren (då avbryts båda och menyn stängs).
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const block = (e: TouchEvent) => e.cancelable && e.preventDefault();
+    el.addEventListener("touchstart", block, { passive: false });
+    el.addEventListener("touchmove", block, { passive: false });
+    return () => {
+      el.removeEventListener("touchstart", block);
+      el.removeEventListener("touchmove", block);
+    };
+  }, []);
   const onDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.preventDefault();
@@ -49,7 +63,8 @@ function PieButton() {
   };
   return (
     <button
-      className={`icon${open ? " active" : ""}`}
+      ref={ref}
+      className={`icon pie-button${open ? " active" : ""}`}
       aria-label={TOOLS.pie.label}
       aria-pressed={open}
       data-tip={TOOLS.pie.tip}

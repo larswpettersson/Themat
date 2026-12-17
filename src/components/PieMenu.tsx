@@ -1,5 +1,5 @@
 import { Eraser, LassoSelect, Redo2, Undo2 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore } from "../store";
 import { PEN_COLORS } from "../penColors";
 import { zoomAt } from "../zoom";
@@ -33,6 +33,19 @@ export function PieMenu() {
 function Pie({ x, y, holdBy }: { x: number; y: number; holdBy?: number }) {
   const s = useStore();
   const [hot, setHot] = useState<number | null>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
+  // iPad: beröringar på menyn ska inte bli webbläsarens gester (nyp, lupp).
+  useEffect(() => {
+    const el = backdrop.current;
+    if (!el) return;
+    const block = (e: TouchEvent) => e.cancelable && e.preventDefault();
+    el.addEventListener("touchstart", block, { passive: false });
+    el.addEventListener("touchmove", block, { passive: false });
+    return () => {
+      el.removeEventListener("touchstart", block);
+      el.removeEventListener("touchmove", block);
+    };
+  }, []);
   // Håll menyn på skärmen.
   const cx = Math.min(Math.max(x, OUTER), window.innerWidth - OUTER);
   const cy = Math.min(Math.max(y, OUTER), window.innerHeight - OUTER);
@@ -106,13 +119,25 @@ function Pie({ x, y, holdBy }: { x: number; y: number; holdBy?: number }) {
       else if (sec !== null) choose(sec);
       // I mitten (t.ex. när pennan lyfts efter det långa trycket): menyn står kvar.
     };
+    // Medan tummen håller knappen Snabbmeny väljer pennan redan när den nuddar
+    // ett val: iPad kan annars avbryta lyftet när två beröringar pågår samtidigt.
+    const onDown = (e: PointerEvent) => {
+      if (holdBy === undefined || e.pointerId === holdBy) return;
+      const sec = sectorAt(e.clientX, e.clientY);
+      if (typeof sec === "number") {
+        e.preventDefault();
+        choose(sec);
+      }
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
+    window.addEventListener("pointerdown", onDown);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("keydown", onKey);
     return () => {
+      window.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("keydown", onKey);
@@ -120,7 +145,7 @@ function Pie({ x, y, holdBy }: { x: number; y: number; holdBy?: number }) {
   });
 
   return (
-    <div className="pie-backdrop no-print" onContextMenu={(e) => e.preventDefault()}>
+    <div ref={backdrop} className="pie-backdrop no-print" onContextMenu={(e) => e.preventDefault()}>
       <div className="pie" role="menu" aria-label="Snabbmeny" style={{ left: cx, top: cy }}>
         <div className="pie-ring" style={{ width: OUTER * 2, height: OUTER * 2, left: -OUTER, top: -OUTER }} />
         <div className="pie-center" aria-hidden>
