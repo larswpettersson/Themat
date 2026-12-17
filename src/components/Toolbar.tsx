@@ -252,12 +252,6 @@ export function Toolbar() {
         <TOOLS.ask.icon size={18} strokeWidth={2} aria-hidden />
         <span className="ask-text">{s.tutor.kind === "thinking" ? "Tänker…" : "Fråga"}</span>
       </button>
-      <IconButton
-        t={TOOLS.lassoAsk}
-        active={s.tool === "lasso"}
-        disabled={s.tutor.kind === "thinking"}
-        onClick={() => s.setTool(s.tool === "lasso" ? s.prevTool : "lasso")}
-      />
       <IconButton t={TOOLS.dim} active={s.hintsDimmed} onClick={s.toggleDimAll} />
       <span className="grow" />
       {ARTEFACT && (

@@ -7,7 +7,7 @@
 
 import type { Page } from "../../src/types";
 import { buildContext } from "../../src/tutor/context";
-import { SYSTEM_PROMPT, type Effort, TutorReplySchema, type TutorReply } from "../../src/tutor/prompt";
+import { askInstruction, SYSTEM_PROMPT, type Effort, TutorReplySchema, type TutorReply } from "../../src/tutor/prompt";
 import { snapshot } from "../../src/tutor/snapshot";
 import { cap, errorCode } from "./claude";
 import { EXPLAIN_FORMAT, EXPLAIN_PROMPT, ExplainReplySchema, explainContext } from "../../src/explain/prompt";
@@ -48,7 +48,7 @@ async function blobFrom(dataUrl: string): Promise<Blob> {
 
 export async function askTutor(
   page: Page,
-  opts: { apiKey?: string; lastAskAt: number; lasso?: [number, number][]; effort?: Effort },
+  opts: { apiKey?: string; lastAskAt: number; lasso?: [number, number][]; question?: string; effort?: Effort },
 ): Promise<TutorResult> {
   const sample = await cap("sample");
   if (!sample) throw new TutorError("Handledaren finns bara när Themat är öppen i Claude (appen eller claude.ai).");
@@ -82,9 +82,7 @@ export async function askTutor(
     order.map((o, i) => `${i + 1}. ${o}`).join("\n") +
     `\n\nSidans innehåll (koordinater i pixlar i ${overview ? "utsnittet" : "sidbilden"}, ${main.w}×${main.h}):\n` +
     JSON.stringify(context) +
-    (opts.lasso
-      ? "\n\nEleven har ringat in ett område med orange streckad linje (focus) och frågar om just det. Svara bara om det som är innanför."
-      : "\n\nTitta på sidan och skriv din anteckning.") +
+    "\n\n" + askInstruction(!!opts.lasso, opts.question) +
     `\n\n${FORMAT}`;
   const t1 = performance.now();
 

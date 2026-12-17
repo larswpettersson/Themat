@@ -108,7 +108,21 @@ test("K-HINT-01/03/05: handledarens tips hamnar på sidan, taggade, utan att tä
   await expect(hint).toHaveAttribute("opacity", "0.3");
 });
 
-test("K-LASSO-01: lasso-frågan skickar bara det inringade som fokus och återgår till pennan", async ({ page }) => {
+/** Ring in med lassot (musen), i sidpixlar. */
+async function lassoAround(page: Page, loop: [number, number][]) {
+  const lasso = page.getByRole("button", { name: "Lasso", exact: true });
+  if ((await lasso.getAttribute("aria-pressed")) !== "true") await lasso.click();
+  const box = await boxOf(page.getByTestId("page").first());
+  const k = box.width / 794;
+  await page.mouse.move(box.x + loop[0][0] * k, box.y + loop[0][1] * k);
+  await page.mouse.down();
+  for (const [x, y] of loop.slice(1)) await page.mouse.move(box.x + x * k, box.y + y * k, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByTestId("selection-bar")).toBeVisible();
+  return page.getByTestId("selection-bar");
+}
+
+test("K-LASSO-01: ring in och tryck ? så skickas bara det inringade som fokus, sedan är pennan tillbaka", async ({ page }) => {
   let body = "";
   await page.route("https://api.anthropic.com/**", async (route) => {
     body = route.request().postData() ?? "";
@@ -118,21 +132,16 @@ test("K-LASSO-01: lasso-frågan skickar bara det inringade som fokus och återg�
   });
   await draw(page, [100, 100], [300, 140]);
   await draw(page, [100, 300], [300, 340]);
-  await page.getByRole("button", { name: "Fråga om markering" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Ring in" })).toBeVisible();
+  // Det finns bara ett lasso.
+  await expect(page.getByRole("button", { name: "Fråga om markering" })).toHaveCount(0);
 
-  // Ring in den nedre raden.
-  const svg = page.getByTestId("page").first();
-  const box = (await boxOf(svg));
-  const k = box.width / 794;
-  const loop: [number, number][] = [[80, 280], [330, 280], [330, 360], [80, 360], [80, 282]];
-  await page.mouse.move(box.x + loop[0][0] * k, box.y + loop[0][1] * k);
-  await page.mouse.down();
-  for (const [x, y] of loop.slice(1)) await page.mouse.move(box.x + x * k, box.y + y * k, { steps: 5 });
-  await page.mouse.up();
+  // Ring in den nedre raden och tryck ?.
+  const bar = await lassoAround(page, [[80, 280], [330, 280], [330, 360], [80, 360], [80, 282]]);
+  await bar.getByRole("button", { name: "Fråga om det inringade" }).click();
 
   await expect(page.getByTestId("hint")).toHaveCount(1);
   await expect(page.getByTestId("lasso")).toHaveCount(0);
+  await expect(page.getByTestId("selection-bar")).toHaveCount(0);
   expect(body).toContain('\\"focus\\"');
   const parsed = JSON.parse(body) as { messages: { content: { type: string; text?: string }[] }[] };
   const ctxText = parsed.messages[0].content.find((p) => p.text?.includes("student_regions"))!.text!;
@@ -142,10 +151,39 @@ test("K-LASSO-01: lasso-frågan skickar bara det inringade som fokus och återg�
   expect(parsed.messages[0].content.filter((p) => p.type === "image")).toHaveLength(2);
   expect(ctx.focus.bbox.x).toBeLessThan(100); // i utsnittets koordinater, nära kanten
   expect(ctx.image_size.w).toBeLessThan(1600);
+  expect(ctxText).not.toContain("Elevens fråga");
   // Lasson ritade inget eget drag, och pennan är vald igen.
   await expect(page.locator('path[data-author="student"]')).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Penna", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Färg: Svart" })).toBeVisible();
+});
+
+test("K-LASSO-02: skriv en fråga om det inringade, och raden ligger på skärmen även vid högerkanten", async ({ page }) => {
+  let body = "";
+  await page.route("https://api.anthropic.com/**", async (route) => {
+    body = route.request().postData() ?? "";
+    await route.fulfill({ json: mockReply([{ text: "Vad är 3 · 4?", target: { x: 200, y: 200, w: 100, h: 50 }, markup: "none" }]) });
+  });
+  // Ett drag ända ut vid högerkanten.
+  await draw(page, [600, 200], [790, 240]);
+  const bar = await lassoAround(page, [[580, 180], [794, 180], [794, 260], [580, 260], [580, 182]]);
+  const vw = page.viewportSize()!.width;
+  const b = await boxOf(bar);
+  expect(b.x).toBeGreaterThanOrEqual(0);
+  expect(b.x + b.width).toBeLessThanOrEqual(vw);
+  // Röstfrågan finns där webbläsaren har taligenkänning (Chromium har det).
+  await expect(bar.getByRole("button", { name: "Säg en fråga" })).toBeVisible();
+
+  await bar.getByRole("button", { name: "Skriv en fråga" }).click();
+  const field = bar.getByRole("textbox", { name: "Din fråga" });
+  await expect(field).toBeFocused();
+  await field.fill("Varför blir det tolv?");
+  const fb = await boxOf(bar);
+  expect(fb.x + fb.width).toBeLessThanOrEqual(vw);
+  await field.press("Enter");
+  await expect(page.getByTestId("hint")).toHaveCount(1);
+  expect(body).toContain("Varför blir det tolv?");
+  await expect(page.getByRole("button", { name: "Penna", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("K-HINT-04: äldre tips dämpas när nya kommer, och nästa fråga ser dem som AI:ns egna", async ({ page }) => {
@@ -322,7 +360,7 @@ test("K-PIE-01: snabbmenyn öppnas med högerklick/långt tryck och väljer med 
 test("K-LSEL-01: lasso-markering flyttar och tar bort dina drag", async ({ page }) => {
   await draw(page, [100, 100], [300, 140]);
   await draw(page, [100, 400], [300, 440]);
-  await page.getByRole("button", { name: "Markera med lasso" }).click();
+  await page.getByRole("button", { name: "Lasso", exact: true }).click();
   const svg = page.getByTestId("page").first();
   const box = (await boxOf(svg));
   const k = box.width / 794;
@@ -345,9 +383,10 @@ test("K-LSEL-01: lasso-markering flyttar och tar bort dina drag", async ({ page 
   expect(after.y - before.y).toBeGreaterThan(80 * k);
   expect((await boxOf(strokes.nth(0))).y).toBeLessThan(before.y); // den andra raden rördes inte
 
-  // Ta bort med ×, och Ångra tar tillbaka.
-  await page.getByRole("button", { name: "Ta bort markerat" }).click();
+  // Radera i raden under markeringen, och Ångra tar tillbaka.
+  await page.getByTestId("selection-bar").getByRole("button", { name: "Radera" }).click();
   await expect(strokes).toHaveCount(1);
+  await expect(page.getByTestId("selection-bar")).toHaveCount(0);
   await page.getByRole("button", { name: "Ångra" }).click();
   await expect(strokes).toHaveCount(2);
 });
@@ -843,38 +882,78 @@ test("K-PEN-01: färg och tjocklek har egna knappar som visar valet och inte byt
   await expect(size).toHaveAccessibleName("Tjocklek: Tjock");
 });
 
-test("K-ZOOM-01: nyp zoomar, fingret scrollar i sidled och ett tryck ger 100 %", async ({ page }) => {
+test("K-ZOOM-01: zooma med lassot, dubbeltryck och dra, Ctrl + hjul, och tillbaka till 100 %", async ({ page }) => {
   const svg = page.getByTestId("page").first();
-  const zoom = page.getByRole("button", { name: "Zoom" });
+  const zoom = page.getByRole("button", { name: "Zoom", exact: true });
   await expect(zoom).toHaveText("100 %");
   const w0 = (await boxOf(svg)).width;
+  const pct = async () => Number((await zoom.innerText()).replace(/\D/g, ""));
+
+  // Ring in en liten sak och välj Zooma → Anpassa till området.
+  await draw(page, [500, 700], [560, 720]);
+  const bar = await lassoAround(page, [[480, 680], [580, 680], [580, 740], [480, 740], [480, 682]]);
+  await bar.getByRole("button", { name: "Zooma" }).click();
+  await page.getByRole("menu", { name: "Zooma" }).getByRole("menuitem", { name: "Anpassa till området" }).click();
+  expect(await pct()).toBeGreaterThanOrEqual(300);
+  const stroke = await boxOf(page.locator('path[data-author="student"]').first());
+  const vp = page.viewportSize()!;
+  expect(stroke.x).toBeGreaterThan(0);
+  expect(stroke.x + stroke.width).toBeLessThan(vp.width);
+  expect(stroke.y).toBeGreaterThan(0);
+  expect(stroke.y + stroke.height).toBeLessThan(vp.height);
+  await expect(page.getByTestId("selection-bar")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Penna", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  // Zoom 100 % i snabbmenyn.
+  await page.mouse.click(vp.width / 2, vp.height / 2, { button: "right" });
+  await page.getByRole("menu", { name: "Snabbmeny" }).getByRole("menuitem", { name: "Zoom 100 %" }).click();
+  await expect(zoom).toHaveText("100 %");
+  expect(Math.abs((await boxOf(svg)).width - w0)).toBeLessThan(2);
+
+  // Ett procentval: 200 %.
+  await lassoAround(page, [[480, 680], [580, 680], [580, 740], [480, 740], [480, 682]]);
+  await page.getByTestId("selection-bar").getByRole("button", { name: "Zooma" }).click();
+  await page.getByRole("menu", { name: "Zooma" }).getByRole("menuitem", { name: "200 %" }).click();
+  await expect(zoom).toHaveText("200 %");
+  await zoom.click();
+  await expect(zoom).toHaveText("100 %");
+
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: "touchStart" | "touchMove" | "touchEnd", pts: [number, number][]) =>
     cdp.send("Input.dispatchTouchEvent", {
       type,
       touchPoints: pts.map(([x, y], id) => ({ x, y, id, radiusX: 4, radiusY: 4, force: 1 })),
     });
-
   // En penna har använts: då ritar fingrar inte, ett finger scrollar.
+  await page.evaluate(() => window.scrollTo(0, 0));
   const box = await boxOf(svg);
   await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: box.x + 50, y: box.y + 50, button: "left", buttons: 1, clickCount: 1, pointerType: "pen", force: 0.5 });
   await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: box.x + 50, y: box.y + 50, button: "left", buttons: 0, clickCount: 1, pointerType: "pen" });
   const strokes = page.locator('path[data-author="student"]');
   const before = await strokes.count();
 
-  // Nyp isär: från 150 till 330 px mellan fingrarna.
+  // Två fingrar nyper inte längre.
   const cx = box.x + box.width / 2;
   const cy = box.y + 300;
   await touch("touchStart", [[cx - 75, cy]]);
   await touch("touchStart", [[cx - 75, cy], [cx + 75, cy]]);
   for (let i = 1; i <= 10; i++) await touch("touchMove", [[cx - 75 - 9 * i, cy], [cx + 75 + 9 * i, cy]]);
   await touch("touchEnd", []);
-  const pct = Number((await zoom.innerText()).replace(/\D/g, ""));
-  expect(pct).toBeGreaterThanOrEqual(150);
-  expect((await boxOf(svg)).width).toBeGreaterThan(w0 * 1.5);
+  await expect(zoom).toHaveText("100 %");
+
+  // Dubbeltryck, håll kvar och dra nedåt: zoomar in.
+  await page.waitForTimeout(400);
+  await touch("touchStart", [[cx, cy]]);
+  await touch("touchEnd", []);
+  await touch("touchStart", [[cx, cy]]);
+  for (let i = 1; i <= 10; i++) await touch("touchMove", [[cx, cy + 20 * i]]);
+  await touch("touchEnd", []);
+  expect(await pct()).toBeGreaterThanOrEqual(180);
+  expect((await boxOf(svg)).width).toBeGreaterThan(w0 * 1.7);
   await expect(strokes).toHaveCount(before);
 
   // Ett finger drar åt vänster: sidorna scrollar i sidled.
+  await page.waitForTimeout(400);
   const main = page.locator("main.pages");
   const left0 = await main.evaluate((m) => m.scrollLeft);
   await touch("touchStart", [[cx + 100, cy]]);
@@ -883,10 +962,14 @@ test("K-ZOOM-01: nyp zoomar, fingret scrollar i sidled och ett tryck ger 100 %",
   expect(await main.evaluate((m) => m.scrollLeft)).toBeGreaterThan(left0 + 100);
   await expect(strokes).toHaveCount(before);
 
-  // Ett tryck på procenten: tillbaka till 100 %.
+  // Dubbeltryck med pennan zoomar inte (det blir prickar).
   await zoom.click();
   await expect(zoom).toHaveText("100 %");
-  expect(Math.abs((await boxOf(svg)).width - w0)).toBeLessThan(2);
+  for (let i = 0; i < 2; i++) {
+    await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: cx, y: cy + 200, button: "left", buttons: 1, clickCount: 1, pointerType: "pen", force: 0.5 });
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: cx, y: cy + 200, button: "left", buttons: 0, clickCount: 1, pointerType: "pen" });
+  }
+  await expect(zoom).toHaveText("100 %");
 
   // Ctrl + hjul (nyp på styrplattan) zoomar sidan.
   await page.mouse.move(cx, cy);
@@ -972,7 +1055,7 @@ test("K-PIE-04: snabbmenyn har 8 val på fasta väderstreck", async ({ page }) =
   const ring = await boxOf(menu.locator(".pie-ring"));
   const mx = ring.x + ring.width / 2;
   const my = ring.y + ring.height / 2;
-  const compass = ["Penna Svart", "Penna Röd", "Gör om", "Fråga om markering", "Sudd", "Markera med lasso", "Ångra", "Penna Blå"];
+  const compass = ["Penna Svart", "Penna Röd", "Gör om", "Zoom 100 %", "Sudd", "Lasso", "Ångra", "Penna Blå"];
   for (const [i, name] of compass.entries()) {
     const b = await boxOf(menu.getByRole("menuitem", { name, exact: true }));
     const deg = ((Math.atan2(b.x + b.width / 2 - mx, -(b.y + b.height / 2 - my)) * 180) / Math.PI + 360) % 360;

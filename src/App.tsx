@@ -10,7 +10,8 @@ import { Toolbar } from "./components/Toolbar";
 import { imageFromDataTransfer, readAsDataUrl } from "./images";
 import { isNotebookFile } from "./localFile";
 import { useStore } from "./store";
-import { usePinchZoom } from "./usePinchZoom";
+import { useWheelZoom } from "./zoom";
+import { SelectionBar } from "./components/SelectionBar";
 import { HelpDialog } from "./components/HelpDialog";
 import { Tooltip } from "./components/Tooltip";
 import { ExplainPlayer } from "./components/ExplainPlayer";
@@ -60,17 +61,8 @@ function NoticeBanner() {
 function StatusBanner() {
   const tutor = useStore((s) => s.tutor);
   const clear = useStore((s) => s.clearTutorStatus);
-  const lassoTool = useStore((s) => s.tool === "lasso");
   const lassoAsk = useStore((s) => !!s.lasso);
-  if (tutor.kind === "idle") {
-    if (!lassoTool) return null;
-    return (
-      <div className="status info no-print" role="status">
-        Ring in det du vill fråga om. Tryck på lasson igen (eller Esc) för att
-        avbryta.
-      </div>
-    );
-  }
+  if (tutor.kind === "idle") return null;
   if (tutor.kind === "thinking") {
     return (
       <div className="status thinking no-print" role="status">
@@ -97,7 +89,7 @@ export default function App() {
   const addPage = useStore((s) => s.addPage);
   const mainRef = useRef<HTMLElement>(null);
   const zoom = useStore((s) => s.zoom);
-  usePinchZoom(mainRef, ready && !!pages);
+  useWheelZoom(mainRef, ready && !!pages);
 
   useEffect(() => {
     void useStore.getState().init();
@@ -130,8 +122,8 @@ export default function App() {
         e.preventDefault();
         s.undo();
       }
-      if (e.key === "Escape" && s.tool === "lasso") s.setTool(s.prevTool);
-      if (e.key === "Escape") s.clearSelection();
+      if (e.key === "Escape" && s.tool === "lassoSelect") s.doneWithLasso();
+      else if (e.key === "Escape") s.clearSelection();
       if ((e.key === "Delete" || e.key === "Backspace") && s.selection) {
         e.preventDefault();
         s.deleteSelection();
@@ -223,6 +215,7 @@ export default function App() {
       <CropDialog />
       <SettingsDialog />
       <PieMenu />
+      <SelectionBar />
       <HelpDialog />
       <ExplainPlayer />
       <Tooltip />

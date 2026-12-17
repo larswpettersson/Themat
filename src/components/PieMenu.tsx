@@ -2,7 +2,7 @@ import { Eraser, LassoSelect, Redo2, Undo2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useStore } from "../store";
 import { PEN_COLORS } from "../penColors";
-import { LassoAsk } from "./icons";
+import { zoomAt } from "../zoom";
 
 // Snabbmeny i en cirkel. Öppnas med långt tryck med pennan, pennans knapp
 // eller högerklick. Välj genom att dra mot ett val och lyfta pennan (en gest),
@@ -49,23 +49,23 @@ function Pie({ x, y }: { x: number; y: number }) {
   };
   // Åtta fasta platser som väderstreck, medurs från norr (designprincip 6):
   // pennorna upptill, Ångra till vänster (bakåt), Gör om till höger (framåt),
-  // Sudd nedåt, lasso och fråga snett nedåt. En plats betyder alltid samma sak.
+  // Sudd nedåt, lasso och zoom 100 % snett nedåt. En plats betyder alltid samma sak.
   const items: Item[] = [
     pen("Svart"), // N
     pen("Röd"), // NO
     { key: "redo", label: "Gör om", content: <Redo2 size={22} />, active: false, disabled: s.future.length === 0, run: s.redo }, // O
     {
-      key: "lasso",
-      label: "Fråga om markering",
-      content: <LassoAsk size={22} />,
-      active: s.tool === "lasso",
-      disabled: s.tutor.kind === "thinking",
-      run: () => s.setTool("lasso"),
+      key: "zoom",
+      label: "Zoom 100 %",
+      content: <span className="pie-zoom">100 %</span>,
+      active: false,
+      disabled: s.zoom === 1,
+      run: () => zoomAt(1),
     }, // SO
     { key: "eraser", label: "Sudd", content: <Eraser size={22} />, active: s.tool === "eraser", run: () => s.setTool("eraser") }, // S
     {
       key: "lassoSelect",
-      label: "Markera med lasso",
+      label: "Lasso",
       content: <LassoSelect size={22} />,
       active: s.tool === "lassoSelect",
       run: () => s.setTool("lassoSelect"),

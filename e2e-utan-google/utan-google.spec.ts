@@ -38,6 +38,21 @@ test("U-UI-01: inga Google-funktioner", async ({ page }) => {
   await expect(settings.getByRole("link", { name: "ladda ner Themat.html" })).toHaveAttribute("href", "./Themat.html");
 });
 
+test("U-UI-02: ingen röstfråga (ljudet skulle gå till Google eller Apple)", async ({ page }) => {
+  await draw(page);
+  await page.getByRole("button", { name: "Lasso", exact: true }).click();
+  const box = (await page.getByTestId("page").first().boundingBox())!;
+  const k = box.width / 794;
+  const loop: [number, number][] = [[60, 80], [400, 80], [400, 220], [60, 220], [60, 82]];
+  await page.mouse.move(box.x + loop[0][0] * k, box.y + loop[0][1] * k);
+  await page.mouse.down();
+  for (const [x, y] of loop.slice(1)) await page.mouse.move(box.x + x * k, box.y + y * k, { steps: 5 });
+  await page.mouse.up();
+  const bar = page.getByTestId("selection-bar");
+  await expect(bar.getByRole("button", { name: "Skriv en fråga" })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Säg en fråga" })).toHaveCount(0);
+});
+
 test("U-STORE-01: blocket sparas i webbläsaren, i en egen databas", async ({ page }) => {
   await draw(page);
   const strokes = page.locator('path[data-author="student"]');

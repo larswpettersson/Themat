@@ -11,7 +11,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 ## 2. Pennan skriver alltid
 - Inget får kapa ett streck: varken menyer, systemets gester (Scribble, kopieringsmeny, textmarkering), zoom eller snabbmenyn.
 - Ett stilla finger öppnar snabbmenyn. En penna som står still mitt i skrivandet gör det inte.
-- När en penna har använts ritar fingrar inte längre (handflatsskydd). Fingret scrollar och zoomar, och pennan skriver.
+- När en penna har använts ritar fingrar inte längre (handflatsskydd). Fingret scrollar (och zoomar med dubbeltryck och dra), och pennan skriver.
 
 ## 3. Lugn verktygsrad
 - På en vanlig Chromebook i liggande läge (**1366×768**) ryms alla ikoner på **en rad**, även när något är utfällt.
@@ -27,7 +27,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 
 ## 5. Följ ritappars vanor
 - Verktyg (penna, sudd, lasso) är skilda från egenskaper (färg, tjocklek). Att byta färg byter inte verktyg.
-- Nyp med två fingrar zoomar, och det finns alltid ett tryck tillbaka till 100 %.
+- Ingen nypzoom med två fingrar: den krockade med pennan och linjalen och fungerade dåligt på iPad. Zooma med lassot (Zooma), med dubbeltryck och dra med ett finger (som i kartappar), eller med Ctrl + hjul. Det finns alltid ett tryck tillbaka till 100 %, både i verktygsraden och i snabbmenyn.
 - Ctrl+Z / Ctrl+Y, Delete och Esc gör det man väntar sig.
 
 ## 6. Snabbmenyn går att lära sig med handen
@@ -40,9 +40,9 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
   |:-:|:-:|:-:|
   | Penna blå | **Penna svart** | Penna röd |
   | **Ångra** | · | **Gör om** |
-  | Markera med lasso | **Sudd** | Fråga om markering |
+  | Lasso | **Sudd** | Zoom 100 % |
 
-  Pennorna upptill för att skriva, bakåt till vänster och framåt till höger, och rätta nedåt. Markera och Linjal finns i verktygsraden.
+  Pennorna upptill för att skriva, bakåt till vänster och framåt till höger, och rätta nedåt. Lasso snett ned till vänster, och vägen tillbaka från zoom snett ned till höger. Linjalen finns i verktygsraden.
 
 ## 7. Handledaren ger aldrig svaret
 - Den ställer sokratiska frågor och ger ledtrådar, en eller två korta anteckningar åt gången.
@@ -61,6 +61,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - API-nyckeln stannar i webbläsaren.
 - Versionen utan Google och offlinefilen kontaktar aldrig Google.
 - Inget skickas till handledaren förrän eleven trycker Fråga.
+- Röstfrågan använder webbläsarens taligenkänning, som skickar ljudet till Google (Chrome) eller Apple (iPad). Den finns därför inte i versionen utan Google.
 
 ## 11. Spara det som behövs för att kunna spela upp
 - Varje penndrag sparas med tid för varje punkt, och suddade drag sparas med när de suddades. Det kan inte läggas till i efterhand, så det sparas från början.
@@ -72,6 +73,11 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Hennes egen handstil i rörelse, med korta jämna pauser i stället för de verkliga.
 - En enda ordning per sida och en knapp (▶), inget val mellan "verklig" och "AI".
 
+## 13. Markera först, välj sedan
+- Det finns ett enda lasso. Det är det enda sättet att peka ut en del av sidan.
+- När något är inringat kommer en rad under det med det man kan göra: **?** (fråga), **Skriv en fråga** (tangentbord eller handskrift), **Säg en fråga**, **Zooma** och **Radera**. Efteråt är pennan tillbaka.
+- Raden ligger alltid helt inne på skärmen, även när det inringade når kanten.
+
 ## Att göra (beslutat, inte byggt)
 - **Dela explanogram.** Som video eller länk, och vem som gör och tittar (eleven, förälder, lärare). Utreds.
 - **Text och LaTeX i blocket.** Utöver bilder ska man kunna klistra in text och formler. Formatet får ett textelement (`text` eller `latex`). Handledarens anteckningar är redan text.
@@ -79,8 +85,5 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
   - W3C InkML är den enda öppna standarden för handskrift. Den kan bära tid per punkt men inte text eller bilder.
   - Themats eget format behålls som huvudformat.
   - En separat konverterare Themat ⇄ InkML byggs, så att handskriften kan tas med till andra program.
-- **Generell lasso med egen meny.**
-  - När något är inringat visas en meny för markeringen, med högst 8 symmetriska platser: fråga handledaren, tala in en fråga, förklara, radera, flytta, kopiera och färg.
-  - Den ersätter den separata knappen *Fråga om markering*.
-- **Röstinmatning.** Tala in en fråga, som sparas som text. Beslut om versionen utan Google (talet blir text hos Google eller Apple) tas senare.
+- **Fler val i raden vid markeringen:** kopiera, byta färg och förklara (explanogram för det inringade).
 - **Egna färgfavoriter:** de tre pennplatserna i snabbmenyn och färgmenyn blir favoriter som eleven väljer själv, med en färgväljare (RGB/HSV). Platserna ligger kvar.

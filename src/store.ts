@@ -47,6 +47,17 @@ const getNb = async (id: string): Promise<Notebook | undefined> => {
   return raw ? decodeNotebook(raw) : undefined;
 };
 const SETTINGS_KEY = "themat.settings";
+/** Det som ringats in med lassot. ids kan vara tom (inringning runt något som inte är elevens drag). */
+export interface Selection {
+  pageIndex: number;
+  ids: string[];
+  points: [number, number][];
+  /** Ny för varje inringning (inte när den flyttas). */
+  seq: number;
+}
+
+let selectionSeq = 0;
+
 /** Störst tillåtna zoom (400 %). */
 export const ZOOM_MAX = 4;
 
@@ -93,15 +104,15 @@ interface State {
   history: Page[][];
   /** Det som ångrats, för Gör om. Töms så fort något nytt görs. */
   future: Page[][];
-  /** Markerade element (lasso-markering) på en sida. */
-  selection: { pageIndex: number; ids: string[] } | null;
+  /** Det som ringats in med lassot: markerade element och själva inringningen. */
+  selection: Selection | null;
   /** Snabbmenyn (cirkelmeny) vid långt tryck eller högerklick, i skärmkoordinater. */
   pie: { x: number; y: number } | null;
   /** Linjalen, om den ligger framme. */
   ruler: Ruler | null;
 
   tool: Tool;
-  /** Verktyget som gäller igen när lasso-frågan är skickad. */
+  /** Verktyget som gäller igen när man är klar med lassot. */
   prevTool: Tool;
   /** Inringningen som handledaren tittar på just nu (visas medan den tänker). */
   lasso: Lasso | null;
@@ -155,6 +166,8 @@ interface State {
   undo(): void;
   redo(): void;
 
+  /** Släpp markeringen och gå tillbaka till verktyget före lassot (oftast pennan). */
+  doneWithLasso(): void;
   /** Markera elevens drag och uppgiftsbilder inuti en lasso. */
   selectInLasso(pageIndex: number, points: [number, number][]): void;
   /** Flytta markeringen (anropa checkpoint i början av draget). */
@@ -206,7 +219,7 @@ interface State {
   saveFile(subject: string, name: string): Promise<void>;
   importNotebook(json: string, source?: string): Promise<void>;
   /** Utan argument: hela sidan. Med lasso: bara det inringade. */
-  askTutor(lasso?: Lasso): Promise<void>;
+  askTutor(lasso?: Lasso, question?: string): Promise<void>;
 
   /** Välj en mapp där varje block sparas som en mapp och varje sida som en fil. */
   connectFolder(): Promise<void>;
@@ -398,8 +411,8 @@ export const useStore = create<State>()((set, get) => ({
       tool,
       selectedId: null,
       selection: null,
-      // Kom ihåg verktyget före lasso, så att det kommer tillbaka efter frågan.
-      prevTool: tool === "lasso" && s.tool !== "lasso" ? s.tool : s.prevTool,
+      // Kom ihåg verktyget före lassot, så att det kommer tillbaka efteråt.
+      prevTool: tool === "lassoSelect" && s.tool !== "lassoSelect" ? s.tool : s.prevTool,
     })),
   setPen: (penColor) => set({ penColor, tool: "pen", selectedId: null, selection: null }),
   setPenColor: (penColor) => set({ penColor }),
@@ -481,14 +494,16 @@ export const useStore = create<State>()((set, get) => ({
         return false; // handledarens tips flyttas inte med
       })
       .map((e) => e.id);
-    set({ selection: ids.length ? { pageIndex, ids } : null, activePage: pageIndex });
+    // Även en inringning utan drag (t.ex. runt en tryckt uppgift) går att fråga om och zooma till.
+    set({ selection: { pageIndex, ids, points, seq: ++selectionSeq }, activePage: pageIndex });
   },
 
   moveSelection(dx, dy) {
     const { notebook, selection } = get();
-    if (!notebook || !selection) return;
+    if (!notebook || !selection || !selection.ids.length) return;
     const ids = new Set(selection.ids);
     set({
+      selection: { ...selection, points: selection.points.map(([x, y]) => [x + dx, y + dy]) },
       notebook: mapPage(notebook, selection.pageIndex, (els) =>
         els.map((e) => {
           if (!ids.has(e.id)) return e;
@@ -517,6 +532,8 @@ export const useStore = create<State>()((set, get) => ({
   clearSelection: () => {
     if (get().selection) set({ selection: null });
   },
+  doneWithLasso: () =>
+    set((s) => ({ selection: null, tool: s.tool === "lassoSelect" ? s.prevTool : s.tool })),
   openPie: (x, y) => set({ pie: { x, y } }),
 
   toggleRuler(pageIndex, cy) {
@@ -792,10 +809,10 @@ export const useStore = create<State>()((set, get) => ({
     set({ notice: { kind: "info", message: `Öppnade ${nb.title} från ${source}.` } });
   },
 
-  async askTutor(lasso) {
+  async askTutor(lasso, question) {
     const { notebook, activePage, settings, tutor } = get();
     if (!notebook || tutor.kind === "thinking") return;
-    if (lasso) set({ tool: get().prevTool });
+    if (lasso) get().doneWithLasso();
     if (!ARTEFACT && !settings.apiKey) {
       set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
       return;
@@ -818,6 +835,7 @@ export const useStore = create<State>()((set, get) => ({
         apiKey: settings.apiKey,
         lastAskAt: notebook.lastAskAt,
         lasso: lasso?.points,
+        question,
         effort: settings.effort,
       });
       const round = notebook.round + 1;

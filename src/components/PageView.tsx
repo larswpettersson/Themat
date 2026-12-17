@@ -1,5 +1,4 @@
 import { memo, useEffect, useRef, useState } from "react";
-import { unionBox } from "../geometry";
 import { markupPath } from "../hints/markup";
 import { strokePath } from "../ink";
 import { useStore } from "../store";
@@ -17,7 +16,8 @@ import {
 } from "../ruler";
 import { RulerView } from "./RulerView";
 import { confirmDialog } from "../platform";
-import { gestures, pagesEl, PINCH_EVENT } from "../zoom";
+import { anchorAt, dragZoom, pagesEl, zoomAnchored, type Anchor } from "../zoom";
+import { selectionBounds } from "../selection";
 import {
   GRID,
   GRID_COLOR,
@@ -225,18 +225,6 @@ function LassoPath({
   );
 }
 
-/** Ruta runt markerade element. */
-function selectionBox(elements: El[], ids: string[]): Box | null {
-  const set = new Set(ids);
-  let box: Box | null = null;
-  for (const e of elements) {
-    if (!set.has(e.id)) continue;
-    const b = e.type === "stroke" ? e.bbox : e.box;
-    box = box ? unionBox(box, b) : b;
-  }
-  return box;
-}
-
 type RulerDrag =
   | { kind: "gesture"; raw: number }
   | { kind: "knob" }
@@ -268,6 +256,9 @@ const LONG_PRESS_MS = 600;
 /** Delar av sidan som tas emot med klick, så beröring där lämnas åt webbläsaren. */
 const TAPPABLE = ".ruler-button, .ruler-close, .hint.interactive, .image-delete";
 const LONG_PRESS_SLOP = 8;
+/** Dubbeltryck med fingret: andra trycket inom så här lång tid och nära det första. */
+const DOUBLE_TAP_MS = 300;
+const DOUBLE_TAP_SLOP = 30;
 
 /** Minsta storlek på en inringning, i sidpixlar. */
 const MIN_LASSO = 20;
@@ -291,7 +282,11 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const liveTimes = useRef<number[]>([]);
   const livePressure = useRef(false);
   const raf = useRef(0);
-  const fingerScroll = useRef<{ id: number; x: number; y: number } | null>(null);
+  const fingerScroll = useRef<{ id: number; x: number; y: number; t: number; moved: boolean } | null>(null);
+  /** Senaste korta fingertryck (för dubbeltryck och dra = zoom). */
+  const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
+  /** Pågående zoom med dubbeltryck och dra. */
+  const dragZoomRef = useRef<{ id: number; y0: number; z0: number; x: number; y: number; anchor: Anchor | null; moved: boolean } | null>(null);
   const ruler = useStore((s) => (s.ruler?.pageIndex === index ? s.ruler : null));
   const rulerPtrs = useRef(new Map<number, [number, number]>());
   const rulerDrag = useRef<RulerDrag | null>(null);
@@ -356,6 +351,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const abortGesture = () => {
     activePointer.current = null;
     fingerScroll.current = null;
+    dragZoomRef.current = null;
     livePoints.current = [];
     liveTimes.current = [];
     lassoPoints.current = [];
@@ -390,16 +386,6 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     };
   };
 
-  // När två fingrar börjar nypa avbryts det som första fingret hann påbörja.
-  useEffect(() => {
-    const onPinch = () => {
-      cancelLongPress();
-      abortGesture();
-    };
-    window.addEventListener(PINCH_EVENT, onPinch);
-    return () => window.removeEventListener(PINCH_EVENT, onPinch);
-  });
-
   /** Linjalen tar emot fingrar (och musen) som landar på den. true = hanterat. */
   const rulerDown = (e: React.PointerEvent<SVGSVGElement>): boolean => {
     const r = useStore.getState().ruler;
@@ -410,7 +396,6 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (e.pointerType !== "pen" && rulerDrag.current?.kind === "gesture" && rulerPtrs.current.size > 0) {
       svgRef.current!.setPointerCapture(e.pointerId);
       rulerPtrs.current.set(e.pointerId, p);
-      gestures.rulerFingers = rulerPtrs.current.size;
       return true;
     }
     // Pennan ritar medan den skriver: handflatan ska inte flytta linjalen.
@@ -421,7 +406,6 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     svgRef.current!.setPointerCapture(e.pointerId);
     rulerPtrs.current.clear();
     rulerPtrs.current.set(e.pointerId, p);
-    gestures.rulerFingers = rulerPtrs.current.size;
     rulerDrag.current = hit;
     return true;
   };
@@ -474,7 +458,6 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const rulerUp = (e: React.PointerEvent<SVGSVGElement>): boolean => {
     if (!rulerPtrs.current.has(e.pointerId)) return false;
     rulerPtrs.current.delete(e.pointerId);
-    gestures.rulerFingers = rulerPtrs.current.size;
     if (rulerPtrs.current.size === 0) rulerDrag.current = null;
     else if (rulerDrag.current?.kind === "gesture") rulerDrag.current.raw = useStore.getState().ruler?.angle ?? 0;
     return true;
@@ -482,8 +465,6 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
 
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const s = useStore.getState();
-    // Två fingrar nyper (zoomar): de ska varken rita eller scrolla.
-    if (e.pointerType === "touch" && gestures.pinching) return;
     if (rulerDown(e)) return;
     if (tool === "pan") return;
     if (e.pointerType === "pen") s.setPenSeen();
@@ -491,7 +472,29 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     // i stället scrollar ett finger sidan. Pennan skriver, fingret bläddrar.
     if (e.pointerType === "touch" && s.penSeen) {
       svgRef.current!.setPointerCapture(e.pointerId);
-      fingerScroll.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      // Dubbeltryck och håll kvar: dra nedåt för att zooma in, uppåt för att zooma ut.
+      const tap = lastTap.current;
+      lastTap.current = null;
+      if (
+        tap &&
+        !fingerScroll.current &&
+        e.timeStamp - tap.at < DOUBLE_TAP_MS &&
+        Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < DOUBLE_TAP_SLOP
+      ) {
+        cancelLongPress();
+        dragZoomRef.current = {
+          id: e.pointerId,
+          y0: e.clientY,
+          z0: s.zoom,
+          x: e.clientX,
+          y: e.clientY,
+          anchor: anchorAt(e.clientX, e.clientY),
+          moved: false,
+        };
+        return;
+      }
+      if (fingerScroll.current) return; // ett andra finger: låt det första scrolla
+      fingerScroll.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, moved: false };
       startLongPress(e);
       return;
     }
@@ -511,7 +514,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     activePointer.current = e.pointerId;
     const [x, y] = toPage(e);
     if (tool === "lassoSelect") {
-      const box = selection ? selectionBox(elements, selection.ids) : null;
+      const box = selection && selection.ids.length ? selectionBounds(elements, selection) : null;
       if (box && x >= box.x - 6 && x <= box.x + box.w + 6 && y >= box.y - 6 && y <= box.y + box.h + 6) {
         s.checkpoint();
         moveDrag.current = { x, y };
@@ -519,8 +522,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       }
       s.clearSelection();
     }
-    if (tool === "pen" || tool === "lasso" || tool === "lassoSelect") startLongPress(e);
-    if (tool === "lasso" || tool === "lassoSelect") {
+    if (tool === "pen" || tool === "lassoSelect") startLongPress(e);
+    if (tool === "lassoSelect") {
       lassoPoints.current = [[x, y]];
       setLiveLasso(lassoPoints.current);
     } else if (tool === "pen" && ruler && snapsToEdge(toLocal(ruler, x, y)[1], e.pointerType === "pen")) {
@@ -545,8 +548,15 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     const lp = longPress.current;
     if (lp && lp.id === e.pointerId && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > LONG_PRESS_SLOP) cancelLongPress();
     if (rulerMove(e)) return;
+    const dz = dragZoomRef.current;
+    if (dz && dz.id === e.pointerId) {
+      if (Math.abs(e.clientY - dz.y0) > 4) dz.moved = true;
+      zoomAnchored(dragZoom(dz.z0, e.clientY - dz.y0), dz.anchor, dz.x, dz.y);
+      return;
+    }
     const fs = fingerScroll.current;
     if (fs && fs.id === e.pointerId) {
+      if (Math.hypot(fs.x - e.clientX, fs.y - e.clientY) > 2) fs.moved = true;
       // Inzoomad sida: fingret scrollar också i sidled.
       const main = pagesEl();
       if (main) main.scrollLeft += fs.x - e.clientX;
@@ -563,7 +573,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       moveDrag.current = { x, y };
       return;
     }
-    if (tool === "lasso" || tool === "lassoSelect") {
+    if (tool === "lassoSelect") {
       lassoPoints.current.push(toPage(e));
       if (!raf.current) {
         raf.current = requestAnimationFrame(() => {
@@ -606,8 +616,21 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
     if (longPress.current?.id === e.pointerId) cancelLongPress();
     if (rulerUp(e)) return;
-    if (fingerScroll.current?.id === e.pointerId) {
+    if (dragZoomRef.current?.id === e.pointerId) {
+      const dz = dragZoomRef.current;
+      dragZoomRef.current = null;
+      // Dubbeltryck utan att dra: växla mellan 100 % och 200 %, som i kartappar.
+      if (!dz.moved && e.type === "pointerup") zoomAnchored(dz.z0 > 1 ? 1 : 2, dz.anchor, dz.x, dz.y);
+      return;
+    }
+    const fs = fingerScroll.current;
+    if (fs?.id === e.pointerId) {
       fingerScroll.current = null;
+      // Ett kort tryck utan att röra fingret kan vara första halvan av ett dubbeltryck.
+      lastTap.current =
+        !fs.moved && e.type === "pointerup" && e.timeStamp - fs.t < DOUBLE_TAP_MS
+          ? { x: e.clientX, y: e.clientY, at: e.timeStamp }
+          : null;
       return;
     }
     if (activePointer.current !== e.pointerId) return;
@@ -633,17 +656,14 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       moveDrag.current = null;
       return;
     }
-    if (tool === "lasso" || tool === "lassoSelect") {
+    if (tool === "lassoSelect") {
       const pts = lassoPoints.current;
       lassoPoints.current = [];
       setLiveLasso(null);
       const xs = pts.map((p) => p[0]);
       const ys = pts.map((p) => p[1]);
       const big = Math.max(...xs) - Math.min(...xs) >= MIN_LASSO && Math.max(...ys) - Math.min(...ys) >= MIN_LASSO;
-      if (e.type === "pointerup" && pts.length >= 3 && big) {
-        if (tool === "lasso") void useStore.getState().askTutor({ pageIndex: index, points: pts });
-        else useStore.getState().selectInLasso(index, pts);
-      }
+      if (e.type === "pointerup" && pts.length >= 3 && big) useStore.getState().selectInLasso(index, pts);
     }
     livePoints.current = [];
     cancelAnimationFrame(raf.current);
@@ -651,7 +671,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     setLive(null);
   };
 
-  const drawing = tool === "pen" || tool === "eraser" || tool === "lasso" || tool === "lassoSelect";
+  const drawing = tool === "pen" || tool === "eraser" || tool === "lassoSelect";
 
   // Långt tryck med pennan, pennans knapp eller högerklick: snabbmenyn i stället för webbläsarens meny.
   const onContextMenu = (e: React.MouseEvent) => {
@@ -667,7 +687,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     abortGesture();
     useStore.getState().openPie(e.clientX, e.clientY);
   };
-  const selBox = selection ? selectionBox(elements, selection.ids) : null;
+  const selBox = selection ? selectionBounds(elements, selection) : null;
   const images = elements.filter((e): e is ImageEl => e.type === "image");
   const hints = elements.filter((e): e is HintEl => e.type === "hint");
 
@@ -718,29 +738,14 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
               fill="rgb(37 99 235 / 0.05)"
               stroke="#2563eb"
               strokeDasharray="6 4"
-              className={tool === "lassoSelect" ? "selection-move" : undefined}
+              className={tool === "lassoSelect" && selection?.ids.length ? "selection-move" : undefined}
               pointerEvents="none"
             />
-            <g
-              className="image-delete"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => useStore.getState().deleteSelection()}
-              role="button"
-              aria-label="Ta bort markerat"
-            >
-              <title>Ta bort det markerade</title>
-              <circle cx={selBox.x + selBox.w + 6} cy={selBox.y - 6} r={12} />
-              <path
-                d={`M${selBox.x + selBox.w + 1} ${selBox.y - 11} l10 10 m0 -10 l-10 10`}
-                stroke="#fff"
-                strokeWidth={2}
-              />
-            </g>
           </g>
         )}
         {pendingLasso && <LassoPath points={pendingLasso.points} closed />}
         {liveLasso && (
-          <LassoPath points={liveLasso} closed={false} color={tool === "lassoSelect" ? "#2563eb" : LASSO_COLOR} />
+          <LassoPath points={liveLasso} closed={false} color="#2563eb" />
         )}
         {ruler && <RulerView ruler={ruler} penColor={penColor} penSize={penSize} />}
         {live && <LiveStroke points={live.points} color={penColor} size={penSize} pressure={live.pressure} />}

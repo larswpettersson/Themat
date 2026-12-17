@@ -46,7 +46,7 @@ export async function checkCalmToolbar(page: Page) {
           .map((e) => `${e.getAttribute("aria-label")?.split(":")[0]}@${Math.round(e.getBoundingClientRect().x)}`),
       );
   const before = await positions();
-  for (const tool of ["Sudd", "Markera med lasso", "Penna"]) {
+  for (const tool of ["Sudd", "Lasso", "Penna"]) {
     await page.getByRole("button", { name: tool, exact: true }).click();
     expect(await positions()).toEqual(before);
   }

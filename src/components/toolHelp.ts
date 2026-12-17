@@ -26,9 +26,12 @@ import {
   Trash2,
   Undo2,
   ZoomIn,
+  Keyboard,
+  Mic,
+  ScanSearch,
 } from "lucide-react";
 import { ARTEFACT, GOOGLE } from "../platform";
-import { LassoAsk, type IconType } from "./icons";
+import type { IconType } from "./icons";
 
 /**
  * En enda källa för knapparnas namn, tips och hjälptexter. Verktygsraden,
@@ -63,10 +66,10 @@ export const TOOLS = {
   },
   eraser: { label: "Sudd", icon: Eraser, tip: "Sudd", help: "Sudda bort dina penndrag." },
   lassoSelect: {
-    label: "Markera med lasso",
+    label: "Lasso",
     icon: LassoSelect,
-    tip: "Markera med lasso",
-    help: "Ring in dina drag för att flytta, kopiera eller ta bort dem.",
+    tip: "Ring in något: fråga, zooma eller radera",
+    help: "Ring in något på sidan. Under det inringade kommer en rad där du kan fråga om det, zooma till det eller radera det. Dra i det inringade för att flytta det.",
   },
   undo: { label: "Ångra", icon: Undo2, tip: "Ångra (Ctrl+Z)", help: "Ångra det senaste du gjorde." },
   redo: { label: "Gör om", icon: Redo2, tip: "Gör om (Ctrl+Y)", help: "Gör om det du ångrade." },
@@ -90,12 +93,6 @@ export const TOOLS = {
     tip: "Räck upp handen: handledaren tittar på sidan",
     help: "Räck upp handen. Handledaren tittar på sidan och skriver en ledtråd i marginalen, aldrig svaret.",
   },
-  lassoAsk: {
-    label: "Fråga om markering",
-    icon: LassoAsk,
-    tip: "Ring in det du vill fråga om",
-    help: "Ring in en del av sidan, så tittar handledaren bara på den.",
-  },
   dim: {
     label: "Dämpa tips",
     icon: EyeOff,
@@ -106,7 +103,7 @@ export const TOOLS = {
     label: "Zoom",
     icon: ZoomIn,
     tip: "Tryck för 100 %",
-    help: "Visar hur mycket sidan är förstorad. Nyp med två fingrar (eller Ctrl + hjul) för att zooma. Tryck här för att gå tillbaka till 100 %.",
+    help: "Visar hur mycket sidan är förstorad. Zooma genom att ringa in något med lassot och välja Zooma, eller med Ctrl + hjul. Tryck här för att gå tillbaka till 100 %.",
   },
   play: {
     label: "Spela upp",
@@ -177,8 +174,43 @@ export const MORE = {
 } satisfies Record<string, ToolHelp>;
 
 export const GESTURES: { what: string; how: string }[] = [
-  { what: "Zooma", how: "Nyp med två fingrar på sidan, eller Ctrl + hjul. Tryck på procenten för 100 %." },
-  { what: "Snabbmeny", how: "Håll ett finger still på sidan, högerklicka, eller tryck med pennans knapp. Pennorna ligger upptill, Ångra till vänster, Gör om till höger och Sudd nedåt." },
+  { what: "Zooma", how: "Ring in med lassot och välj Zooma. Eller tryck två gånger med fingret, håll kvar och dra nedåt (in) eller uppåt (ut). Ctrl + hjul fungerar också. Zoom 100 % finns i snabbmenyn och verktygsraden." },
+  { what: "Snabbmeny", how: "Håll ett finger still på sidan, högerklicka, eller tryck med pennans knapp. Pennorna ligger upptill, Ångra till vänster, Gör om till höger, Sudd nedåt, Lasso snett nedåt vänster och Zoom 100 % snett nedåt höger." },
   { what: "Linjalen", how: "Flytta med ett finger, vrid med två. Med musen: hjulet vrider." },
   { what: "Scrolla", how: "När du har skrivit med pennan scrollar fingret sidan. Pennan skriver alltid." },
 ];
+
+/** Raden under det man ringat in med lassot. */
+export const SELECTION = {
+  ask: {
+    label: "Fråga om det inringade",
+    icon: CircleHelp,
+    tip: "Fråga handledaren om det inringade",
+    help: "Handledaren tittar bara på det du ringat in och skriver en ledtråd.",
+  },
+  write: {
+    label: "Skriv en fråga",
+    icon: Keyboard,
+    tip: "Skriv en fråga om det inringade",
+    help: "Skriv din fråga med tangentbordet, eller skriv för hand med pennan i rutan.",
+  },
+  speak: {
+    label: "Säg en fråga",
+    icon: Mic,
+    tip: "Säg din fråga",
+    help: "Säg din fråga, så skrivs den in i rutan. Ljudet går till webbläsarens taltjänst.",
+    when: GOOGLE,
+  },
+  zoom: {
+    label: "Zooma",
+    icon: ScanSearch,
+    tip: "Zooma till det inringade",
+    help: "Förstora det inringade så att det fyller skärmen, eller välj 150, 200 eller 300 %.",
+  },
+  delete: {
+    label: "Radera",
+    icon: Trash2,
+    tip: "Radera det inringade (Delete)",
+    help: "Tar bort dina drag och bilder inuti inringningen.",
+  },
+} satisfies Record<string, ToolHelp>;

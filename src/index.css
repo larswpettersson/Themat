@@ -317,10 +317,11 @@ button.icon {
   align-items: flex-start;
   gap: 24px;
   padding: 24px 12px 80px;
-  /* Webbläsarens egen nypzoom är av: appen zoomar sidorna själv. */
+  /* Ingen nypzoom (varken webbläsarens eller appens): zooma med lassot,
+     dubbeltryck och dra, eller Ctrl + hjul. */
   touch-action: pan-x pan-y;
-}
-.pages.zoomed {
+  /* Alltid scrollbar i sidled: att slå på och av det vid zoom gav kvarglömda
+     sidkanter på iPad. */
   overflow-x: auto;
 }
 .page-slot {
@@ -636,6 +637,60 @@ label.radio .hint-text {
 }
 .selection-move {
   cursor: move;
+}
+
+/* Raden under det inringade. Placeras med skärmkoordinater (SelectionBar). */
+.selbar {
+  position: fixed;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
+}
+.selbar-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.selbar .sep {
+  width: 1px;
+  height: 24px;
+  margin: 0 4px;
+  background: var(--line);
+}
+.selbar button.icon {
+  width: 44px;
+  height: 44px;
+}
+.selbar-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(320px, 80vw);
+  padding: 2px;
+}
+.selbar-ask textarea {
+  font: inherit;
+  font-size: 16px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
+}
+.selbar-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.selbar-error {
+  margin: 0;
+  font-size: 14px;
+  color: #991b1b;
 }
 
 /* --- Linjal --- */

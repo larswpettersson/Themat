@@ -57,3 +57,13 @@ export const EFFORT_OPTIONS: { value: Effort; label: string; help: string }[] = 
   { value: "medium", label: "Mellan", help: "Tänker lite längre. Några sekunder till." },
   { value: "high", label: "Noggrann", help: "Tänker längst och hittar fler fel, men tar tid." },
 ];
+
+/** Sista raden i frågan till handledaren: hela sidan, det inringade, eller elevens egen fråga om det. */
+export function askInstruction(lasso: boolean, question?: string): string {
+  const q = question?.trim();
+  if (!lasso) return "Titta på sidan och skriv din anteckning.";
+  const base =
+    "Eleven har ringat in ett område med orange streckad linje (focus) och frågar om just det. Svara bara om det som är innanför.";
+  if (!q) return base;
+  return `${base}\n\nElevens fråga om det inringade: """${q.slice(0, 500)}"""\nSvara på frågan med en ledtråd eller en motfråga. Ge inte svaret på uppgiften.`;
+}

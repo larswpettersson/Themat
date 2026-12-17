@@ -32,18 +32,17 @@ Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DE
 | Penna | Skriver med vald färg och tjocklek. Tryckkänslig med penna. När en penna har använts ritar fingrar inte längre, som skydd mot handflatan. |
 | Färg | Knappen visar vald färg. Menyn har svart, blått och rött. Att välja färg byter inte verktyg. |
 | Tjocklek | Knappen visar vald tjocklek. Menyn har tunn, mellan och tjock. |
-| Zoom (100 %) | Nyp med två fingrar på sidan, eller Ctrl + hjul (nyp på styrplattan), för att zooma upp till 400 %. Ett finger scrollar då även i sidled. Tryck på procenten för att gå tillbaka till 100 %. |
+| Zoom (100 %) | Visar zoomen. Zooma med lassot (Zooma → Anpassa till området, 150, 200 eller 300 %), med dubbeltryck och dra med ett finger (nedåt in, uppåt ut), eller Ctrl + hjul, upp till 400 %. Ett finger scrollar då även i sidled. Tryck på procenten för att gå tillbaka till 100 %. Det finns ingen nypzoom med två fingrar. |
 | Sudd | Tar bort hela penndrag. Påverkar aldrig uppgifter eller tips. |
 | Markera (under Mer) | Flytta och ändra storlek på uppgiftsbilder. Klicka på ett tips för att dämpa det, × tar bort det. |
-| Markera med lasso | Ring in dina drag (och uppgiftsbilder) för att flytta dem, eller ta bort dem med × eller Delete. |
+| Lasso | Ring in något på sidan. Under det inringade kommer en rad: **?** (fråga handledaren om det inringade), **Skriv en fråga** (tangentbord, eller handskrift med pennan i rutan), **Säg en fråga** (inte i versionen utan Google), **Zooma** och **Radera** (eller Delete). Dra i det inringade för att flytta det. Efteråt är pennan tillbaka; Esc avbryter. |
 | Ångra / Gör om | Ctrl+Z och Ctrl+Shift+Z (eller Ctrl+Y). |
 | Linjal | Lägger fram en linjal (cm och mm) som går ut till sidans kanter. Flytta den med ett finger, rotera med två (eller med vredet/mushjulet); den fastnar vid 0°, 45° och 90°. Börja ett drag nära kanten så blir strecket rakt längs den. **Hel linje** ritar ett streck från kant till kant, **Kort linje** lägger ett streck med två handtag som du flyttar och drar ut, sedan **Rita**. Strecken är vanliga drag (Ångra och Sudd fungerar). |
-| Snabbmeny | Långt tryck med pennan (Chromebook), ett finger som hålls still (iPad), pennans knapp eller högerklick öppnar en cirkelmeny med 8 fasta platser som väderstreck: pennorna svart (upp), röd (snett upp till höger) och blå (snett upp till vänster), **Ångra** till vänster, **Gör om** till höger, **Sudd** nedåt, **Markera med lasso** snett ned till vänster och **Fråga om markering** snett ned till höger. Pennorna väljer pennan i den färgen. Dra mot ett val och lyft pennan, eller tryck på valet. |
+| Snabbmeny | Långt tryck med pennan (Chromebook), ett finger som hålls still (iPad), pennans knapp eller högerklick öppnar en cirkelmeny med 8 fasta platser som väderstreck: pennorna svart (upp), röd (snett upp till höger) och blå (snett upp till vänster), **Ångra** till vänster, **Gör om** till höger, **Sudd** nedåt, **Lasso** snett ned till vänster och **Zoom 100 %** snett ned till höger. Pennorna väljer pennan i den färgen. Dra mot ett val och lyft pennan, eller tryck på valet. |
 | Bläddra (under Mer) | Scrolla med fingret. Mushjul och styrplatta fungerar alltid. När en penna (stylus) har använts scrollar fingret även i pennläget, medan pennan skriver. |
 | Infoga uppgift / Ctrl+V / dra in | Lägger in en bild på uppgiften. Du beskär den först. Bilden är låst, så du kan skriva rakt på den. |
 | Infoga uppgift → Ta foto | Öppnar kameran i appen. *Byt kamera* växlar mellan fram- och bakkamera. Tillåt kameran i webbläsaren första gången. |
 | ✋ Fråga | Skickar sidan som syns mest (markerad med en turkos ram) till Claude. Varje penndrag har en tidsstämpel, och det som skrivits sedan förra frågan markeras som nytt, så handledaren tittar främst där. |
-| Lasso med ? | Ring in det du vill fråga om. Handledaren får se hela sidan men svarar bara om det inringade. Esc eller ett nytt tryck på lassoknappen avbryter. |
 | ▶ Spela upp | Spelar upp sidan som ett explanogram: steg för steg, med din egen handstil i rörelse. Bara det som står kvar spelas upp; det suddade och handledarens tips kommer inte med. Första gången är ordningen den du skrev i. **Föreslå ordning** låter handledaren ordna stegen logiskt (uppgift, figur, uträkning, svar) med korta rubriker. **Ändra** visar stegen: flytta dem med pilarna, eller skriv till handledaren hur ordningen ska ändras och få ett nytt förslag. Ordningen sparas med sidan. Spela/paus, tidslinje, 1×/2× och Esc för att stänga. |
 | Dämpa tips | Visar alla tips med 30 % opacitet. Äldre tips dämpas automatiskt när nya kommer. |
 | Spara (under Mer) | Välj ämne och namn. Filnamnet blir `ämne_ÅÅMMDD_namn`, till exempel `matte_261214_uppgift`. **Spara som fil** sparar blocket i appens format (`.themat.json`); i Filer-rutan kan du välja Google Drive. **Spara i Google Docs** lägger ett dokument i mappen *Themat* i Drive (syns när ett Google klient-ID är inlagt). **Skriv ut / PDF** öppnar utskriftsrutan med filnamnet ifyllt, och där kan du välja *Spara på Google Drive* eller *Spara som PDF*. |
@@ -154,15 +153,16 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-TOUCH-01 | Sidan tar själv emot beröring så att iOS gester (Scribble, långt tryck) inte tappar snabba streck; knappar i sidan och Bläddra fungerar | e2e |
 | K-TOOLBAR-01 | Verktygsraden ryms på en rad i 1366×768, samma knappar syns med alla verktyg och inget flyttas när en meny fälls ut (alla fyra versionerna) | e2e |
 | K-PEN-01 | Färg och tjocklek har egna knappar som visar valet och inte byter verktyg; snabbmenyns färger väljer pennan | e2e |
-| K-ZOOM-01 | Nyp zoomar utan att rita, ett finger scrollar i sidled, ett tryck ger 100 %, Ctrl + hjul zoomar | e2e |
+| K-ZOOM-01 | Lasso → Zooma anpassar eller ger vald procent, Zoom 100 % i snabbmenyn, två fingrar zoomar inte, dubbeltryck och dra zoomar (inte med penna), ett finger scrollar i sidled, Ctrl + hjul zoomar | e2e + enhet |
 | K-HELP-01 | Tips vid hovring med mus och penna men inte vid beröring; Hjälp förklarar varje knapp i raden och under Mer (alla fyra versionerna) | e2e |
 | K-FORMAT-01 | Blocket sparas i det kompakta formatet (version 2) med tid för varje punkt, i webbläsaren och i Drive; version 1 läses fortfarande | enhet, e2e |
 | K-FORMAT-02 | Suddade drag finns kvar i filen med tidpunkt, och Ångra tar tillbaka dem | e2e |
 | K-EXPL-01 | Uppspelningen visar bara det som står kvar (inte det suddade), i skrivordning | enhet, e2e |
 | K-EXPL-02 | Handledaren föreslår en logisk ordning; den går att ändra med kommentar eller pilar och sparas med sidan (webbappen och artefakten) | e2e |
 | K-RULER-01/02 | Linjalen ritar hela och korta raka streck, låser drag till kanten, flyttas, roteras med vred och två fingrar | e2e + enhet |
-| K-LSEL-01 | Lasso-markering flyttar och tar bort drag, Ångra tar tillbaka | e2e |
-| K-LASSO-01 | Lasso-frågan skickar fokus och vilka regioner som är inringade, och pennan väljs igen | e2e + enhet |
+| K-LSEL-01 | Lassot flyttar drag, Radera i raden tar bort dem, Ångra tar tillbaka | e2e |
+| K-LASSO-01 | Lasso → ? skickar fokus och vilka regioner som är inringade, och pennan väljs igen | e2e + enhet |
+| K-LASSO-02 | Lasso → Skriv en fråga skickar frågan med; raden ligger inne på skärmen även vid högerkanten; Säg en fråga saknas utan Google | e2e + enhet |
 | K-ROT-01 | Rotera vrider skärmen eller visar kortkommandot | e2e |
 | K-FS-01 | Helskärm-knappen slår på och av helskärm | e2e |
 | K-EDIT-01 | Sudd och ångra fungerar | e2e |
@@ -194,7 +194,7 @@ Skriptet kontrollerar att inget i `forbidden` står i tipset och kontrollerar an
 
 ## Idéer framåt
 
-Se också *Att göra* i [DESIGNPRINCIPER.md](DESIGNPRINCIPER.md): kompakt filformat med tid för explanogram, text och LaTeX i blocket, en generell lasso med egen meny, röstinmatning och export till InkML.
+Se också *Att göra* i [DESIGNPRINCIPER.md](DESIGNPRINCIPER.md): kompakt filformat med tid för explanogram, text och LaTeX i blocket, fler val vid markeringen och export till InkML.
 
 - En andra kontroll av varje tips ("avslöjar det svaret?") innan det visas.
 - Rutat eller linjerat papper som bakgrund.

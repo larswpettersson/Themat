@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useStore } from "../store";
-import { GESTURES, MORE, TOOLS, type ToolHelp } from "./toolHelp";
+import { GESTURES, MORE, SELECTION, TOOLS, type ToolHelp } from "./toolHelp";
 
 function Rows({ items }: { items: ToolHelp[] }) {
   return (
@@ -45,6 +45,8 @@ export function HelpDialog() {
         <Rows items={Object.values(TOOLS)} />
         <h3>Under Mer (⋯)</h3>
         <Rows items={Object.values(MORE)} />
+        <h3>När du har ringat in något med lassot</h3>
+        <Rows items={Object.values(SELECTION)} />
         <h3>Med fingrar och penna</h3>
         <ul className="help-list gestures">
           {GESTURES.map((g) => (

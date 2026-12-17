@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { placeBar, selectionBounds } from "./selection";
+import { askInstruction } from "./tutor/prompt";
+import { dragZoom, fitZoom } from "./zoom";
+import type { El } from "./types";
+
+const view = { left: 0, top: 50, right: 1000, bottom: 700 };
+const bar = { w: 240, h: 52 };
+
+describe("raden under markeringen", () => {
+  it("ligger centrerad under rutan", () => {
+    const p = placeBar({ left: 400, right: 600, top: 200, bottom: 300 }, bar, view);
+    expect(p).toEqual({ left: 380, top: 308 });
+  });
+  it("flyttas in från högerkanten", () => {
+    const p = placeBar({ left: 900, right: 1100, top: 200, bottom: 300 }, bar, view);
+    expect(p.left + bar.w).toBeLessThanOrEqual(view.right - 8);
+  });
+  it("flyttas in från vänsterkanten", () => {
+    const p = placeBar({ left: -100, right: 50, top: 200, bottom: 300 }, bar, view);
+    expect(p.left).toBe(8);
+  });
+  it("hamnar ovanför när det inte finns plats under", () => {
+    const p = placeBar({ left: 400, right: 600, top: 500, bottom: 680 }, bar, view);
+    expect(p.top).toBe(500 - 52 - 8);
+  });
+  it("hamnar inne på skärmen när rutan fyller allt", () => {
+    const p = placeBar({ left: 0, right: 1000, top: 0, bottom: 2000 }, bar, view);
+    expect(p.top).toBeGreaterThanOrEqual(view.top);
+    expect(p.top + bar.h).toBeLessThanOrEqual(view.bottom);
+  });
+});
+
+describe("rutan runt det inringade", () => {
+  const stroke = {
+    type: "stroke",
+    id: "a",
+    bbox: { x: 10, y: 20, w: 30, h: 40 },
+  } as unknown as El;
+  it("använder de markerade dragen", () => {
+    expect(selectionBounds([stroke], { pageIndex: 0, ids: ["a"], points: [], seq: 1 })).toEqual(stroke.type === "stroke" ? stroke.bbox : null);
+  });
+  it("använder inringningen när inget drag är markerat", () => {
+    const b = selectionBounds([stroke], { pageIndex: 0, ids: [], points: [[100, 100], [200, 100], [150, 180]], seq: 1 });
+    expect(b).toMatchObject({ x: 100, y: 100, w: 100, h: 80 });
+  });
+});
+
+describe("zoom", () => {
+  it("dubbeltryck och dra: nedåt zoomar in, uppåt ut, inom 100–400 %", () => {
+    expect(dragZoom(1, 200)).toBeCloseTo(2);
+    expect(dragZoom(2, -200)).toBeCloseTo(1);
+    expect(dragZoom(1, -500)).toBe(1);
+    expect(dragZoom(1, 5000)).toBe(4);
+  });
+  it("anpassa: en liten ruta fyller skärmen, en stor ger 100 %", () => {
+    // Sidan är 794 px bred på skärmen vid 100 %.
+    expect(fitZoom({ x: 0, y: 0, w: 397, h: 100 }, { w: 794, h: 700 }, 794)).toBeCloseTo(1.7);
+    expect(fitZoom({ x: 0, y: 0, w: 794, h: 1123 }, { w: 794, h: 700 }, 794)).toBe(1);
+    expect(fitZoom({ x: 0, y: 0, w: 10, h: 10 }, { w: 794, h: 700 }, 794)).toBe(4);
+  });
+});
+
+describe("fråga om det inringade", () => {
+  it("tar med elevens fråga, men inte när den är tom", () => {
+    expect(askInstruction(true, "Varför blir det minus?")).toContain('"""Varför blir det minus?"""');
+    expect(askInstruction(true, "  ")).not.toContain("Elevens fråga");
+    expect(askInstruction(false)).toBe("Titta på sidan och skriv din anteckning.");
+  });
+});

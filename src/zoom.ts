@@ -1,16 +1,7 @@
+import { useEffect, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { useStore } from "./store";
-
-/** Delat läge mellan sidorna och zoomgesten. */
-export const gestures = {
-  /** Två fingrar nyper just nu: sidorna ska inte rita eller scrolla. */
-  pinching: false,
-  /** Antal fingrar på linjalen: då är två fingrar en linjalgest, inte zoom. */
-  rulerFingers: 0,
-};
-
-/** Händelse som sidorna lyssnar på: avbryt det som första fingret påbörjade. */
-export const PINCH_EVENT = "themat:pinch";
+import { useStore, ZOOM_MAX } from "./store";
+import { PAGE_H, PAGE_W, type Box } from "./types";
 
 export const pagesEl = (): HTMLElement | null => document.querySelector<HTMLElement>("main.pages");
 
@@ -59,4 +50,54 @@ export function zoomAt(z: number, x?: number, y?: number) {
   const px = x ?? (mr ? (Math.max(mr.left, 0) + Math.min(mr.right, window.innerWidth)) / 2 : window.innerWidth / 2);
   const py = y ?? (top + window.innerHeight) / 2;
   zoomAnchored(z, anchorAt(px, py), px, py);
+}
+
+/** Dubbeltryck och dra (som i kartappar): nedåt zoomar in, uppåt ut. dy i skärmpixlar. */
+export function dragZoom(start: number, dy: number): number {
+  return Math.min(ZOOM_MAX, Math.max(1, start * 2 ** (dy / 200)));
+}
+
+/** Zoom som får rutan (i sidpixlar) att fylla den synliga ytan, med lite marginal. */
+export function fitZoom(box: Box, view: { w: number; h: number }, pageW1: number): number {
+  // pageW1: sidans bredd på skärmen vid zoom 1.
+  const s1 = pageW1 / PAGE_W;
+  const margin = 0.85;
+  const z = Math.min((view.w * margin) / Math.max(box.w * s1, 1), (view.h * margin) / Math.max(box.h * s1, 1));
+  return Math.min(ZOOM_MAX, Math.max(1, z));
+}
+
+/** Zooma till en ruta på sidan pageIndex och lägg rutans mitt mitt i det synliga. Utan z: anpassa. */
+export function zoomToBox(pageIndex: number, box: Box, z?: number) {
+  const main = pagesEl();
+  const page = document.querySelector(`svg.page[data-page-index="${pageIndex}"]`);
+  if (!main || !page) return;
+  const mr = main.getBoundingClientRect();
+  const view = {
+    left: Math.max(mr.left, 0),
+    right: Math.min(mr.right, window.innerWidth),
+    top: Math.max(mr.top, 0),
+    bottom: window.innerHeight,
+  };
+  const w = view.right - view.left;
+  const h = view.bottom - view.top;
+  const pageW1 = page.getBoundingClientRect().width / useStore.getState().zoom;
+  const target = z ?? fitZoom(box, { w, h }, pageW1);
+  const anchor = { page, fx: (box.x + box.w / 2) / PAGE_W, fy: (box.y + box.h / 2) / PAGE_H };
+  zoomAnchored(target, anchor, (view.left + view.right) / 2, (view.top + view.bottom) / 2);
+}
+
+/** Ctrl + hjul (och nyp på Chromebookens styrplatta) zoomar kring muspekaren. */
+export function useWheelZoom(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+  useEffect(() => {
+    const main = ref.current;
+    if (!main || !enabled) return;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const z = useStore.getState().zoom * Math.exp(-e.deltaY * 0.01);
+      zoomAnchored(z, anchorAt(e.clientX, e.clientY), e.clientX, e.clientY);
+    };
+    main.addEventListener("wheel", wheel, { passive: false });
+    return () => main.removeEventListener("wheel", wheel);
+  }, [ref, enabled]);
 }

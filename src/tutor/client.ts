@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { Page } from "../types";
 import { buildContext } from "./context";
-import { EFFORT, MODEL, SYSTEM_PROMPT, type Effort, TutorReplySchema, type TutorReply } from "./prompt";
+import { EFFORT, MODEL, askInstruction, SYSTEM_PROMPT, type Effort, TutorReplySchema, type TutorReply } from "./prompt";
 import { snapshot } from "./snapshot";
 import { EXPLAIN_PROMPT, ExplainReplySchema, explainContext } from "../explain/prompt";
 import { stepsFromRegions } from "../explain/order";
@@ -31,7 +31,7 @@ function dataUrlParts(dataUrl: string): { media: "image/jpeg" | "image/png" | "i
  */
 export async function askTutor(
   page: Page,
-  opts: { apiKey: string; lastAskAt: number; lasso?: [number, number][]; effort?: Effort },
+  opts: { apiKey: string; lastAskAt: number; lasso?: [number, number][]; question?: string; effort?: Effort },
 ): Promise<TutorResult> {
   const t0 = performance.now();
   const snap = await snapshot(page, opts.lasso);
@@ -57,9 +57,7 @@ export async function askTutor(
     text:
       `Sidans innehåll (koordinater i pixlar i ${overview ? "utsnittet" : "sidbilden"}, ${main.w}×${main.h}):\n` +
       JSON.stringify(context) +
-      (opts.lasso
-        ? "\n\nEleven har ringat in ett område med orange streckad linje (focus) och frågar om just det. Svara bara om det som är innanför."
-        : "\n\nTitta på sidan och skriv din anteckning."),
+      "\n\n" + askInstruction(!!opts.lasso, opts.question),
   });
   const t1 = performance.now();
 
