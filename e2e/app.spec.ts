@@ -961,3 +961,24 @@ test("K-FORMAT-02: suddade drag finns kvar i filen med tidpunkt, och Ångra tar 
   await page.getByRole("button", { name: "Ångra" }).click();
   await expect(strokes).toHaveCount(1);
 });
+
+test("K-PIE-04: snabbmenyn har 8 val på fasta väderstreck", async ({ page }) => {
+  const box = await boxOf(page.getByTestId("page").first());
+  const cx = box.x + 400;
+  const cy = box.y + 400;
+  await page.mouse.click(cx, cy, { button: "right" });
+  const menu = page.getByRole("menu", { name: "Snabbmeny" });
+  await expect(menu.getByRole("menuitem")).toHaveCount(8);
+  const ring = await boxOf(menu.locator(".pie-ring"));
+  const mx = ring.x + ring.width / 2;
+  const my = ring.y + ring.height / 2;
+  const compass = ["Penna Svart", "Penna Röd", "Gör om", "Fråga om markering", "Sudd", "Markera med lasso", "Ångra", "Penna Blå"];
+  for (const [i, name] of compass.entries()) {
+    const b = await boxOf(menu.getByRole("menuitem", { name, exact: true }));
+    const deg = ((Math.atan2(b.x + b.width / 2 - mx, -(b.y + b.height / 2 - my)) * 180) / Math.PI + 360) % 360;
+    const off = Math.abs(((deg - i * 45 + 540) % 360) - 180);
+    expect(off, `${name} ska ligga på ${i * 45}°`).toBeLessThan(10);
+  }
+  for (const name of ["Markera", "Linjal"]) await expect(menu.getByRole("menuitem", { name, exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+});

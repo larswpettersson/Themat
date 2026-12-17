@@ -38,7 +38,7 @@ Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DE
 | Markera med lasso | Ring in dina drag (och uppgiftsbilder) för att flytta dem, eller ta bort dem med × eller Delete. |
 | Ångra / Gör om | Ctrl+Z och Ctrl+Shift+Z (eller Ctrl+Y). |
 | Linjal | Lägger fram en linjal (cm och mm) som går ut till sidans kanter. Flytta den med ett finger, rotera med två (eller med vredet/mushjulet); den fastnar vid 0°, 45° och 90°. Börja ett drag nära kanten så blir strecket rakt längs den. **Hel linje** ritar ett streck från kant till kant, **Kort linje** lägger ett streck med två handtag som du flyttar och drar ut, sedan **Rita**. Strecken är vanliga drag (Ångra och Sudd fungerar). |
-| Snabbmeny | Långt tryck med pennan (Chromebook), ett finger som hålls still (iPad), pennans knapp eller högerklick öppnar en cirkelmeny med färgerna, sudd, markera, lasso-markering, lasso-fråga, linjal, ångra och gör om. Färgerna i snabbmenyn är genvägar: de väljer pennan i den färgen. Dra mot ett val och lyft pennan, eller tryck på valet. |
+| Snabbmeny | Långt tryck med pennan (Chromebook), ett finger som hålls still (iPad), pennans knapp eller högerklick öppnar en cirkelmeny med 8 fasta platser som väderstreck: pennorna svart (upp), röd (snett upp till höger) och blå (snett upp till vänster), **Ångra** till vänster, **Gör om** till höger, **Sudd** nedåt, **Markera med lasso** snett ned till vänster och **Fråga om markering** snett ned till höger. Pennorna väljer pennan i den färgen. Dra mot ett val och lyft pennan, eller tryck på valet. |
 | Bläddra (under Mer) | Scrolla med fingret. Mushjul och styrplatta fungerar alltid. När en penna (stylus) har använts scrollar fingret även i pennläget, medan pennan skriver. |
 | Infoga uppgift / Ctrl+V / dra in | Lägger in en bild på uppgiften. Du beskär den först. Bilden är låst, så du kan skriva rakt på den. |
 | Infoga uppgift → Ta foto | Öppnar kameran i appen. *Byt kamera* växlar mellan fram- och bakkamera. Tillåt kameran i webbläsaren första gången. |
@@ -148,6 +148,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-SET-02 | Valet Snabb/Mellan/Noggrann skickas som effort | e2e |
 | K-EDIT-02 | Gör om tar tillbaka det som ångrats | e2e |
 | K-PIE-01 | Snabbmenyn öppnas med högerklick/långt tryck, väljer med en gest eller ett tryck, Esc stänger | e2e |
+| K-PIE-04 | Snabbmenyn har exakt 8 val på fasta väderstreck (designprincip 6) | e2e |
 | K-PIE-03 | På iPad öppnar ett stilla finger snabbmenyn; en penna som står still mitt i skrivandet gör det inte | e2e |
 | K-TOUCH-01 | Sidan tar själv emot beröring så att iOS gester (Scribble, långt tryck) inte tappar snabba streck; knappar i sidan och Bläddra fungerar | e2e |
 | K-TOOLBAR-01 | Verktygsraden ryms på en rad i 1366×768, samma knappar syns med alla verktyg och inget flyttas när en meny fälls ut (alla fyra versionerna) | e2e |

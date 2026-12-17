@@ -1,5 +1,4 @@
-import { Eraser, LassoSelect, MousePointer2, Redo2, Ruler, Undo2 } from "lucide-react";
-import { toggleRulerOnActivePage } from "./rulerToggle";
+import { Eraser, LassoSelect, Redo2, Undo2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useStore } from "../store";
 import { PEN_COLORS } from "../penColors";
@@ -11,6 +10,8 @@ import { LassoAsk } from "./icons";
 
 const R = 88; // radie till mitten av valen
 const ITEM = 48;
+/** Alltid åtta platser, även om ett val saknas. */
+const SLOTS = 8;
 const DEAD = 28; // inom den radien väljs inget
 const OUTER = R + ITEM; // utanför: stäng utan val
 
@@ -36,23 +37,23 @@ function Pie({ x, y }: { x: number; y: number }) {
   const cx = Math.min(Math.max(x, OUTER), window.innerWidth - OUTER);
   const cy = Math.min(Math.max(y, OUTER), window.innerHeight - OUTER);
 
-  const items: Item[] = [
-    ...PEN_COLORS.map((p) => ({
+  const pen = (label: string): Item => {
+    const p = PEN_COLORS.find((c) => c.label === label)!;
+    return {
       key: p.color,
       label: `Penna ${p.label}`,
       content: <span className="pie-swatch" style={{ background: p.color }} />,
       active: s.tool === "pen" && s.penColor === p.color,
       run: () => s.setPen(p.color),
-    })),
-    { key: "eraser", label: "Sudd", content: <Eraser size={22} />, active: s.tool === "eraser", run: () => s.setTool("eraser") },
-    { key: "select", label: "Markera", content: <MousePointer2 size={22} />, active: s.tool === "select", run: () => s.setTool("select") },
-    {
-      key: "lassoSelect",
-      label: "Markera med lasso",
-      content: <LassoSelect size={22} />,
-      active: s.tool === "lassoSelect",
-      run: () => s.setTool("lassoSelect"),
-    },
+    };
+  };
+  // Åtta fasta platser som väderstreck, medurs från norr (designprincip 6):
+  // pennorna upptill, Ångra till vänster (bakåt), Gör om till höger (framåt),
+  // Sudd nedåt, lasso och fråga snett nedåt. En plats betyder alltid samma sak.
+  const items: Item[] = [
+    pen("Svart"), // N
+    pen("Röd"), // NO
+    { key: "redo", label: "Gör om", content: <Redo2 size={22} />, active: false, disabled: s.future.length === 0, run: s.redo }, // O
     {
       key: "lasso",
       label: "Fråga om markering",
@@ -60,12 +61,19 @@ function Pie({ x, y }: { x: number; y: number }) {
       active: s.tool === "lasso",
       disabled: s.tutor.kind === "thinking",
       run: () => s.setTool("lasso"),
-    },
-    { key: "ruler", label: "Linjal", content: <Ruler size={22} />, active: !!s.ruler, run: toggleRulerOnActivePage },
-    { key: "redo", label: "Gör om", content: <Redo2 size={22} />, active: false, disabled: s.future.length === 0, run: s.redo },
-    { key: "undo", label: "Ångra", content: <Undo2 size={22} />, active: false, disabled: s.history.length === 0, run: s.undo },
+    }, // SO
+    { key: "eraser", label: "Sudd", content: <Eraser size={22} />, active: s.tool === "eraser", run: () => s.setTool("eraser") }, // S
+    {
+      key: "lassoSelect",
+      label: "Markera med lasso",
+      content: <LassoSelect size={22} />,
+      active: s.tool === "lassoSelect",
+      run: () => s.setTool("lassoSelect"),
+    }, // SV
+    { key: "undo", label: "Ångra", content: <Undo2 size={22} />, active: false, disabled: s.history.length === 0, run: s.undo }, // V
+    pen("Blå"), // NV
   ];
-  const n = items.length;
+  const n = SLOTS;
   const angleOf = (i: number) => (i / n) * Math.PI * 2; // 0 = rakt upp, medurs
 
   const sectorAt = (px: number, py: number): number | null | "outside" => {
@@ -83,7 +91,7 @@ function Pie({ x, y }: { x: number; y: number }) {
     const choose = (i: number) => {
       const it = items[i];
       close();
-      if (!it.disabled) it.run();
+      if (it && !it.disabled) it.run();
     };
     const onMove = (e: PointerEvent) => {
       const sec = sectorAt(e.clientX, e.clientY);

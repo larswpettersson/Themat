@@ -171,7 +171,7 @@ export const MORE = {
 
 export const GESTURES: { what: string; how: string }[] = [
   { what: "Zooma", how: "Nyp med två fingrar på sidan, eller Ctrl + hjul. Tryck på procenten för 100 %." },
-  { what: "Snabbmeny", how: "Håll ett finger still på sidan, högerklicka, eller tryck med pennans knapp." },
+  { what: "Snabbmeny", how: "Håll ett finger still på sidan, högerklicka, eller tryck med pennans knapp. Pennorna ligger upptill, Ångra till vänster, Gör om till höger och Sudd nedåt." },
   { what: "Linjalen", how: "Flytta med ett finger, vrid med två. Med musen: hjulet vrider." },
   { what: "Scrolla", how: "När du har skrivit med pennan scrollar fingret sidan. Pennan skriver alltid." },
 ];

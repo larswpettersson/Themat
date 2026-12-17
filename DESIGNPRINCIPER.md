@@ -34,7 +34,15 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Snabbmenyn har **högst 8 platser**, placerade **symmetriskt** som väderstreck. Det gör att handen lär sig var valen finns (proprioception, muskelminne) och kan välja med en gest utan att titta. Forskning om cirkelmenyer (marking menus) visar att 8 riktningar är gränsen för säkra val.
 - En plats betyder **alltid samma sak**. Valen byter inte plats beroende på läge eller historik.
 - Färgplatser är därför **fasta favoriter** som eleven själv väljer, inte "senast använda". Senast använda flyttar runt färgerna, och då kan handen inte lära sig dem.
-- *Nuläge:* snabbmenyn har 10 val (3 färger och 7 verktyg). Den ska ner till 8 (se Att göra).
+- Platserna (medurs från norr):
+
+  |  |  |  |
+  |:-:|:-:|:-:|
+  | Penna blå | **Penna svart** | Penna röd |
+  | **Ångra** | · | **Gör om** |
+  | Markera med lasso | **Sudd** | Fråga om markering |
+
+  Pennorna upptill för att skriva, bakåt till vänster och framåt till höger, och rätta nedåt. Markera och Linjal finns i verktygsraden.
 
 ## 7. Handledaren ger aldrig svaret
 - Den ställer sokratiska frågor och ger ledtrådar, en eller två korta anteckningar åt gången.
@@ -69,4 +77,4 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
   - När något är inringat visas en meny för markeringen, med högst 8 symmetriska platser: fråga handledaren, tala in en fråga, förklara, radera, flytta, kopiera och färg.
   - Den ersätter den separata knappen *Fråga om markering*.
 - **Röstinmatning.** Tala in en fråga, som sparas som text. Beslut om versionen utan Google (talet blir text hos Google eller Apple) tas senare.
-- **Snabbmenyn till 8 platser:** 3 fasta färgfavoriter och 5 verktyg, och en färgväljare med RGB/HSV för favoriterna.
+- **Egna färgfavoriter:** de tre pennplatserna i snabbmenyn och färgmenyn blir favoriter som eleven väljer själv, med en färgväljare (RGB/HSV). Platserna ligger kvar.
