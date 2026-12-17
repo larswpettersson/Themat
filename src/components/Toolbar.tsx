@@ -12,7 +12,6 @@ import { Popover } from "./Popover";
 import { MORE, TOOLS, type ToolHelp } from "./toolHelp";
 import { useStore } from "../store";
 import { zoomAt } from "../zoom";
-import { PIE_OUTER } from "./PieMenu";
 import type { Tool } from "../types";
 
 /**
@@ -30,7 +29,7 @@ function IconButton({
   t: ToolHelp;
   icon?: IconType;
   label?: string;
-  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  onClick: () => void;
   active?: boolean;
   disabled?: boolean;
 }) {
@@ -208,16 +207,6 @@ export function Toolbar() {
           ))}
       </select>
       <Sep />
-      <IconButton
-        t={TOOLS.pie}
-        active={s.pie !== null}
-        onClick={(e) => {
-          // Under verktygsraden, så att menyn inte täcker knappen eller raden.
-          const r = e.currentTarget.getBoundingClientRect();
-          const bar = e.currentTarget.closest(".toolbar")?.getBoundingClientRect() ?? r;
-          s.openPie(r.left + r.width / 2, bar.bottom + PIE_OUTER + 8);
-        }}
-      />
       <ToolButton tool="pen" t={TOOLS.pen} />
       <ColorButton />
       <SizeButton />

@@ -1,6 +1,5 @@
 import {
   BookOpen,
-  CircleDot,
   CircleHelp,
   CloudDownload,
   Ellipsis,
@@ -52,12 +51,6 @@ export interface ToolHelp {
 
 export const TOOLS = {
   block: { label: "Välj block", icon: BookOpen, tip: "Välj block", help: "Byt mellan dina block (anteckningsböcker)." },
-  pie: {
-    label: "Snabbmeny",
-    icon: CircleDot,
-    tip: "Snabbmenyn: pennor, ångra, sudd, lasso, zoom",
-    help: "Öppnar snabbmenyn med 8 val. Den öppnas också med långt tryck med pennan (Chromebook), ett finger som hålls still, pennans knapp eller högerklick.",
-  },
   pen: { label: "Penna", icon: Pen, tip: "Penna", help: "Skriv och rita med vald färg och tjocklek." },
   color: {
     label: "Färg",
@@ -182,7 +175,7 @@ export const MORE = {
 
 export const GESTURES: { what: string; how: string }[] = [
   { what: "Zooma", how: "Ring in med lassot och välj Zooma. Eller tryck två gånger med fingret, håll kvar och dra nedåt (in) eller uppåt (ut). Ctrl + hjul fungerar också. Zoom 100 % finns i snabbmenyn och verktygsraden." },
-  { what: "Snabbmeny", how: "Håll ett finger still på sidan, högerklicka, eller tryck med pennans knapp. Pennorna ligger upptill, Ångra till vänster, Gör om till höger, Sudd nedåt, Lasso snett nedåt vänster och Zoom 100 % snett nedåt höger." },
+  { what: "Snabbmeny", how: "Håll inne pennans knapp: menyn syns där pennan är, välj genom att föra pennan mot ett val och släppa knappen, och menyn försvinner när du släpper. Håll ett finger still på sidan eller högerklicka för en meny som står kvar. Pennorna ligger upptill, Ångra till vänster, Gör om till höger, Sudd nedåt, Lasso snett nedåt vänster och Zoom 100 % snett nedåt höger." },
   { what: "Linjalen", how: "Flytta med ett finger, vrid med två. Med musen: hjulet vrider." },
   { what: "Scrolla", how: "När du har skrivit med pennan scrollar fingret sidan. Pennan skriver alltid." },
 ];

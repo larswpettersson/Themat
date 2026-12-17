@@ -57,6 +57,8 @@ export interface Selection {
 }
 
 let selectionSeq = 0;
+/** När en meny som hölls med pennans knapp stängdes. */
+let lastHoldClose = 0;
 
 /** Störst tillåtna zoom (400 %). */
 export const ZOOM_MAX = 4;
@@ -107,7 +109,7 @@ interface State {
   /** Det som ringats in med lassot: markerade element och själva inringningen. */
   selection: Selection | null;
   /** Snabbmenyn (cirkelmeny) vid långt tryck eller högerklick, i skärmkoordinater. */
-  pie: { x: number; y: number } | null;
+  pie: { x: number; y: number; hold?: boolean } | null;
   /** Linjalen, om den ligger framme. */
   ruler: Ruler | null;
 
@@ -174,7 +176,8 @@ interface State {
   moveSelection(dx: number, dy: number): void;
   deleteSelection(): void;
   clearSelection(): void;
-  openPie(x: number, y: number): void;
+  /** hold: menyn syns bara så länge pennans knapp hålls inne. */
+  openPie(x: number, y: number, hold?: boolean): void;
   /** Lägg fram linjalen på sidan (mitt i det som syns), eller ta bort den. */
   toggleRuler(pageIndex: number, cy: number): void;
   moveRuler(r: Partial<Ruler>): void;
@@ -534,7 +537,13 @@ export const useStore = create<State>()((set, get) => ({
   },
   doneWithLasso: () =>
     set((s) => ({ selection: null, tool: s.tool === "lassoSelect" ? s.prevTool : s.tool })),
-  openPie: (x, y) => set({ pie: { x, y } }),
+  openPie: (x, y, hold = false) => {
+    if (get().pie?.hold) return;
+    // Chromebook skickar ibland högerklick först när pennans knapp släpps:
+    // då ska menyn inte komma tillbaka.
+    if (!hold && Date.now() - lastHoldClose < 800) return;
+    set({ pie: { x, y, hold } });
+  },
 
   toggleRuler(pageIndex, cy) {
     const r = get().ruler;
@@ -565,7 +574,10 @@ export const useStore = create<State>()((set, get) => ({
     if (Math.abs(b - a) < 2) return;
     get().addStroke(ruler.pageIndex, edgeStroke(ruler, a, b, edgeOffset(penSize)), true);
   },
-  closePie: () => set({ pie: null }),
+  closePie: () => {
+    if (get().pie?.hold) lastHoldClose = Date.now();
+    set({ pie: null });
+  },
 
   // Motsvarar tldraws "beforeCreate"-krok: elevens drag kan bara skapas här,
   // och får alltid author "student".

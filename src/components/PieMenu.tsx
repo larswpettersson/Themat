@@ -14,8 +14,6 @@ const ITEM = 48;
 const SLOTS = 8;
 const DEAD = 28; // inom den radien väljs inget
 const OUTER = R + ITEM; // utanför: stäng utan val
-/** Menyns yttre radie, för den som vill lägga den bredvid något. */
-export const PIE_OUTER = OUTER;
 
 interface Item {
   key: string;
@@ -28,11 +26,24 @@ interface Item {
 
 export function PieMenu() {
   const pie = useStore((s) => s.pie);
+  // Pennans knapp hålls inne (även när pennan bara hovrar): menyn där pennan är.
+  useEffect(() => {
+    const onPen = (e: PointerEvent) => {
+      if (e.pointerType !== "pen" || !(e.buttons & 2) || useStore.getState().pie) return;
+      useStore.getState().openPie(e.clientX, e.clientY, true);
+    };
+    window.addEventListener("pointerdown", onPen, true);
+    window.addEventListener("pointermove", onPen, true);
+    return () => {
+      window.removeEventListener("pointerdown", onPen, true);
+      window.removeEventListener("pointermove", onPen, true);
+    };
+  }, []);
   if (!pie) return null;
-  return <Pie x={pie.x} y={pie.y} />;
+  return <Pie x={pie.x} y={pie.y} hold={!!pie.hold} />;
 }
 
-function Pie({ x, y }: { x: number; y: number }) {
+function Pie({ x, y, hold }: { x: number; y: number; hold: boolean }) {
   const s = useStore();
   const [hot, setHot] = useState<number | null>(null);
   // Håll menyn på skärmen.
@@ -95,11 +106,21 @@ function Pie({ x, y }: { x: number; y: number }) {
       close();
       if (it && !it.disabled) it.run();
     };
+    /** Pennans knapp släpps: välj det pennan pekar på, annars stäng. */
+    const release = (e: PointerEvent) => {
+      const sec = sectorAt(e.clientX, e.clientY);
+      if (typeof sec === "number") choose(sec);
+      else close();
+    };
     const onMove = (e: PointerEvent) => {
       const sec = sectorAt(e.clientX, e.clientY);
       setHot(typeof sec === "number" ? sec : null);
+      if (hold && e.pointerType === "pen" && !(e.buttons & 2)) release(e);
+      // Pennans spets mot skärmen medan knappen hålls: välj det den pekar på.
+      else if (hold && e.pointerType === "pen" && e.buttons & 1 && typeof sec === "number") choose(sec);
     };
     const onUp = (e: PointerEvent) => {
+      if (hold && e.pointerType === "pen") return release(e);
       const sec = sectorAt(e.clientX, e.clientY);
       if (sec === "outside") close();
       else if (sec !== null) choose(sec);

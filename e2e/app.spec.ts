@@ -1066,25 +1066,61 @@ test("K-PIE-04: snabbmenyn har 8 val på fasta väderstreck", async ({ page }) =
   await page.keyboard.press("Escape");
 });
 
-test("K-PIE-05: knappen Snabbmeny öppnar menyn med 8 val", async ({ page }) => {
-  const btn = page.getByRole("button", { name: "Snabbmeny", exact: true });
-  await btn.click();
+test("K-PIE-05: med pennans knapp inne syns menyn där pennan hovrar, och försvinner när knappen släpps", async ({ page }) => {
+  const box = await boxOf(page.getByTestId("page").first());
+  const pen = (type: string, x: number, y: number, buttons: number) =>
+    page.evaluate(
+      ([type, x, y, buttons]) => {
+        const target = document.elementFromPoint(x as number, y as number) ?? document.body;
+        target.dispatchEvent(
+          new PointerEvent(type as string, {
+            pointerType: "pen",
+            pointerId: 7,
+            clientX: x as number,
+            clientY: y as number,
+            buttons: buttons as number,
+            button: type === "pointermove" ? -1 : 2,
+            bubbles: true,
+          }),
+        );
+      },
+      [type, x, y, buttons] as const,
+    );
   const menu = page.getByRole("menu", { name: "Snabbmeny" });
+  const cx = box.x + 400;
+  const cy = box.y + 400;
+
+  // Pennan hovrar och knappen trycks in: menyn kommer där pennan är.
+  await pen("pointermove", cx, cy, 0);
+  await expect(menu).toHaveCount(0);
+  await pen("pointerdown", cx, cy, 2);
   await expect(menu.getByRole("menuitem")).toHaveCount(8);
-  await expect(btn).toHaveAttribute("aria-pressed", "true");
   const ring = await boxOf(menu.locator(".pie-ring"));
-  const vp = page.viewportSize()!;
-  expect(ring.x).toBeGreaterThanOrEqual(0);
-  expect(ring.y).toBeGreaterThanOrEqual(0);
-  expect(ring.x + ring.width).toBeLessThanOrEqual(vp.width);
-  expect(ring.y + ring.height).toBeLessThanOrEqual(vp.height);
-  // Menyn ligger under verktygsraden och täcker inte knappen.
-  const bar = await boxOf(page.locator("header.toolbar"));
-  expect(ring.y).toBeGreaterThanOrEqual(bar.y + bar.height);
-  await menu.getByRole("menuitem", { name: "Sudd", exact: true }).click();
+  expect(Math.abs(ring.x + ring.width / 2 - cx)).toBeLessThan(2);
+  expect(Math.abs(ring.y + ring.height / 2 - cy)).toBeLessThan(2);
+
+  // Knappen släpps mitt i menyn: den försvinner, och inget väljs.
+  await pen("pointerup", cx, cy, 0);
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Penna", exact: true })).toHaveAttribute("aria-pressed", "true");
+  // Ett sent högerklick (Chromebook) får inte ta fram menyn igen.
+  await page.mouse.click(cx, cy, { button: "right" });
+  await expect(menu).toHaveCount(0);
+  await page.waitForTimeout(900);
+
+  // Håll knappen, för pennan nedåt mot Sudd och släpp: Sudd väljs.
+  await pen("pointerdown", cx, cy, 2);
+  await expect(menu).toBeVisible();
+  const sudd = await boxOf(menu.getByRole("menuitem", { name: "Sudd", exact: true }));
+  const sx = sudd.x + sudd.width / 2;
+  const sy = sudd.y + sudd.height / 2;
+  await pen("pointermove", sx, sy, 2);
+  await pen("pointermove", sx, sy, 0);
   await expect(menu).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Sudd", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(btn).toHaveAttribute("aria-pressed", "false");
+
+  // Ingen knapp för snabbmenyn i verktygsraden.
+  await expect(page.getByRole("button", { name: "Snabbmeny", exact: true })).toHaveCount(0);
 });
 
 /** Uppspelningen spelas klart i den väntade ordningen (dragens id), och alla drag är färdigritade. */

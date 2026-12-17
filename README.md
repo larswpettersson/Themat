@@ -29,7 +29,6 @@ Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DE
 
 | Verktyg | Vad det gör |
 |---|---|
-| Snabbmeny (◎) | Längst till vänster: öppnar snabbmenyn med 8 val. Bra med Apple Pencil, eller om man inte minns gesten. |
 | Penna | Skriver med vald färg och tjocklek. Tryckkänslig med penna. När en penna har använts ritar fingrar inte längre, som skydd mot handflatan. |
 | Färg | Knappen visar vald färg. Menyn har svart, blått och rött. Att välja färg byter inte verktyg. |
 | Tjocklek | Knappen visar vald tjocklek. Menyn har tunn, mellan och tjock. |
@@ -39,7 +38,7 @@ Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DE
 | Lasso | Ring in något på sidan. Under det inringade kommer en rad: **?** (fråga handledaren om det inringade), **Skriv en fråga** (tangentbord, eller handskrift med pennan i rutan), **Säg en fråga** (inte i versionen utan Google), **Zooma** och **Radera** (eller Delete). Dra i det inringade för att flytta det. Efteråt är pennan tillbaka; Esc avbryter. |
 | Ångra / Gör om | Ctrl+Z och Ctrl+Shift+Z (eller Ctrl+Y). |
 | Linjal | Lägger fram en linjal (cm och mm) som går ut till sidans kanter. Flytta den med ett finger, rotera med två (eller med vredet/mushjulet); den fastnar vid 0°, 45° och 90°. Börja ett drag nära kanten så blir strecket rakt längs den. **Hel linje** ritar ett streck från kant till kant, **Kort linje** lägger ett streck med två handtag som du flyttar och drar ut, sedan **Rita**. Strecken är vanliga drag (Ångra och Sudd fungerar). |
-| Snabbmeny | Knappen längst till vänster, långt tryck med pennan (Chromebook), ett finger som hålls still (iPad), pennans knapp eller högerklick öppnar en cirkelmeny med 8 fasta platser som väderstreck: pennorna svart (upp), röd (snett upp till höger) och blå (snett upp till vänster), **Ångra** till vänster, **Gör om** till höger, **Sudd** nedåt, **Lasso** snett ned till vänster och **Zoom 100 %** snett ned till höger. Pennorna väljer pennan i den färgen. Dra mot ett val och lyft pennan, eller tryck på valet. |
+| Snabbmeny | **Håll inne pennans knapp:** menyn syns där pennan hovrar, så länge knappen hålls inne. För pennan mot ett val och släpp knappen för att välja; släpp i mitten för att stänga. Långt tryck med pennan (Chromebook), ett finger som hålls still (iPad) eller högerklick öppnar en meny som står kvar. Det är en cirkelmeny med 8 fasta platser som väderstreck: pennorna svart (upp), röd (snett upp till höger) och blå (snett upp till vänster), **Ångra** till vänster, **Gör om** till höger, **Sudd** nedåt, **Lasso** snett ned till vänster och **Zoom 100 %** snett ned till höger. Pennorna väljer pennan i den färgen. Dra mot ett val och lyft pennan, eller tryck på valet. |
 | Bläddra (under Mer) | Scrolla med fingret. Mushjul och styrplatta fungerar alltid. När en penna (stylus) har använts scrollar fingret även i pennläget, medan pennan skriver. |
 | Infoga uppgift / Ctrl+V / dra in | Lägger in en bild på uppgiften. Du beskär den först. Bilden är låst, så du kan skriva rakt på den. |
 | Infoga uppgift → Ta foto | Öppnar kameran i appen. *Byt kamera* växlar mellan fram- och bakkamera. Tillåt kameran i webbläsaren första gången. |
@@ -150,7 +149,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-EDIT-02 | Gör om tar tillbaka det som ångrats | e2e |
 | K-PIE-01 | Snabbmenyn öppnas med högerklick/långt tryck, väljer med en gest eller ett tryck, Esc stänger | e2e |
 | K-PIE-04 | Snabbmenyn har exakt 8 val på fasta väderstreck (designprincip 6) | e2e |
-| K-PIE-05 | Knappen Snabbmeny öppnar menyn helt på skärmen och är markerad medan den är öppen | e2e |
+| K-PIE-05 | Med pennans knapp inne syns menyn där pennan hovrar; släpp i mitten stänger, släpp på ett val väljer det, ett sent högerklick öppnar den inte igen | e2e |
 | K-PIE-03 | På iPad öppnar ett stilla finger snabbmenyn; en penna som står still mitt i skrivandet gör det inte | e2e |
 | K-TOUCH-01 | Sidan tar själv emot beröring så att iOS gester (Scribble, långt tryck) inte tappar snabba streck; knappar i sidan och Bläddra fungerar | e2e |
 | K-TOOLBAR-01 | Verktygsraden ryms på en rad i 1366×768, samma knappar syns med alla verktyg och inget flyttas när en meny fälls ut (alla fyra versionerna) | e2e |

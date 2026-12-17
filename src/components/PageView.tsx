@@ -502,7 +502,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     // Pennans knapp (eller högerknapp med penna): öppna snabbmenyn direkt.
     if (e.pointerType === "pen" && e.buttons & 2) {
       e.preventDefault();
-      s.openPie(e.clientX, e.clientY);
+      s.openPie(e.clientX, e.clientY, true);
       return;
     }
     s.setActivePage(index);
