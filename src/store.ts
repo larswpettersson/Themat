@@ -39,6 +39,8 @@ function newNotebook(title: string): Notebook {
 const INDEX_KEY = "notebooks";
 const nbKey = (id: string) => `nb:${id}`;
 const SETTINGS_KEY = "themat.settings";
+/** Störst tillåtna zoom (400 %). */
+export const ZOOM_MAX = 4;
 
 export interface Settings {
   apiKey: string;
@@ -97,6 +99,8 @@ interface State {
   lasso: Lasso | null;
   penColor: string;
   penSize: number;
+  /** Zoomnivå för sidorna: 1 = anpassad efter bredden. Sparas inte. */
+  zoom: number;
   /** Har en riktig penna använts? Då ignoreras fingrar/handflata vid ritning. */
   penSeen: boolean;
   hintsDimmed: boolean;
@@ -108,6 +112,7 @@ interface State {
   driveOpen: boolean;
   settings: Settings;
   settingsOpen: boolean;
+  helpOpen: boolean;
   pendingImage: PendingImage | null;
   cameraOpen: boolean;
   folder: FolderState;
@@ -119,7 +124,13 @@ interface State {
   deleteNotebook(): Promise<void>;
 
   setTool(t: Tool): void;
+  /** Snabbmenyns genväg: penna i en viss färg. */
   setPen(color: string): void;
+  /** Byter bara färg; verktyget är kvar. */
+  setPenColor(color: string): void;
+  /** Byter bara tjocklek; verktyget är kvar. */
+  setPenSize(size: number): void;
+  setZoom(z: number): void;
   setPenSeen(): void;
   setActivePage(i: number): void;
   select(id: string | null): void;
@@ -164,6 +175,7 @@ interface State {
   setCameraOpen(open: boolean): void;
   saveSettings(s: Settings): void;
   setSettingsOpen(open: boolean): void;
+  setHelpOpen(open: boolean): void;
   clearTutorStatus(): void;
   setNotice(n: Notice): void;
   setSaveOpen(open: boolean): void;
@@ -219,6 +231,7 @@ export const useStore = create<State>()((set, get) => ({
   lasso: null,
   penColor: "#1f2937",
   penSize: 2,
+  zoom: 1,
   penSeen: false,
   hintsDimmed: false,
   selectedId: null,
@@ -226,6 +239,7 @@ export const useStore = create<State>()((set, get) => ({
   tutor: { kind: "idle" },
   settings: loadSettings(),
   settingsOpen: false,
+  helpOpen: false,
   notice: null,
   saveOpen: false,
   driveOpen: false,
@@ -346,6 +360,12 @@ export const useStore = create<State>()((set, get) => ({
       prevTool: tool === "lasso" && s.tool !== "lasso" ? s.tool : s.prevTool,
     })),
   setPen: (penColor) => set({ penColor, tool: "pen", selectedId: null, selection: null }),
+  setPenColor: (penColor) => set({ penColor }),
+  setPenSize: (penSize) => set({ penSize }),
+  setZoom: (z) => {
+    const zoom = Math.round(Math.min(ZOOM_MAX, Math.max(1, z)) * 100) / 100;
+    if (zoom !== get().zoom) set({ zoom });
+  },
   setPenSeen: () => {
     if (!get().penSeen) set({ penSeen: true });
   },
@@ -592,6 +612,7 @@ export const useStore = create<State>()((set, get) => ({
     set({ settings, settingsOpen: false });
   },
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  setHelpOpen: (helpOpen) => set({ helpOpen }),
   clearTutorStatus: () => set({ tutor: { kind: "idle" } }),
   setNotice: (notice) => set({ notice }),
   setSaveOpen: (saveOpen) => set({ saveOpen }),

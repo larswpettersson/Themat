@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { checkCalmToolbar, checkHelpCoversAll, menuItem, moreItems } from "../e2e/helpers.ts";
 import { execSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -23,7 +24,7 @@ test("O-OFFLINE-01: filen fungerar från disken utan nätverk och sparar blocken
   await page.goto(pathToFileURL(file).href);
   const svg = page.getByTestId("page").first();
   await expect(svg).toBeVisible();
-  await expect(page.getByRole("button", { name: "Från Drive", exact: true })).toHaveCount(0);
+  expect(await moreItems(page)).not.toContain("Från Drive");
 
   // Handskriftstypsnittet finns i filen.
   expect(await page.evaluate(async () => (await document.fonts.load("20px Caveat")).length)).toBeGreaterThan(0);
@@ -40,8 +41,15 @@ test("O-OFFLINE-01: filen fungerar från disken utan nätverk och sparar blocken
   await page.reload();
   await expect(strokes).toHaveCount(1);
   // I den nedladdade filen finns ingen nedladdningslänk.
-  await page.getByRole("button", { name: "Inställningar" }).click();
+  await menuItem(page, "Inställningar");
   await expect(page.getByRole("dialog", { name: "Inställningar" })).toBeVisible();
   await expect(page.getByRole("link", { name: "ladda ner Themat.html" })).toHaveCount(0);
   expect(requests).toEqual([]);
+});
+
+test("K-TOOLBAR-01 / K-HELP-01: lugn verktygsrad på en rad, och Hjälp förklarar alla knappar", async ({ page }) => {
+  await page.goto(pathToFileURL(file).href);
+  await expect(page.getByTestId("page").first()).toBeVisible();
+  await checkCalmToolbar(page);
+  await checkHelpCoversAll(page);
 });

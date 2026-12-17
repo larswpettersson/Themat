@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { checkCalmToolbar, checkHelpCoversAll, menuItem, moreItems } from "../e2e/helpers.ts";
 
 // Webbappen utan Google: inga Google-knappar eller -inställningar, och blocken
 // sparas i en egen databas i webbläsaren.
@@ -21,16 +22,16 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("U-UI-01: inga Google-funktioner", async ({ page }) => {
-  await expect(page.getByRole("button", { name: "Från Drive", exact: true })).toHaveCount(0);
+  expect(await moreItems(page)).not.toContain("Från Drive");
 
-  await page.getByRole("button", { name: "Spara", exact: true }).click();
+  await menuItem(page, "Spara");
   const save = page.getByRole("dialog", { name: "Spara" });
   await expect(save.getByRole("button", { name: "Spara som fil" })).toBeVisible();
   await expect(save.getByRole("button", { name: /Google/ })).toHaveCount(0);
   await expect(save).not.toContainText("Google");
   await save.getByRole("button", { name: "Avbryt" }).click();
 
-  await page.getByRole("button", { name: "Inställningar" }).click();
+  await menuItem(page, "Inställningar");
   const settings = page.getByRole("dialog", { name: "Inställningar" });
   await expect(settings.getByText("Claude API-nyckel")).toBeVisible();
   await expect(settings).not.toContainText("Google");
@@ -50,4 +51,9 @@ test("U-STORE-01: blocket sparas i webbläsaren, i en egen databas", async ({ pa
   // Webbappens vanliga databas används inte.
   const names = await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
   expect(names).not.toContain("keyval-store");
+});
+
+test("K-TOOLBAR-01 / K-HELP-01: lugn verktygsrad på en rad, och Hjälp förklarar alla knappar", async ({ page }) => {
+  await checkCalmToolbar(page);
+  await checkHelpCoversAll(page);
 });

@@ -25,28 +25,33 @@ Saker att kontrollera på en skol-Chromebook:
 
 ## Så används den
 
+Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DESIGNPRINCIPER.md)). Det som används sällan ligger under **Mer (⋯)**. Musen eller pennan som vilar över en knapp visar ett tips, och **Hjälp (?)** förklarar alla knappar.
+
 | Verktyg | Vad det gör |
 |---|---|
-| ● ● ● | Penna i svart, blått eller rött. Tryckkänslig med penna. När en penna har använts ritar fingrar inte längre, som skydd mot handflatan. |
+| Penna | Skriver med vald färg och tjocklek. Tryckkänslig med penna. När en penna har använts ritar fingrar inte längre, som skydd mot handflatan. |
+| Färg | Knappen visar vald färg. Menyn har svart, blått och rött. Att välja färg byter inte verktyg. |
+| Tjocklek | Knappen visar vald tjocklek. Menyn har tunn, mellan och tjock. |
+| Zoom (100 %) | Nyp med två fingrar på sidan, eller Ctrl + hjul (nyp på styrplattan), för att zooma upp till 400 %. Ett finger scrollar då även i sidled. Tryck på procenten för att gå tillbaka till 100 %. |
 | Sudd | Tar bort hela penndrag. Påverkar aldrig uppgifter eller tips. |
-| Markera | Flytta och ändra storlek på uppgiftsbilder. Klicka på ett tips för att dämpa det, × tar bort det. |
+| Markera (under Mer) | Flytta och ändra storlek på uppgiftsbilder. Klicka på ett tips för att dämpa det, × tar bort det. |
 | Markera med lasso | Ring in dina drag (och uppgiftsbilder) för att flytta dem, eller ta bort dem med × eller Delete. |
 | Ångra / Gör om | Ctrl+Z och Ctrl+Shift+Z (eller Ctrl+Y). |
 | Linjal | Lägger fram en linjal (cm och mm) som går ut till sidans kanter. Flytta den med ett finger, rotera med två (eller med vredet/mushjulet); den fastnar vid 0°, 45° och 90°. Börja ett drag nära kanten så blir strecket rakt längs den. **Hel linje** ritar ett streck från kant till kant, **Kort linje** lägger ett streck med två handtag som du flyttar och drar ut, sedan **Rita**. Strecken är vanliga drag (Ångra och Sudd fungerar). |
-| Snabbmeny | Långt tryck med pennan (Chromebook), ett finger som hålls still (iPad), pennans knapp eller högerklick öppnar en cirkelmeny med färgerna, sudd, markera, lasso-markering, lasso-fråga, linjal, ångra och gör om. Dra mot ett val och lyft pennan, eller tryck på valet. |
-| Bläddra | Scrolla med fingret. Mushjul och styrplatta fungerar alltid. När en penna (stylus) har använts scrollar fingret även i pennläget, medan pennan skriver. |
+| Snabbmeny | Långt tryck med pennan (Chromebook), ett finger som hålls still (iPad), pennans knapp eller högerklick öppnar en cirkelmeny med färgerna, sudd, markera, lasso-markering, lasso-fråga, linjal, ångra och gör om. Färgerna i snabbmenyn är genvägar: de väljer pennan i den färgen. Dra mot ett val och lyft pennan, eller tryck på valet. |
+| Bläddra (under Mer) | Scrolla med fingret. Mushjul och styrplatta fungerar alltid. När en penna (stylus) har använts scrollar fingret även i pennläget, medan pennan skriver. |
 | Infoga uppgift / Ctrl+V / dra in | Lägger in en bild på uppgiften. Du beskär den först. Bilden är låst, så du kan skriva rakt på den. |
-| Kamera | Öppnar kameran i appen. *Byt kamera* växlar mellan fram- och bakkamera. Tillåt kameran i webbläsaren första gången. |
+| Infoga uppgift → Ta foto | Öppnar kameran i appen. *Byt kamera* växlar mellan fram- och bakkamera. Tillåt kameran i webbläsaren första gången. |
 | ✋ Fråga | Skickar sidan som syns mest (markerad med en turkos ram) till Claude. Varje penndrag har en tidsstämpel, och det som skrivits sedan förra frågan markeras som nytt, så handledaren tittar främst där. |
 | Lasso med ? | Ring in det du vill fråga om. Handledaren får se hela sidan men svarar bara om det inringade. Esc eller ett nytt tryck på lassoknappen avbryter. |
 | Dämpa tips | Visar alla tips med 30 % opacitet. Äldre tips dämpas automatiskt när nya kommer. |
-| Spara | Välj ämne och namn. Filnamnet blir `ämne_ÅÅMMDD_namn`, till exempel `matte_261214_uppgift`. **Spara som fil** sparar blocket i appens format (`.themat.json`); i Filer-rutan kan du välja Google Drive. **Spara i Google Docs** lägger ett dokument i mappen *Themat* i Drive (syns när ett Google klient-ID är inlagt). **Skriv ut / PDF** öppnar utskriftsrutan med filnamnet ifyllt, och där kan du välja *Spara på Google Drive* eller *Spara som PDF*. |
-| Från Drive | Öppnar ett block som sparats i Google Drive. Knappen syns när ett Google klient-ID är inlagt. |
-| Öppna fil | Öppnar ett block som sparats med *Spara som fil*. Det går också att dra in filen på sidan. |
-| Helskärm | Helskärm av/på. Behövs i surfplattläge, där tangentbordet är avstängt. Med tangentbord: tangenten med en ruta med hörn (ovanför 5) eller F11. |
-| Rotera | Vrider skärmen om enheten tillåter det, annars visas kortkommandot **Ctrl + Shift + ⟳** (uppdatera-tangenten). |
+| Spara (under Mer) | Välj ämne och namn. Filnamnet blir `ämne_ÅÅMMDD_namn`, till exempel `matte_261214_uppgift`. **Spara som fil** sparar blocket i appens format (`.themat.json`); i Filer-rutan kan du välja Google Drive. **Spara i Google Docs** lägger ett dokument i mappen *Themat* i Drive (syns när ett Google klient-ID är inlagt). **Skriv ut / PDF** öppnar utskriftsrutan med filnamnet ifyllt, och där kan du välja *Spara på Google Drive* eller *Spara som PDF*. |
+| Från Drive (under Mer) | Öppnar ett block som sparats i Google Drive. Knappen syns när ett Google klient-ID är inlagt. |
+| Öppna fil (under Mer) | Öppnar ett block som sparats med *Spara som fil*. Det går också att dra in filen på sidan. |
+| Helskärm (under Mer) | Helskärm av/på. Behövs i surfplattläge, där tangentbordet är avstängt. Med tangentbord: tangenten med en ruta med hörn (ovanför 5) eller F11. |
+| Rotera (under Mer) | Vrider skärmen om enheten tillåter det, annars visas kortkommandot **Ctrl + Shift + ⟳** (uppdatera-tangenten). |
 
-Allt sparas automatiskt i webbläsaren (IndexedDB). Du kan ha flera block. Papperskorgen raderar blocket, och × i sidans hörn raderar sidan (det går att ångra). Penndragen är lika tunna som handledarens text. På stående skärm får verktygsraden radbryta.
+Allt sparas automatiskt i webbläsaren (IndexedDB). Du kan ha flera block. *Radera block* under Mer raderar blocket, och × i sidans hörn raderar sidan (det går att ångra). Penndragen är lika tunna som handledarens text. På stående skärm får verktygsraden radbryta.
 
 ### Mapp för blocken
 
@@ -135,6 +140,10 @@ Ritytan är byggd med [perfect-freehand](https://github.com/steveruizok/perfect-
 | K-PIE-01 | Snabbmenyn öppnas med högerklick/långt tryck, väljer med en gest eller ett tryck, Esc stänger | e2e |
 | K-PIE-03 | På iPad öppnar ett stilla finger snabbmenyn; en penna som står still mitt i skrivandet gör det inte | e2e |
 | K-TOUCH-01 | Sidan tar själv emot beröring så att iOS gester (Scribble, långt tryck) inte tappar snabba streck; knappar i sidan och Bläddra fungerar | e2e |
+| K-TOOLBAR-01 | Verktygsraden ryms på en rad i 1366×768, samma knappar syns med alla verktyg och inget flyttas när en meny fälls ut (alla fyra versionerna) | e2e |
+| K-PEN-01 | Färg och tjocklek har egna knappar som visar valet och inte byter verktyg; snabbmenyns färger väljer pennan | e2e |
+| K-ZOOM-01 | Nyp zoomar utan att rita, ett finger scrollar i sidled, ett tryck ger 100 %, Ctrl + hjul zoomar | e2e |
+| K-HELP-01 | Tips vid hovring med mus och penna men inte vid beröring; Hjälp förklarar varje knapp i raden och under Mer (alla fyra versionerna) | e2e |
 | K-RULER-01/02 | Linjalen ritar hela och korta raka streck, låser drag till kanten, flyttas, roteras med vred och två fingrar | e2e + enhet |
 | K-LSEL-01 | Lasso-markering flyttar och tar bort drag, Ångra tar tillbaka | e2e |
 | K-LASSO-01 | Lasso-frågan skickar fokus och vilka regioner som är inringade, och pennan väljs igen | e2e + enhet |
@@ -168,6 +177,8 @@ ANTHROPIC_API_KEY=sk-ant-... npm run eval
 Skriptet kontrollerar att inget i `forbidden` står i tipset och kontrollerar antal och längd. Det skriver också ut vad Claude läste på sidan och vad den svarade, så att du kan bedöma tonen. Kör det när du ändrar systemprompten eller byter modell. Varje fall kostar några ören.
 
 ## Idéer framåt
+
+Se också *Att göra* i [DESIGNPRINCIPER.md](DESIGNPRINCIPER.md): kompakt filformat med tid för explanogram, text och LaTeX i blocket, en generell lasso med egen meny, röstinmatning och export till InkML.
 
 - En andra kontroll av varje tips ("avslöjar det svaret?") innan det visas.
 - Rutat eller linjerat papper som bakgrund.

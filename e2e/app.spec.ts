@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { checkCalmToolbar, checkHelpCoversAll, menuItem } from "./helpers.ts";
 
 /** Elementets ruta. Väntar tills sidan har ritats klart (annars null direkt efter laddning). */
 async function boxOf(l: Locator) {
@@ -143,7 +144,8 @@ test("K-LASSO-01: lasso-frågan skickar bara det inringade som fokus och återg�
   expect(ctx.image_size.w).toBeLessThan(1600);
   // Lasson ritade inget eget drag, och pennan är vald igen.
   await expect(page.locator('path[data-author="student"]')).toHaveCount(2);
-  await expect(page.getByRole("button", { name: "Penna Svart" })).toHaveClass(/active/);
+  await expect(page.getByRole("button", { name: "Penna", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Färg: Svart" })).toBeVisible();
 });
 
 test("K-HINT-04: äldre tips dämpas när nya kommer, och nästa fråga ser dem som AI:ns egna", async ({ page }) => {
@@ -231,7 +233,8 @@ test("K-ERR-01: fel nyckel ger ett begripligt meddelande", async ({ page }) => {
 });
 
 test("K-TASK-03: Kamera öppnar en kameravy i appen, och bilden går vidare till beskärning", async ({ page }) => {
-  await page.getByRole("button", { name: "Kamera" }).click();
+  await page.getByRole("button", { name: "Infoga uppgift" }).click();
+  await page.getByRole("menuitem", { name: "Ta foto" }).click();
   const dialog = page.getByRole("dialog", { name: "Kamera" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Ta bild" })).toBeEnabled();
@@ -249,7 +252,7 @@ test("K-PAGE-02: sidan har ett svagt blått rutnät på 7 mm", async ({ page }) 
 });
 
 test("K-SET-01: inställningarna visar fast modell, inget modellval", async ({ page }) => {
-  await page.getByRole("button", { name: "Inställningar" }).click();
+  await menuItem(page, "Inställningar");
   const dialog = page.getByRole("dialog", { name: "Inställningar" });
   await expect(dialog).toContainText("Claude Haiku 5.5");
   await expect(dialog.locator("select")).toHaveCount(0);
@@ -263,7 +266,7 @@ test("K-SET-02: valet Noggrann skickas som effort high, Snabb är standard", asy
   });
   await page.getByRole("button", { name: "Fråga handledaren" }).click();
   await expect(page.getByTestId("hint")).toHaveCount(1);
-  await page.getByRole("button", { name: "Inställningar" }).click();
+  await menuItem(page, "Inställningar");
   const dialog = page.getByRole("dialog", { name: "Inställningar" });
   await dialog.getByRole("radio", { name: /Noggrann/ }).check();
   await dialog.getByRole("button", { name: "Spara", exact: true }).click();
@@ -307,7 +310,8 @@ test("K-PIE-01: snabbmenyn öppnas med högerklick/långt tryck och väljer med 
   await expect(menu).toBeVisible();
   await menu.getByRole("menuitem", { name: "Penna Röd" }).click();
   await expect(menu).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Penna Röd" })).toHaveClass(/active/);
+  await expect(page.getByRole("button", { name: "Penna", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Färg: Röd" })).toBeVisible();
 
   // Esc stänger utan val.
   await page.mouse.click(cx, cy, { button: "right" });
@@ -394,7 +398,7 @@ test("K-SAVE-02: Spara i Google Docs skapar dokument och JSON i mappen Themat me
   const uploads = await mockGoogle(page);
   await draw(page, [100, 100], [300, 140]);
 
-  await page.getByRole("button", { name: "Spara", exact: true }).click();
+  await menuItem(page, "Spara");
   const dialog = page.getByRole("dialog", { name: "Spara" });
   await dialog.getByLabel("Ämne").selectOption("matte");
   await dialog.getByLabel("Namn").fill("uppgift");
@@ -422,7 +426,7 @@ test("K-SAVE-03: Från Drive öppnar ett sparat block", async ({ page }) => {
   );
   await page.reload();
   await mockGoogle(page);
-  await page.getByRole("button", { name: "Från Drive" }).click();
+  await menuItem(page, "Från Drive");
   await page.getByRole("button", { name: /fysik_261201_lab/ }).click();
   await expect(page.getByLabel("Välj block")).toContainText("fysik_261201_lab");
 });
@@ -434,7 +438,7 @@ test("K-SAVE-04: utskrift med filnamnet som förslag", async ({ page }) => {
       (window as unknown as { printedTitle: string }).printedTitle = document.title;
     };
   });
-  await page.getByRole("button", { name: "Spara", exact: true }).click();
+  await menuItem(page, "Spara");
   const dialog = page.getByRole("dialog", { name: "Spara" });
   await dialog.getByLabel("Ämne").selectOption("fysik");
   await dialog.getByLabel("Namn").fill("labb 2");
@@ -450,7 +454,7 @@ test("K-SAVE-05: Spara som fil och Öppna fil ger tillbaka blocket med dragen", 
   });
   await draw(page, [100, 100], [300, 140]);
   await draw(page, [100, 200], [300, 240]);
-  await page.getByRole("button", { name: "Spara", exact: true }).click();
+  await menuItem(page, "Spara");
   const dialog = page.getByRole("dialog", { name: "Spara" });
   await dialog.getByLabel("Ämne").selectOption("matte");
   await dialog.getByLabel("Namn").fill("ekvationer");
@@ -463,7 +467,7 @@ test("K-SAVE-05: Spara som fil och Öppna fil ger tillbaka blocket med dragen", 
 
   // Radera blocket lokalt och öppna filen igen.
   page.on("dialog", (d) => void d.accept());
-  await page.getByRole("button", { name: "Radera block" }).click();
+  await menuItem(page, "Radera block");
   await expect(page.locator('path[data-author="student"]')).toHaveCount(0);
   await page.getByTestId("notebook-input").setInputFiles(path);
   await expect(page.locator('path[data-author="student"]')).toHaveCount(2);
@@ -499,7 +503,7 @@ test("K-FOLDER-01: blocken synkas till en mapp, ett block per mapp och en fil pe
     });
 
   await draw(page, [100, 100], [300, 140]);
-  await page.getByRole("button", { name: "Inställningar" }).click();
+  await menuItem(page, "Inställningar");
   await page.getByRole("button", { name: "Välj mapp…" }).click();
   await expect(page.getByTestId("folder-name")).toHaveText("Themat");
   await page.getByRole("button", { name: "Avbryt" }).click();
@@ -511,7 +515,7 @@ test("K-FOLDER-01: blocken synkas till en mapp, ett block per mapp och en fil pe
   // Ny sida ger en ny fil, och ett namnbyte byter namn på mappen.
   await page.getByRole("button", { name: "+ Ny sida" }).click();
   page.once("dialog", (d) => void d.accept("matte_261215_bråk"));
-  await page.getByRole("button", { name: "Byt namn" }).click();
+  await menuItem(page, "Byt namn");
   await expect.poll(async () => Object.keys(await tree())).toEqual(["matte_261215_bråk"]);
   await expect
     .poll(async () => Object.keys((await tree())["matte_261215_bråk"] ?? {}).sort())
@@ -547,7 +551,7 @@ test("K-FOLDER-01: blocken synkas till en mapp, ett block per mapp och en fil pe
 
   // Radera blocket i appen tar bort mappen.
   page.once("dialog", (d) => void d.accept());
-  await page.getByRole("button", { name: "Radera block" }).click();
+  await menuItem(page, "Radera block");
   await expect.poll(async () => Object.keys(await tree()).includes("matte_261215_bråk")).toBe(false);
   // Det nya tomma blocket som skapas i stället sparas också i mappen.
   await expect.poll(async () => Object.keys(await tree())).toHaveLength(1);
@@ -570,14 +574,14 @@ test("K-PAGE-03: en sida kan raderas och tas tillbaka med Ångra", async ({ page
 });
 
 test("K-ROT-01: Rotera vrider skärmen eller visar kortkommandot", async ({ page }) => {
-  await page.getByRole("button", { name: "Rotera" }).click();
+  await menuItem(page, "Rotera");
   await expect(page.getByRole("status").filter({ hasText: /Ctrl \+ Shift|vreds/ })).toBeVisible();
 });
 
 test("K-FS-01: Helskärm-knappen slår på och av helskärm", async ({ page }) => {
-  await page.getByRole("button", { name: "Helskärm" }).click();
+  await menuItem(page, "Helskärm");
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
-  await page.getByRole("button", { name: "Lämna helskärm" }).click();
+  await menuItem(page, "Lämna helskärm");
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
 });
 
@@ -787,7 +791,129 @@ test("K-TOUCH-01: sidan tar själv emot beröring (iOS gester stör inte), knapp
   await expect(strokes).toHaveCount(before + 1);
 
   // Bläddra: webbläsaren scrollar själv.
-  await page.getByRole("button", { name: "Bläddra" }).click();
+  await menuItem(page, "Bläddra");
   await tap(box.x + 200, box.y + 600);
   expect((await prevented()).at(-1)).toBe(false);
+});
+
+test("K-TOOLBAR-01: lugn verktygsrad på en rad i 1366×768, inget flyttas", async ({ page }) => {
+  await checkCalmToolbar(page);
+});
+
+test("K-PEN-01: färg och tjocklek har egna knappar som visar valet och inte byter verktyg", async ({ page }) => {
+  const color = page.getByRole("button", { name: /^Färg/ });
+  const size = page.getByRole("button", { name: /^Tjocklek/ });
+  await expect(color).toHaveAccessibleName("Färg: Svart");
+  await expect(size).toHaveAccessibleName("Tjocklek: Mellan");
+
+  // Ett streck i mellan för att jämföra med.
+  await draw(page, [100, 200], [400, 200]);
+  const strokes = page.locator('path[data-author="student"]');
+  const thickness = (i: number) => strokes.nth(i).evaluate((p) => (p as SVGPathElement).getBBox().height);
+  const thin = await thickness(0);
+
+  // Byt färg och tjocklek med suddet valt: suddet är kvar.
+  await page.getByRole("button", { name: "Sudd" }).click();
+  await color.click();
+  const menu = page.getByRole("menu", { name: "Färg" });
+  await expect(menu.getByRole("menuitemradio", { name: "Svart" })).toHaveAttribute("aria-checked", "true");
+  await menu.getByRole("menuitemradio", { name: "Blå" }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(color).toHaveAccessibleName("Färg: Blå");
+  await size.click();
+  await page.getByRole("menu", { name: "Tjocklek" }).getByRole("menuitemradio", { name: "Tjock" }).click();
+  await expect(size).toHaveAccessibleName("Tjocklek: Tjock");
+  await expect(page.getByRole("button", { name: "Sudd" })).toHaveAttribute("aria-pressed", "true");
+
+  // Pennan ritar blått och tjockt.
+  await page.getByRole("button", { name: "Penna", exact: true }).click();
+  await draw(page, [100, 400], [400, 400]);
+  await expect(strokes).toHaveCount(2);
+  await expect(strokes.nth(1)).toHaveAttribute("fill", "#1d4ed8");
+  expect(await thickness(1)).toBeGreaterThan(thin * 1.4);
+
+  // Snabbmenyns "Penna Röd" ger penna i rött, och tjockleken är kvar.
+  await page.getByRole("button", { name: "Sudd" }).click();
+  const svg = page.getByTestId("page").first();
+  const box = await boxOf(svg);
+  await page.mouse.click(box.x + 500, box.y + 600, { button: "right" });
+  await page.getByRole("menu", { name: "Snabbmeny" }).getByRole("menuitem", { name: "Penna Röd" }).click();
+  await expect(page.getByRole("button", { name: "Penna", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(color).toHaveAccessibleName("Färg: Röd");
+  await expect(size).toHaveAccessibleName("Tjocklek: Tjock");
+});
+
+test("K-ZOOM-01: nyp zoomar, fingret scrollar i sidled och ett tryck ger 100 %", async ({ page }) => {
+  const svg = page.getByTestId("page").first();
+  const zoom = page.getByRole("button", { name: "Zoom" });
+  await expect(zoom).toHaveText("100 %");
+  const w0 = (await boxOf(svg)).width;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", pts: [number, number][]) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: pts.map(([x, y], id) => ({ x, y, id, radiusX: 4, radiusY: 4, force: 1 })),
+    });
+
+  // En penna har använts: då ritar fingrar inte, ett finger scrollar.
+  const box = await boxOf(svg);
+  await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: box.x + 50, y: box.y + 50, button: "left", buttons: 1, clickCount: 1, pointerType: "pen", force: 0.5 });
+  await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: box.x + 50, y: box.y + 50, button: "left", buttons: 0, clickCount: 1, pointerType: "pen" });
+  const strokes = page.locator('path[data-author="student"]');
+  const before = await strokes.count();
+
+  // Nyp isär: från 150 till 330 px mellan fingrarna.
+  const cx = box.x + box.width / 2;
+  const cy = box.y + 300;
+  await touch("touchStart", [[cx - 75, cy]]);
+  await touch("touchStart", [[cx - 75, cy], [cx + 75, cy]]);
+  for (let i = 1; i <= 10; i++) await touch("touchMove", [[cx - 75 - 9 * i, cy], [cx + 75 + 9 * i, cy]]);
+  await touch("touchEnd", []);
+  const pct = Number((await zoom.innerText()).replace(/\D/g, ""));
+  expect(pct).toBeGreaterThanOrEqual(150);
+  expect((await boxOf(svg)).width).toBeGreaterThan(w0 * 1.5);
+  await expect(strokes).toHaveCount(before);
+
+  // Ett finger drar åt vänster: sidorna scrollar i sidled.
+  const main = page.locator("main.pages");
+  const left0 = await main.evaluate((m) => m.scrollLeft);
+  await touch("touchStart", [[cx + 100, cy]]);
+  for (let i = 1; i <= 5; i++) await touch("touchMove", [[cx + 100 - 30 * i, cy]]);
+  await touch("touchEnd", []);
+  expect(await main.evaluate((m) => m.scrollLeft)).toBeGreaterThan(left0 + 100);
+  await expect(strokes).toHaveCount(before);
+
+  // Ett tryck på procenten: tillbaka till 100 %.
+  await zoom.click();
+  await expect(zoom).toHaveText("100 %");
+  expect(Math.abs((await boxOf(svg)).width - w0)).toBeLessThan(2);
+
+  // Ctrl + hjul (nyp på styrplattan) zoomar sidan.
+  await page.mouse.move(cx, cy);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up("Control");
+  await expect(zoom).not.toHaveText("100 %");
+});
+
+test("K-HELP-01: tips vid hovring (inte vid beröring) och Hjälp förklarar alla knappar", async ({ page }) => {
+  const eraser = page.getByRole("button", { name: "Sudd" });
+  await eraser.hover();
+  const tip = page.getByRole("tooltip");
+  await expect(tip).toHaveText("Sudd");
+  await page.mouse.down();
+  await expect(tip).toHaveCount(0);
+  await page.mouse.up();
+
+  // Beröring med fingret visar inget tips.
+  await page.mouse.move(0, 400);
+  const b = await boxOf(page.getByRole("button", { name: "Ångra" }));
+  const cdp = await page.context().newCDPSession(page);
+  const pt = [{ x: b.x + b.width / 2, y: b.y + b.height / 2, id: 0, radiusX: 4, radiusY: 4, force: 1 }];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pt });
+  await page.waitForTimeout(600);
+  await expect(tip).toHaveCount(0);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+
+  await checkHelpCoversAll(page);
 });

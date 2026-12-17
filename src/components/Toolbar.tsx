@@ -1,26 +1,4 @@
-import {
-  Camera,
-  CloudDownload,
-  Eraser,
-  EyeOff,
-  FilePlus,
-  FolderOpen,
-  Trash2,
-  Hand,
-  LassoSelect,
-  ImagePlus,
-  Maximize,
-  Minimize,
-  MousePointer2,
-  MoveVertical,
-  PencilLine,
-  RotateCw,
-  Save,
-  Settings,
-  Redo2,
-  Ruler,
-  Undo2,
-} from "lucide-react";
+import { Camera, Check, Image, Minimize } from "lucide-react";
 import { toggleRulerOnActivePage } from "./rulerToggle";
 import { ARTEFACT, confirmDialog, GOOGLE, promptDialog, SaveStatus } from "../platform";
 import { useRef, type ReactNode } from "react";
@@ -28,33 +6,40 @@ import { readAsDataUrl } from "../images";
 import { toggleFullscreen, useIsFullscreen } from "../fullscreen";
 import { rotateScreen } from "../rotate";
 import { CameraDialog } from "./CameraDialog";
-import { PEN_COLORS } from "../penColors";
-import { LassoAsk, type IconType } from "./icons";
+import { colorLabel, PEN_COLORS, PEN_SIZES, sizeLabel } from "../penColors";
+import { type IconType } from "./icons";
+import { Popover } from "./Popover";
+import { MORE, TOOLS, type ToolHelp } from "./toolHelp";
 import { useStore } from "../store";
+import { zoomAt } from "../zoom";
 import type { Tool } from "../types";
 
-/** Ikonknapp: aria-label ger namnet för skärmläsare och tester, title visar ett tips. */
+/**
+ * Ikonknapp: aria-label ger namnet för skärmläsare och tester, data-tip visar
+ * ett eget tips vid hovring (se Tooltip).
+ */
 function IconButton({
-  icon: Icon,
+  t,
+  icon,
   label,
-  title,
   onClick,
   active,
   disabled,
 }: {
-  icon: IconType;
-  label: string;
-  title?: string;
+  t: ToolHelp;
+  icon?: IconType;
+  label?: string;
   onClick: () => void;
   active?: boolean;
   disabled?: boolean;
 }) {
+  const Icon = icon ?? t.icon;
   return (
     <button
       className={`icon${active ? " active" : ""}`}
-      aria-label={label}
+      aria-label={label ?? t.label}
       aria-pressed={active}
-      title={title ?? label}
+      data-tip={t.tip}
       onClick={onClick}
       disabled={disabled}
     >
@@ -63,10 +48,115 @@ function IconButton({
   );
 }
 
-function ToolButton({ tool, icon, label, title }: { tool: Tool; icon: IconType; label: string; title: string }) {
+function ToolButton({ tool, t }: { tool: Tool; t: ToolHelp }) {
   const active = useStore((s) => s.tool === tool);
   const setTool = useStore((s) => s.setTool);
-  return <IconButton icon={icon} label={label} title={title} active={active} onClick={() => setTool(tool)} />;
+  return <IconButton t={t} active={active} onClick={() => setTool(tool)} />;
+}
+
+/** Ett alternativ i en utfälld meny. */
+function MenuItem({
+  t,
+  icon,
+  label,
+  onClick,
+  checked,
+  close,
+}: {
+  t?: ToolHelp;
+  icon?: IconType;
+  label?: string;
+  onClick: () => void;
+  checked?: boolean;
+  close: () => void;
+}) {
+  const Icon = icon ?? t?.icon;
+  return (
+    <button
+      role="menuitem"
+      className="menu-item"
+      onClick={() => {
+        close();
+        onClick();
+      }}
+    >
+      {Icon && <Icon size={18} strokeWidth={1.8} aria-hidden />}
+      <span>{label ?? t?.label}</span>
+      {checked && <Check className="menu-check" size={16} strokeWidth={2.2} aria-hidden />}
+    </button>
+  );
+}
+
+/** Streck i pennans tjocklek, i pennans färg. Visas på knappen och i menyn. */
+const SizeLine = ({ size, color }: { size: number; color: string }) => (
+  <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden>
+    <path d="M4 15 C8 6, 14 18, 18 8" fill="none" stroke={color} strokeWidth={size * 1.6} strokeLinecap="round" />
+  </svg>
+);
+
+function ColorButton() {
+  const penColor = useStore((s) => s.penColor);
+  const setPenColor = useStore((s) => s.setPenColor);
+  return (
+    <Popover
+      label={`${TOOLS.color.label}: ${colorLabel(penColor)}`}
+      tip={TOOLS.color.tip}
+      menuLabel="Färg"
+      trigger={<span className="color-dot" style={{ background: penColor }} />}
+    >
+      {(close) =>
+        PEN_COLORS.map((p) => (
+          <button
+            key={p.color}
+            role="menuitemradio"
+            aria-checked={p.color === penColor}
+            className="menu-item"
+            onClick={() => {
+              setPenColor(p.color);
+              close();
+            }}
+          >
+            <span className="color-dot" style={{ background: p.color }} />
+            <span>{p.label}</span>
+            {p.color === penColor && <Check className="menu-check" size={16} strokeWidth={2.2} aria-hidden />}
+          </button>
+        ))
+      }
+    </Popover>
+  );
+}
+
+function SizeButton() {
+  const penColor = useStore((s) => s.penColor);
+  const penSize = useStore((s) => s.penSize);
+  const setPenSize = useStore((s) => s.setPenSize);
+  return (
+    <Popover
+      label={`${TOOLS.size.label}: ${sizeLabel(penSize)}`}
+      tip={TOOLS.size.tip}
+      menuLabel="Tjocklek"
+      trigger={<SizeLine size={penSize} color={penColor} />}
+    >
+      {(close) =>
+        PEN_SIZES.map((p) => (
+          <button
+            key={p.size}
+            role="menuitemradio"
+            aria-checked={p.size === penSize}
+            className="menu-item"
+            onClick={() => {
+              setPenSize(p.size);
+              close();
+            }}
+          >
+            <SizeLine size={p.size} color={penColor} />
+            <span>{p.label}</span>
+            {p.size === penSize && <Check className="menu-check" size={16} strokeWidth={2.2} aria-hidden />}
+          </button>
+        ))
+      }
+    </Popover>
+  );
 }
 
 const Sep = (): ReactNode => <span className="sep" aria-hidden />;
@@ -77,6 +167,7 @@ export function Toolbar() {
   const nbInput = useRef<HTMLInputElement>(null);
   const nb = s.notebook;
   const fullscreen = useIsFullscreen();
+  const pickImage = () => fileInput.current?.click();
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -91,9 +182,22 @@ export function Toolbar() {
     if (file) await s.importNotebook(await file.text(), "filen");
   };
 
+  const deleteNotebook = () => {
+    const where = s.folder?.ok ? ` Det tas också bort ur mappen ${s.folder.name}.` : "";
+    const msg = ARTEFACT
+      ? `Radera blocket "${nb?.title}"? Det läggs i papperskorgen i Google Drive och kan hämtas tillbaka därifrån i 30 dagar.`
+      : `Radera blocket "${nb?.title}"?${where} Det går inte att ångra.`;
+    void confirmDialog(msg).then((ok) => ok && void s.deleteNotebook());
+  };
+
   return (
     <header className="toolbar no-print">
-      <select aria-label="Välj block" value={nb?.id ?? ""} onChange={(e) => void s.openNotebook(e.target.value)}>
+      <select
+        aria-label={TOOLS.block.label}
+        data-tip={TOOLS.block.tip}
+        value={nb?.id ?? ""}
+        onChange={(e) => void s.openNotebook(e.target.value)}
+      >
         {[...s.index]
           .sort((a, b) => b.updatedAt - a.updatedAt)
           .map((e) => (
@@ -102,35 +206,117 @@ export function Toolbar() {
             </option>
           ))}
       </select>
-      <IconButton icon={FilePlus} label="Nytt block" onClick={s.createNotebook} />
-      <IconButton
-        icon={Trash2}
-        label="Radera block"
-        title="Radera blocket"
-        onClick={() => {
-          const where = s.folder?.ok ? ` Det tas också bort ur mappen ${s.folder.name}.` : "";
-          const msg = ARTEFACT
-            ? `Radera blocket "${nb?.title}"? Det läggs i papperskorgen i Google Drive och kan hämtas tillbaka därifrån i 30 dagar.`
-            : `Radera blocket "${nb?.title}"?${where} Det går inte att ångra.`;
-          void confirmDialog(msg).then((ok) => ok && void s.deleteNotebook());
-        }}
-      />
-      <IconButton
-        icon={PencilLine}
-        label="Byt namn"
-        title="Byt namn på blocket"
-        onClick={() => {
-          void promptDialog("Nytt namn på blocket:", nb?.title).then((t) => t && s.renameNotebook(t));
-        }}
-      />
-      {!ARTEFACT && (
-        <IconButton
-          icon={FolderOpen}
-          label="Öppna fil"
-          title="Öppna ett block som du sparat som fil"
-          onClick={() => nbInput.current?.click()}
-        />
+      <Sep />
+      <ToolButton tool="pen" t={TOOLS.pen} />
+      <ColorButton />
+      <SizeButton />
+      <ToolButton tool="eraser" t={TOOLS.eraser} />
+      <ToolButton tool="lassoSelect" t={TOOLS.lassoSelect} />
+      <Sep />
+      <IconButton t={TOOLS.undo} onClick={s.undo} disabled={s.history.length === 0} />
+      <IconButton t={TOOLS.redo} onClick={s.redo} disabled={s.future.length === 0} />
+      <Sep />
+      <IconButton t={TOOLS.ruler} active={!!s.ruler} onClick={toggleRulerOnActivePage} />
+      {ARTEFACT ? (
+        <IconButton t={TOOLS.insert} onClick={pickImage} />
+      ) : (
+        <Popover
+          label={TOOLS.insert.label}
+          tip={TOOLS.insert.tip}
+          menuLabel="Infoga uppgift"
+          trigger={<TOOLS.insert.icon size={20} strokeWidth={1.8} aria-hidden />}
+        >
+          {(close) => (
+            <>
+              <MenuItem
+                icon={Camera}
+                label="Ta foto"
+                close={close}
+                onClick={() => ("mediaDevices" in navigator ? s.setCameraOpen(true) : pickImage())}
+              />
+              <MenuItem icon={Image} label="Välj bild" close={close} onClick={pickImage} />
+            </>
+          )}
+        </Popover>
       )}
+      <input ref={fileInput} type="file" accept="image/*" hidden onChange={onFile} data-testid="file-input" />
+      {!ARTEFACT && <CameraDialog onFallback={pickImage} />}
+      <Sep />
+      <button
+        className="ask"
+        aria-label={TOOLS.ask.label}
+        onClick={() => void s.askTutor()}
+        disabled={s.tutor.kind === "thinking"}
+        data-tip={TOOLS.ask.tip}
+      >
+        <TOOLS.ask.icon size={18} strokeWidth={2} aria-hidden />
+        <span className="ask-text">{s.tutor.kind === "thinking" ? "Tänker…" : "Fråga"}</span>
+      </button>
+      <IconButton
+        t={TOOLS.lassoAsk}
+        active={s.tool === "lasso"}
+        disabled={s.tutor.kind === "thinking"}
+        onClick={() => s.setTool(s.tool === "lasso" ? s.prevTool : "lasso")}
+      />
+      <IconButton t={TOOLS.dim} active={s.hintsDimmed} onClick={s.toggleDimAll} />
+      <span className="grow" />
+      {ARTEFACT && (
+        <span className="save-slot">
+          <SaveStatus />
+        </span>
+      )}
+      <button
+        className={`zoom${s.zoom > 1 ? " active" : ""}`}
+        aria-label={TOOLS.zoom.label}
+        data-tip={TOOLS.zoom.tip}
+        onClick={() => zoomAt(1)}
+      >
+        {Math.round(s.zoom * 100)} %
+      </button>
+      <IconButton t={TOOLS.help} onClick={() => s.setHelpOpen(true)} />
+      <Popover
+        label={TOOLS.more.label}
+        tip={TOOLS.more.tip}
+        menuLabel="Mer"
+        align="end"
+        // Bläddra och Markera ligger under Mer: syns ändå på knappen när de är valda.
+        className={`icon${s.tool === "pan" || s.tool === "select" ? " active" : ""}`}
+        trigger={<TOOLS.more.icon size={20} strokeWidth={1.8} aria-hidden />}
+      >
+        {(close) => (
+          <>
+            <MenuItem t={MORE.newNotebook} close={close} onClick={s.createNotebook} />
+            <MenuItem
+              t={MORE.rename}
+              close={close}
+              onClick={() => void promptDialog("Nytt namn på blocket:", nb?.title).then((t) => t && s.renameNotebook(t))}
+            />
+            <MenuItem t={MORE.delete} close={close} onClick={deleteNotebook} />
+            <hr />
+            {!ARTEFACT && <MenuItem t={MORE.save} close={close} onClick={() => s.setSaveOpen(true)} />}
+            {!ARTEFACT && <MenuItem t={MORE.open} close={close} onClick={() => nbInput.current?.click()} />}
+            {!ARTEFACT && GOOGLE && s.settings.googleClientId && (
+              <MenuItem t={MORE.drive} close={close} onClick={() => s.setDriveOpen(true)} />
+            )}
+            {!ARTEFACT && <hr />}
+            <MenuItem t={MORE.pan} close={close} checked={s.tool === "pan"} onClick={() => s.setTool("pan")} />
+            <MenuItem t={MORE.select} close={close} checked={s.tool === "select"} onClick={() => s.setTool("select")} />
+            <hr />
+            {/* Saknas t.ex. i Claude-appen på iPad: visa då inget val som inte gör något. */}
+            {document.fullscreenEnabled !== false && (
+              <MenuItem
+                t={MORE.fullscreen}
+                icon={fullscreen ? Minimize : undefined}
+                label={fullscreen ? "Lämna helskärm" : undefined}
+                close={close}
+                onClick={() => void toggleFullscreen()}
+              />
+            )}
+            {!ARTEFACT && <MenuItem t={MORE.rotate} close={close} onClick={() => void rotateScreen()} />}
+            <MenuItem t={MORE.settings} close={close} onClick={() => s.setSettingsOpen(true)} />
+          </>
+        )}
+      </Popover>
       <input
         ref={nbInput}
         type="file"
@@ -139,127 +325,6 @@ export function Toolbar() {
         onChange={onNotebookFile}
         data-testid="notebook-input"
       />
-      {!ARTEFACT && GOOGLE && s.settings.googleClientId && (
-        <IconButton
-          icon={CloudDownload}
-          label="Från Drive"
-          title="Öppna ett block som sparats i Google Drive"
-          onClick={() => s.setDriveOpen(true)}
-        />
-      )}
-      <Sep />
-      {PEN_COLORS.map((p) => (
-        <button
-          key={p.color}
-          className={`swatch ${s.tool === "pen" && s.penColor === p.color ? "active" : ""}`}
-          title={`Penna, ${p.label.toLowerCase()}`}
-          aria-label={`Penna ${p.label}`}
-          onClick={() => s.setPen(p.color)}
-        >
-          <span style={{ background: p.color }} />
-        </button>
-      ))}
-      <ToolButton tool="eraser" icon={Eraser} label="Sudd" title="Sudd: tar bort dina penndrag" />
-      <ToolButton
-        tool="select"
-        icon={MousePointer2}
-        label="Markera"
-        title="Markera: flytta uppgifter, dämpa eller ta bort tips"
-      />
-      <ToolButton tool="pan" icon={MoveVertical} label="Bläddra" title="Bläddra: scrolla med fingret" />
-      <ToolButton
-        tool="lassoSelect"
-        icon={LassoSelect}
-        label="Markera med lasso"
-        title="Ring in dina drag för att flytta eller ta bort dem"
-      />
-      <IconButton
-        icon={Ruler}
-        label="Linjal"
-        title="Linjal: flytta med ett finger, rotera med två. Rita längs kanten för raka streck."
-        active={!!s.ruler}
-        onClick={toggleRulerOnActivePage}
-      />
-      <IconButton
-        icon={Undo2}
-        label="Ångra"
-        title="Ångra (Ctrl+Z)"
-        onClick={s.undo}
-        disabled={s.history.length === 0}
-      />
-      <IconButton
-        icon={Redo2}
-        label="Gör om"
-        title="Gör om (Ctrl+Shift+Z eller Ctrl+Y)"
-        onClick={s.redo}
-        disabled={s.future.length === 0}
-      />
-      <Sep />
-      <IconButton
-        icon={ImagePlus}
-        label="Infoga uppgift"
-        title="Infoga uppgift (eller Ctrl+V, eller dra in en bild)"
-        onClick={() => fileInput.current?.click()}
-      />
-      {!ARTEFACT && (
-        <IconButton
-          icon={Camera}
-          label="Kamera"
-          title="Fota uppgiften"
-          onClick={() => ("mediaDevices" in navigator ? s.setCameraOpen(true) : fileInput.current?.click())}
-        />
-      )}
-      <input ref={fileInput} type="file" accept="image/*" hidden onChange={onFile} data-testid="file-input" />
-      {!ARTEFACT && <CameraDialog onFallback={() => fileInput.current?.click()} />}
-      <Sep />
-      <button
-        className="ask"
-        aria-label="Fråga handledaren"
-        onClick={() => void s.askTutor()}
-        disabled={s.tutor.kind === "thinking"}
-        title={`Räck upp handen: handledaren tittar på sida ${s.activePage + 1}`}
-      >
-        <Hand size={18} strokeWidth={2} aria-hidden />
-        {s.tutor.kind === "thinking" ? "Tänker…" : "Fråga"}
-      </button>
-      <IconButton
-        icon={LassoAsk}
-        label="Fråga om markering"
-        title="Ring in det du vill fråga om, så tittar handledaren bara på det"
-        active={s.tool === "lasso"}
-        disabled={s.tutor.kind === "thinking"}
-        onClick={() => s.setTool(s.tool === "lasso" ? s.prevTool : "lasso")}
-      />
-      <IconButton icon={EyeOff} label="Dämpa tips" active={s.hintsDimmed} onClick={s.toggleDimAll} />
-      <span className="grow" />
-      <SaveStatus />
-      {!ARTEFACT && (
-        <IconButton
-          icon={Save}
-          label="Spara"
-          title={GOOGLE ? "Spara som fil, i Google Docs, som PDF eller skriv ut" : "Spara som fil, som PDF eller skriv ut"}
-          onClick={() => s.setSaveOpen(true)}
-        />
-      )}
-      {/* Saknas t.ex. i Claude-appen på iPad: visa då ingen knapp som inte gör något. */}
-      {document.fullscreenEnabled !== false && (
-        <IconButton
-          icon={fullscreen ? Minimize : Maximize}
-          label={fullscreen ? "Lämna helskärm" : "Helskärm"}
-          title={fullscreen ? "Lämna helskärm" : "Helskärm (tangenten ovanför 5, eller F11)"}
-          active={fullscreen}
-          onClick={() => void toggleFullscreen()}
-        />
-      )}
-      {!ARTEFACT && (
-        <IconButton
-          icon={RotateCw}
-          label="Rotera"
-          title="Rotera skärmen (Ctrl + Shift + ⟳)"
-          onClick={() => void rotateScreen()}
-        />
-      )}
-      <IconButton icon={Settings} label="Inställningar" onClick={() => s.setSettingsOpen(true)} />
     </header>
   );
 }

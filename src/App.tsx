@@ -10,6 +10,9 @@ import { Toolbar } from "./components/Toolbar";
 import { imageFromDataTransfer, readAsDataUrl } from "./images";
 import { isNotebookFile } from "./localFile";
 import { useStore } from "./store";
+import { usePinchZoom } from "./usePinchZoom";
+import { HelpDialog } from "./components/HelpDialog";
+import { Tooltip } from "./components/Tooltip";
 
 function NoticeBanner() {
   const notice = useStore((s) => s.notice);
@@ -92,6 +95,8 @@ export default function App() {
   const activePage = useStore((s) => s.activePage);
   const addPage = useStore((s) => s.addPage);
   const mainRef = useRef<HTMLElement>(null);
+  const zoom = useStore((s) => s.zoom);
+  usePinchZoom(mainRef, ready && !!pages);
 
   useEffect(() => {
     void useStore.getState().init();
@@ -197,7 +202,8 @@ export default function App() {
       <NoticeBanner />
       <main
         ref={mainRef}
-        className="pages"
+        className={zoom > 1 ? "pages zoomed" : "pages"}
+        style={{ "--zoom": zoom } as React.CSSProperties}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => void onDrop(e)}
       >
@@ -216,6 +222,8 @@ export default function App() {
       <CropDialog />
       <SettingsDialog />
       <PieMenu />
+      <HelpDialog />
+      <Tooltip />
       <SaveDialog />
       {GOOGLE && <DriveOpenDialog />}
     </>

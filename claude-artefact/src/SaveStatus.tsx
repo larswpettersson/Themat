@@ -18,7 +18,7 @@ export function SaveStatus() {
     <span
       className={`save-status ${s.kind}`}
       data-testid="save-status"
-      title={s.kind === "error" ? s.message : undefined}
+      data-tip={s.kind === "error" ? s.message : undefined}
     >
       {text}
     </span>

@@ -17,6 +17,7 @@ import {
 } from "../ruler";
 import { RulerView } from "./RulerView";
 import { confirmDialog } from "../platform";
+import { gestures, pagesEl, PINCH_EVENT } from "../zoom";
 import {
   GRID,
   GRID_COLOR,
@@ -288,7 +289,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const livePoints = useRef<Pt[]>([]);
   const livePressure = useRef(false);
   const raf = useRef(0);
-  const fingerScroll = useRef<{ id: number; y: number } | null>(null);
+  const fingerScroll = useRef<{ id: number; x: number; y: number } | null>(null);
   const ruler = useStore((s) => (s.ruler?.pageIndex === index ? s.ruler : null));
   const rulerPtrs = useRef(new Map<number, [number, number]>());
   const rulerDrag = useRef<RulerDrag | null>(null);
@@ -386,6 +387,16 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     };
   };
 
+  // När två fingrar börjar nypa avbryts det som första fingret hann påbörja.
+  useEffect(() => {
+    const onPinch = () => {
+      cancelLongPress();
+      abortGesture();
+    };
+    window.addEventListener(PINCH_EVENT, onPinch);
+    return () => window.removeEventListener(PINCH_EVENT, onPinch);
+  });
+
   /** Linjalen tar emot fingrar (och musen) som landar på den. true = hanterat. */
   const rulerDown = (e: React.PointerEvent<SVGSVGElement>): boolean => {
     const r = useStore.getState().ruler;
@@ -396,6 +407,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (e.pointerType !== "pen" && rulerDrag.current?.kind === "gesture" && rulerPtrs.current.size > 0) {
       svgRef.current!.setPointerCapture(e.pointerId);
       rulerPtrs.current.set(e.pointerId, p);
+      gestures.rulerFingers = rulerPtrs.current.size;
       return true;
     }
     // Pennan ritar medan den skriver: handflatan ska inte flytta linjalen.
@@ -406,6 +418,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     svgRef.current!.setPointerCapture(e.pointerId);
     rulerPtrs.current.clear();
     rulerPtrs.current.set(e.pointerId, p);
+    gestures.rulerFingers = rulerPtrs.current.size;
     rulerDrag.current = hit;
     return true;
   };
@@ -458,6 +471,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const rulerUp = (e: React.PointerEvent<SVGSVGElement>): boolean => {
     if (!rulerPtrs.current.has(e.pointerId)) return false;
     rulerPtrs.current.delete(e.pointerId);
+    gestures.rulerFingers = rulerPtrs.current.size;
     if (rulerPtrs.current.size === 0) rulerDrag.current = null;
     else if (rulerDrag.current?.kind === "gesture") rulerDrag.current.raw = useStore.getState().ruler?.angle ?? 0;
     return true;
@@ -465,6 +479,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
 
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const s = useStore.getState();
+    // Två fingrar nyper (zoomar): de ska varken rita eller scrolla.
+    if (e.pointerType === "touch" && gestures.pinching) return;
     if (rulerDown(e)) return;
     if (tool === "pan") return;
     if (e.pointerType === "pen") s.setPenSeen();
@@ -472,7 +488,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     // i stället scrollar ett finger sidan. Pennan skriver, fingret bläddrar.
     if (e.pointerType === "touch" && s.penSeen) {
       svgRef.current!.setPointerCapture(e.pointerId);
-      fingerScroll.current = { id: e.pointerId, y: e.clientY };
+      fingerScroll.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
       startLongPress(e);
       return;
     }
@@ -527,7 +543,11 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (rulerMove(e)) return;
     const fs = fingerScroll.current;
     if (fs && fs.id === e.pointerId) {
+      // Inzoomad sida: fingret scrollar också i sidled.
+      const main = pagesEl();
+      if (main) main.scrollLeft += fs.x - e.clientX;
       window.scrollBy(0, fs.y - e.clientY);
+      fs.x = e.clientX;
       fs.y = e.clientY;
       return;
     }

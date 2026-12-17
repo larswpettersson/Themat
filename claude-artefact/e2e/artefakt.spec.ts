@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { checkCalmToolbar, checkHelpCoversAll, menuItem, moreItems } from "../../e2e/helpers.ts";
 
 // Artefaktversionen med en låtsad window.claude: sample (handledaren), db och
 // user (lagring), mcp (Google Drive) och downloads. Inga riktiga anrop görs.
@@ -187,10 +188,11 @@ test.describe("med Claude", () => {
   test("A-UI-01: bara Google Drive som lagring, inga andra sparval", async ({ page }) => {
     // iPad: långt tryck med pennan får inte markera text och visa iOS kopieringsmeny.
     expect(await page.evaluate(() => getComputedStyle(document.body).webkitUserSelect || getComputedStyle(document.body).userSelect)).toBe("none");
-    for (const name of ["Kamera", "Rotera", "Spara", "Öppna fil", "Från Drive"]) {
-      await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
-    }
-    await page.getByRole("button", { name: "Inställningar" }).click();
+    // Infoga uppgift går direkt till bildvalet: ingen kamera i artefakten.
+    await expect(page.getByRole("button", { name: "Infoga uppgift" })).not.toHaveAttribute("aria-haspopup");
+    const more = await moreItems(page);
+    for (const name of ["Rotera", "Spara", "Öppna fil", "Från Drive"]) expect(more).not.toContain(name);
+    await menuItem(page, "Inställningar");
     const dlg = page.getByRole("dialog", { name: "Inställningar" });
     await expect(dlg.getByText("Claude API-nyckel")).toHaveCount(0);
     await expect(dlg.getByText("Google klient-ID")).toHaveCount(0);
@@ -201,6 +203,11 @@ test.describe("med Claude", () => {
     await dlg.getByRole("button", { name: "Visa Drive-kopplingens verktyg" }).click();
     await expect(page.getByTestId("drive-diagnostics")).toContainText("download_file_content");
     await expect(page.getByTestId("drive-diagnostics")).toContainText("trash_file");
+  });
+
+  test("K-TOOLBAR-01 / K-HELP-01: lugn verktygsrad på en rad, och Hjälp förklarar alla knappar", async ({ page }) => {
+    await checkCalmToolbar(page);
+    await checkHelpCoversAll(page);
   });
 
   test("A-DRIVE-01: blocket sparas som en fil i Drive, ersätts och läses in igen", async ({ page }) => {
@@ -225,7 +232,7 @@ test.describe("med Claude", () => {
     expect(await liveFiles(page)).toHaveLength(1);
 
     // Byt namn: filen byter namn.
-    await page.getByRole("button", { name: "Byt namn" }).click();
+    await menuItem(page, "Byt namn");
     const box = page.getByRole("textbox", { name: "Nytt namn på blocket:" });
     await box.fill("Ekvationer");
     await box.press("Enter");
@@ -252,11 +259,11 @@ test.describe("med Claude", () => {
   test("A-DRIVE-02: radera lägger blocket i Drives papperskorg och visar var det finns", async ({ page }) => {
     await draw(page, [100, 120], [300, 130]);
     await expect.poll(async () => (await liveFiles(page)).length, { timeout: 20_000 }).toBe(1);
-    await page.getByRole("button", { name: "Radera block" }).click();
+    await menuItem(page, "Radera block");
     await expect(page.getByText(/papperskorgen i Google Drive och kan hämtas tillbaka/)).toBeVisible();
     await page.getByRole("button", { name: "Avbryt" }).click();
     expect(await liveFiles(page)).toHaveLength(1);
-    await page.getByRole("button", { name: "Radera block" }).click();
+    await menuItem(page, "Radera block");
     await page.getByRole("button", { name: "OK" }).click();
     await expect(page.getByRole("link", { name: "Öppna papperskorgen" })).toHaveAttribute(
       "href",
