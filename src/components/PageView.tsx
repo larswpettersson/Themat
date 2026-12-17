@@ -287,6 +287,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const [live, setLive] = useState<{ points: Pt[]; pressure: boolean } | null>(null);
   const activePointer = useRef<number | null>(null);
   const livePoints = useRef<Pt[]>([]);
+  /** Händelsernas tid (event.timeStamp) för varje punkt i livePoints. */
+  const liveTimes = useRef<number[]>([]);
   const livePressure = useRef(false);
   const raf = useRef(0);
   const fingerScroll = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -355,6 +357,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     activePointer.current = null;
     fingerScroll.current = null;
     livePoints.current = [];
+    liveTimes.current = [];
     lassoPoints.current = [];
     moveDrag.current = null;
     edgeLine.current = null;
@@ -530,6 +533,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     } else if (tool === "pen") {
       livePressure.current = e.pointerType === "pen" && e.pressure > 0;
       livePoints.current = [[x, y, livePressure.current ? e.pressure : 0.5]];
+      liveTimes.current = [e.timeStamp];
       setLive({ points: livePoints.current, pressure: livePressure.current });
     } else if (tool === "eraser") {
       s.checkpoint();
@@ -584,6 +588,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       for (const ev of events.length ? events : [e.nativeEvent]) {
         const [x, y] = toPage(ev);
         livePoints.current.push([x, y, livePressure.current ? ev.pressure : 0.5]);
+        liveTimes.current.push(ev.timeStamp);
       }
       // Rita om högst en gång per bildruta.
       if (!raf.current) {
@@ -613,7 +618,12 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       if (Math.abs(edge.b - edge.a) >= 2) useStore.getState().addStroke(index, livePoints.current, true);
     } else if (tool === "pen" && livePoints.current.length) {
       const pts = livePoints.current;
-      const id = useStore.getState().addStroke(index, pts, livePressure.current);
+      const ts = liveTimes.current;
+      const time =
+        ts.length === pts.length
+          ? { t0: Math.round(performance.timeOrigin + ts[0]), times: ts.map((t) => Math.max(0, Math.round(t - ts[0]))) }
+          : undefined;
+      const id = useStore.getState().addStroke(index, pts, livePressure.current, time);
       const xs = pts.map((p) => p[0]);
       const ys = pts.map((p) => p[1]);
       const small = Math.max(...xs) - Math.min(...xs) < 10 && Math.max(...ys) - Math.min(...ys) < 10;

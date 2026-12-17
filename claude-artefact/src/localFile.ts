@@ -1,5 +1,6 @@
 // Artefaktversionen: filer sparas via Claudes nedladdningsruta (downloads).
 import type { Notebook } from "../../src/types";
+import { encodeNotebook } from "../../src/notebookFormat";
 import { cap, errorCode } from "./claude";
 
 export const FILE_EXT = ".themat.json";
@@ -8,7 +9,7 @@ export async function saveNotebookFile(nb: Notebook, baseName: string): Promise<
   const downloads = await cap("downloads");
   if (!downloads) throw new Error("Det går inte att spara filer härifrån. Blocket finns kvar i ditt Claude-konto.");
   try {
-    await downloads.save({ filename: baseName + FILE_EXT, data: JSON.stringify(nb) });
+    await downloads.save({ filename: baseName + FILE_EXT, data: JSON.stringify(encodeNotebook(nb)) });
     return true;
   } catch (e) {
     const code = errorCode(e);

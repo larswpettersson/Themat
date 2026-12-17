@@ -32,6 +32,12 @@ export interface StrokeEl {
   /** true om pekdonet rapporterade riktigt tryck (penna), annars simuleras det. */
   pressure: boolean;
   bbox: Box;
+  /** När draget började, i ms sedan 1970. Saknas i block från före tidsstämplarna. */
+  t0?: number;
+  /** Tid för varje punkt i ms sedan t0 (parallellt med points), för att kunna spela upp hur sidan skrevs. */
+  times?: number[];
+  /** När draget suddades. Bara satt på drag i Page.erased. */
+  erasedAt?: number;
 }
 
 export interface ImageEl {
@@ -67,7 +73,16 @@ export type El = StrokeEl | ImageEl | HintEl;
 export interface Page {
   id: string;
   elements: El[];
+  /**
+   * Suddade drag, med erasedAt. De syns inte och skickas inte till handledaren,
+   * men finns kvar så att man senare kan spela upp hur lösningen växte fram.
+   */
+  erased?: StrokeEl[];
 }
+
+// Planerat (inte byggt): inklistrad text och formler, t.ex.
+//   { type: "text"; format: "text" | "latex"; text: string; box: Box; meta: { author: "student" | "task" } }
+// Se DESIGNPRINCIPER.md.
 
 export interface Notebook {
   id: string;

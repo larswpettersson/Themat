@@ -7,6 +7,7 @@ import { layoutNotes } from "./tutor/layout";
 import type { Effort } from "./tutor/prompt";
 import * as folder from "./folder";
 import { ARTEFACT } from "./platform";
+import { decodeNotebook, encodeNotebook, type StoredNotebook } from "./notebookFormat";
 import { clipToPage, edgeOffset, edgeStroke, MM, type Ruler } from "./ruler";
 import {
   PAGE_H,
@@ -38,6 +39,12 @@ function newNotebook(title: string): Notebook {
 
 const INDEX_KEY = "notebooks";
 const nbKey = (id: string) => `nb:${id}`;
+/** Blocken lagras i det kompakta filformatet (version 2), och läses i båda versionerna. */
+const putNb = (nb: Notebook) => idbSet(nbKey(nb.id), encodeNotebook(nb));
+const getNb = async (id: string): Promise<Notebook | undefined> => {
+  const raw = (await idbGet(nbKey(id))) as StoredNotebook | Notebook | undefined;
+  return raw ? decodeNotebook(raw) : undefined;
+};
 const SETTINGS_KEY = "themat.settings";
 /** Störst tillåtna zoom (400 %). */
 export const ZOOM_MAX = 4;
@@ -161,7 +168,8 @@ interface State {
   closePie(): void;
 
   /** Lägger till ett drag och returnerar dess id. */
-  addStroke(pageIndex: number, points: Pt[], pressure: boolean): string | null;
+  /** time: när draget började (ms sedan 1970) och tiden för varje punkt i ms sedan dess. */
+  addStroke(pageIndex: number, points: Pt[], pressure: boolean, time?: { t0: number; times?: number[] }): string | null;
   /** Ta bort ett drag som just lades till, utan spår i ångra-historiken (t.ex. pricken från ett långt tryck). */
   discardStroke(id: string): void;
   eraseAt(pageIndex: number, x: number, y: number, r: number): void;
@@ -201,6 +209,27 @@ interface State {
 /** Byt ut sidorna i aktuellt block (oföränderligt). */
 function withPages(nb: Notebook, pages: Page[]): Notebook {
   return { ...nb, pages, updatedAt: Date.now() };
+}
+
+/**
+ * Ta bort element från en sida. Elevens drag sparas i page.erased med en
+ * tidpunkt, så att man senare kan spela upp hur sidan växte fram.
+ */
+function erasePage(nb: Notebook, i: number, gone: (e: El) => boolean): Notebook {
+  const at = Date.now();
+  return withPages(
+    nb,
+    nb.pages.map((p, j) => {
+      if (j !== i) return p;
+      const removed = p.elements.filter(gone);
+      const strokes = removed.filter((e): e is StrokeEl => e.type === "stroke").map((e) => ({ ...e, erasedAt: at }));
+      return {
+        ...p,
+        elements: p.elements.filter((e) => !gone(e)),
+        ...(strokes.length ? { erased: [...(p.erased ?? []), ...strokes] } : {}),
+      };
+    }),
+  );
 }
 
 function mapPage(nb: Notebook, i: number, fn: (els: El[]) => El[]): Notebook {
@@ -286,7 +315,7 @@ export const useStore = create<State>()((set, get) => ({
   },
 
   async openNotebook(id) {
-    const nb = (await idbGet(nbKey(id))) as Notebook | undefined;
+    const nb = await getNb(id);
     if (!nb) return;
     set({
       notebook: nb,
@@ -469,7 +498,7 @@ export const useStore = create<State>()((set, get) => ({
     if (!notebook || !selection) return;
     get().checkpoint();
     const ids = new Set(selection.ids);
-    set({ notebook: mapPage(notebook, selection.pageIndex, (els) => els.filter((e) => !ids.has(e.id))), selection: null });
+    set({ notebook: erasePage(notebook, selection.pageIndex, (e) => ids.has(e.id)), selection: null });
   },
 
   clearSelection: () => {
@@ -510,7 +539,7 @@ export const useStore = create<State>()((set, get) => ({
 
   // Motsvarar tldraws "beforeCreate"-krok: elevens drag kan bara skapas här,
   // och får alltid author "student".
-  addStroke(pageIndex, points, pressure) {
+  addStroke(pageIndex, points, pressure, time) {
     const { notebook, penColor, penSize } = get();
     if (!notebook || points.length === 0) return null;
     const stroke: StrokeEl = {
@@ -522,7 +551,9 @@ export const useStore = create<State>()((set, get) => ({
       size: penSize,
       pressure,
       bbox: boundsOf(points, penSize),
+      t0: time?.t0 ?? Date.now(),
     };
+    if (time?.times?.length === points.length) stroke.times = time.times;
     get().checkpoint();
     set({ notebook: mapPage(notebook, pageIndex, (els) => [...els, stroke]) });
     return stroke.id;
@@ -547,7 +578,7 @@ export const useStore = create<State>()((set, get) => ({
     const els = nb.pages[pageIndex]?.elements ?? [];
     const hit = (e: El) => e.type === "stroke" && e.meta.author === "student" && strokeHit(e.points, x, y, r + e.size / 2);
     if (!els.some(hit)) return;
-    set({ notebook: mapPage(nb, pageIndex, (es) => es.filter((e) => !hit(e))) });
+    set({ notebook: erasePage(nb, pageIndex, hit) });
   },
 
   addImage(pageIndex, src, naturalW, naturalH) {
@@ -636,7 +667,7 @@ export const useStore = create<State>()((set, get) => ({
         clientId: settings.googleClientId,
         name: title,
         docx,
-        json: JSON.stringify(saved),
+        json: JSON.stringify(encodeNotebook(saved)),
         previous: notebook.drive,
       });
       const cur = get().notebook;
@@ -693,13 +724,14 @@ export const useStore = create<State>()((set, get) => ({
   async importNotebook(json, source = "filen") {
     let nb: Notebook;
     try {
-      nb = JSON.parse(json);
-      if (!nb.id || !Array.isArray(nb.pages)) throw new Error();
+      const raw = JSON.parse(json);
+      if (!raw.id || !Array.isArray(raw.pages)) throw new Error();
+      nb = decodeNotebook(raw);
     } catch {
       set({ notice: { kind: "error", message: "Filen är inte ett Themat-block." } });
       return;
     }
-    await idbSet(nbKey(nb.id), nb);
+    await putNb(nb);
     set((s) => ({
       index: s.index.some((e) => e.id === nb.id)
         ? s.index.map((e) => (e.id === nb.id ? { id: nb.id, title: nb.title, updatedAt: nb.updatedAt } : e))
@@ -778,7 +810,7 @@ export const useStore = create<State>()((set, get) => ({
     set({ folder: { name: h.name, ok: true } });
     // Spara aktuellt block först, så att inget går förlorat.
     const nb = get().notebook;
-    if (nb) await idbSet(nbKey(nb.id), nb);
+    if (nb) await putNb(nb);
     await get().syncFolder();
     set({ notice: { kind: "info", message: `Klart. Blocken sparas nu i mappen ${h.name}, ett block per mapp och en fil per sida.` } });
   },
@@ -820,7 +852,7 @@ export const useStore = create<State>()((set, get) => ({
           const localTime = current?.id === b.meta.id ? current.updatedAt : (local?.updatedAt ?? -1);
           if (localTime >= b.meta.updatedAt) continue;
           const nb = await folder.readBlock(h, b);
-          await idbSet(nbKey(nb.id), nb);
+          await putNb(nb);
           const entry = { id: nb.id, title: nb.title, updatedAt: nb.updatedAt };
           index = local ? index.map((e) => (e.id === nb.id ? entry : e)) : [...index, entry];
           if (current?.id === nb.id) reopen = true;
@@ -837,7 +869,7 @@ export const useStore = create<State>()((set, get) => ({
             index = index.filter((x) => x.id !== e.id);
             continue;
           }
-          const nb = current?.id === e.id ? current : ((await idbGet(nbKey(e.id))) as Notebook | undefined);
+          const nb = current?.id === e.id ? current : (await getNb(e.id));
           if (nb && (!b || nb.updatedAt > b.meta.updatedAt)) await folder.writeBlock(h, nb);
         }
 
@@ -900,7 +932,7 @@ useStore.subscribe((s, prev) => {
   clearTimeout(saveTimer);
   const nb = s.notebook;
   saveTimer = setTimeout(async () => {
-    await idbSet(nbKey(nb.id), nb);
+    await putNb(nb);
     const entry = { id: nb.id, title: nb.title, updatedAt: nb.updatedAt };
     const index = useStore.getState().index;
     const next = index.some((e) => e.id === nb.id) ? index.map((e) => (e.id === nb.id ? entry : e)) : [...index, entry];

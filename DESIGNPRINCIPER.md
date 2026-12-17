@@ -54,13 +54,12 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Versionen utan Google och offlinefilen kontaktar aldrig Google.
 - Inget skickas till handledaren förrän eleven trycker Fråga.
 
+## 11. Spara det som behövs för att kunna spela upp
+- Varje penndrag sparas med tid för varje punkt, och suddade drag sparas med när de suddades. Det kan inte läggas till i efterhand, så det sparas från början.
+- Formatet är kompakt (version 2, se README, *Filformat*), och äldre block går alltid att öppna.
+
 ## Att göra (beslutat, inte byggt)
-- **Kompakt filformat med tid (explanogram).**
-  - I dag sparas varje punkt med fulla decimaltal, cirka 50 byte per punkt.
-  - Det nya formatet avrundar till 0,1 px och sparar skillnaden mot förra punkten som en kompakt sträng, cirka 7 gånger mindre.
-  - Varje punkt får också en tid (ms sedan dragets start), så att man senare kan spela upp hur lösningen växte fram. Tiden kan inte läggas till i efterhand, och därför sparas den redan nu.
-  - Suddade drag får en tidpunkt `erasedAt` i stället för att tas bort.
-  - Filen får ett versionsnummer, och gamla block går fortfarande att öppna.
+- **Uppspelning (explanogram).** Tiderna sparas redan (se princip 11). Det som återstår är att spela upp en sida i takt med hur den skrevs, med paus och hastighet.
 - **Text och LaTeX i blocket.** Utöver bilder ska man kunna klistra in text och formler. Formatet får ett textelement (`text` eller `latex`). Handledarens anteckningar är redan text.
 - **Öppen standard.**
   - W3C InkML är den enda öppna standarden för handskrift. Den kan bära tid per punkt men inte text eller bilder.

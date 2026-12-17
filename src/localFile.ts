@@ -1,4 +1,5 @@
 import type { Notebook } from "./types";
+import { encodeNotebook } from "./notebookFormat";
 
 export const FILE_EXT = ".themat.json";
 
@@ -13,7 +14,7 @@ type SavePicker = (opts: {
  * i Hämtade filer. Returnerar false om man avbröt.
  */
 export async function saveNotebookFile(nb: Notebook, baseName: string): Promise<boolean> {
-  const blob = new Blob([JSON.stringify(nb)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify(encodeNotebook(nb))], { type: "application/json" });
   const name = baseName + FILE_EXT;
   const picker = (window as unknown as { showSaveFilePicker?: SavePicker }).showSaveFilePicker;
   if (picker) {

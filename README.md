@@ -112,6 +112,16 @@ Varje element har `meta.author`: `"student"`, `"ai"` eller `"task"`. Elevens dra
 
 Ritytan är byggd med [perfect-freehand](https://github.com/steveruizok/perfect-freehand) och SVG i stället för tldraw. Den är lättare för Chromebooks, passar fasta A4-sidor och kräver ingen licens.
 
+### Filformat
+
+Ett block sparas som JSON (`.themat.json`), i webbläsaren, i filer, i mappen och i Google Drive. Sedan version 2 (`"formatVersion": 2`) är penndragen kompakta:
+
+- `pts`: punkterna. x och y i tiondels px, och trycket 0–255 när pennan har riktigt tryck. Varje värde är skillnaden mot förra punkten och skrivs med 1–2 tecken (zigzag i grupper om 5 bitar, se `src/inkCodec.ts`).
+- `t0` och `tms`: när draget började (ms sedan 1970) och tiden för varje punkt. Det gör det möjligt att senare spela upp hur lösningen växte fram (explanogram).
+- `erased`: suddade drag ligger kvar per sida med `erasedAt`. De syns inte och skickas inte till handledaren.
+
+Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tiderna nu är med. Block i version 1 (punkter som decimaltal) går fortfarande att öppna och sparas om i version 2. Uppgiftsbilder (JPEG) och handledarens tips sparas som förut.
+
 ## Krav och tester
 
 | ID | Krav | Test |
@@ -144,6 +154,8 @@ Ritytan är byggd med [perfect-freehand](https://github.com/steveruizok/perfect-
 | K-PEN-01 | Färg och tjocklek har egna knappar som visar valet och inte byter verktyg; snabbmenyns färger väljer pennan | e2e |
 | K-ZOOM-01 | Nyp zoomar utan att rita, ett finger scrollar i sidled, ett tryck ger 100 %, Ctrl + hjul zoomar | e2e |
 | K-HELP-01 | Tips vid hovring med mus och penna men inte vid beröring; Hjälp förklarar varje knapp i raden och under Mer (alla fyra versionerna) | e2e |
+| K-FORMAT-01 | Blocket sparas i det kompakta formatet (version 2) med tid för varje punkt, i webbläsaren och i Drive; version 1 läses fortfarande | enhet, e2e |
+| K-FORMAT-02 | Suddade drag finns kvar i filen med tidpunkt, och Ångra tar tillbaka dem | e2e |
 | K-RULER-01/02 | Linjalen ritar hela och korta raka streck, låser drag till kanten, flyttas, roteras med vred och två fingrar | e2e + enhet |
 | K-LSEL-01 | Lasso-markering flyttar och tar bort drag, Ångra tar tillbaka | e2e |
 | K-LASSO-01 | Lasso-frågan skickar fokus och vilka regioner som är inringade, och pennan väljs igen | e2e + enhet |

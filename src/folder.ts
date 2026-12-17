@@ -1,5 +1,6 @@
 import { get as idbGet, set as idbSet } from "idb-keyval";
 import type { Notebook, Page } from "./types";
+import { decodePage, encodePage, type StoredPage } from "./notebookFormat";
 
 // Synk mot en mapp på datorn (på en Chromebook kan det vara en mapp i Google
 // Drive). Varje block blir en egen mapp och varje sida en egen fil:
@@ -132,8 +133,8 @@ export async function readBlock(root: DirHandle, b: FolderBlock): Promise<Notebo
   const dir = await root.getDirectoryHandle(b.dir);
   const pages: Page[] = [];
   for (const name of b.meta.pages) {
-    const p = await readJson<Page>(dir, name);
-    if (p && Array.isArray(p.elements)) pages.push(p);
+    const p = await readJson<StoredPage | Page>(dir, name);
+    if (p && Array.isArray(p.elements)) pages.push(decodePage(p));
   }
   if (pages.length === 0) pages.push({ id: crypto.randomUUID(), elements: [] });
   const { id, title, updatedAt, round, lastAskAt, drive } = b.meta;
@@ -173,7 +174,7 @@ export async function writeBlock(root: DirHandle, nb: Notebook): Promise<void> {
   const sameDir = prev?.dir === name;
   for (let i = 0; i < nb.pages.length; i++) {
     if (sameDir && prev.pages[i] === nb.pages[i]) continue; // oförändrad sida
-    await writeJson(dir, pageFile(i), nb.pages[i]);
+    await writeJson(dir, pageFile(i), encodePage(nb.pages[i]));
   }
   if (sameDir) for (let i = nb.pages.length; i < prev.pages.length; i++) await removeQuiet(dir, pageFile(i));
 

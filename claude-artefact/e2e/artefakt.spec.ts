@@ -218,6 +218,10 @@ test.describe("med Claude", () => {
     await expect.poll(async () => (await liveFiles(page)).length, { timeout: 20_000 }).toBe(1);
     const [first] = await liveFiles(page);
     expect(first.name).toBe("Mitt block.themat.json");
+    // K-FORMAT-01: Drive-filen har det kompakta formatet.
+    const stored = JSON.parse(first.content);
+    expect(stored.formatVersion).toBe(2);
+    expect(typeof stored.pages[0].elements[0].pts).toBe("string");
     // I mappen Themat, som skapades en gång.
     const [folder] = await folders(page);
     expect(folder.name).toBe("Themat");

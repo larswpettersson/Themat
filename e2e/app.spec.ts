@@ -917,3 +917,47 @@ test("K-HELP-01: tips vid hovring (inte vid beröring) och Hjälp förklarar all
 
   await checkHelpCoversAll(page);
 });
+
+/** Blocket som det ligger sparat i webbläsarens databas (idb-keyval). */
+async function storedNotebook(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<Record<string, unknown> & { formatVersion?: number; pages: { elements: Record<string, unknown>[]; erased?: Record<string, unknown>[] }[] }>((resolve, reject) => {
+        const req = indexedDB.open("keyval-store");
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const tx = req.result.transaction("keyval", "readonly").objectStore("keyval");
+          const all = tx.getAll();
+          all.onsuccess = () => resolve(all.result.find((v) => v && typeof v === "object" && "pages" in v));
+        };
+      }),
+  );
+}
+
+test("K-FORMAT-01: blocket sparas i det kompakta formatet med tid för varje punkt", async ({ page }) => {
+  await draw(page, [100, 200], [400, 260]);
+  await expect.poll(async () => (await storedNotebook(page))?.formatVersion, { timeout: 5000 }).toBe(2);
+  const stored = await storedNotebook(page);
+  const s = stored.pages[0].elements[0];
+  expect(s.points).toBeUndefined();
+  expect(typeof s.pts).toBe("string");
+  expect(typeof s.tms).toBe("string");
+  expect(s.t0).toBeGreaterThan(Date.now() - 60_000);
+  await page.reload();
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
+});
+
+test("K-FORMAT-02: suddade drag finns kvar i filen med tidpunkt, och Ångra tar tillbaka", async ({ page }) => {
+  await draw(page, [100, 200], [400, 200]);
+  const strokes = page.locator('path[data-author="student"]');
+  await expect(strokes).toHaveCount(1);
+  await page.getByRole("button", { name: "Sudd" }).click();
+  await draw(page, [250, 180], [250, 220]);
+  await expect(strokes).toHaveCount(0);
+  await expect.poll(async () => (await storedNotebook(page))?.pages[0].erased?.length ?? 0, { timeout: 5000 }).toBe(1);
+  const stored = await storedNotebook(page);
+  expect(stored.pages[0].elements).toHaveLength(0);
+  expect(stored.pages[0].erased![0].erasedAt).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(strokes).toHaveCount(1);
+});
