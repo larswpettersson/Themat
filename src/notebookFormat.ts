@@ -1,5 +1,5 @@
 import { decodePoints, decodeTimes, encodePoints, encodeTimes } from "./inkCodec";
-import type { Box, El, Notebook, Page, StrokeEl } from "./types";
+import type { Box, El, Explain, Notebook, Page, StrokeEl } from "./types";
 
 /**
  * Filformatet för ett block. Version 2 sparar penndragens punkter och tider som
@@ -15,6 +15,7 @@ export interface StoredPage {
   id: string;
   elements: StoredEl[];
   erased?: StoredStroke[];
+  explain?: Explain;
 }
 export type StoredNotebook = Omit<Notebook, "pages"> & { formatVersion: number; pages: StoredPage[] };
 
@@ -42,6 +43,7 @@ export function encodePage(p: Page): StoredPage {
     elements: p.elements.map((e) => (e.type === "stroke" ? encodeStroke(e) : e)),
   };
   if (p.erased?.length) out.erased = p.erased.map(encodeStroke);
+  if (p.explain) out.explain = p.explain;
   return out;
 }
 
@@ -53,6 +55,7 @@ export function decodePage(raw: StoredPage | Page): Page {
     ),
   };
   if (raw.erased?.length) out.erased = (raw.erased as (StrokeEl | StoredStroke)[]).map(decodeStroke);
+  if (raw.explain) out.explain = raw.explain;
   return out;
 }
 

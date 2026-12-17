@@ -13,6 +13,7 @@ import { useStore } from "./store";
 import { usePinchZoom } from "./usePinchZoom";
 import { HelpDialog } from "./components/HelpDialog";
 import { Tooltip } from "./components/Tooltip";
+import { ExplainPlayer } from "./components/ExplainPlayer";
 
 function NoticeBanner() {
   const notice = useStore((s) => s.notice);
@@ -223,6 +224,7 @@ export default function App() {
       <SettingsDialog />
       <PieMenu />
       <HelpDialog />
+      <ExplainPlayer />
       <Tooltip />
       <SaveDialog />
       {GOOGLE && <DriveOpenDialog />}

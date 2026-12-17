@@ -56,6 +56,7 @@ function installMock() {
       json: async (prompt: string, opts: Record<string, unknown>) => {
         m.sample.push({ prompt, images: (opts.images as Blob[]).length, opts: { ...opts, images: undefined } });
         await new Promise((r) => setTimeout(r, 50));
+        if (prompt.includes("explanogram")) return { steps: [{ title: "Hela uträkningen", regions: ["r1"] }] };
         return {
           seen: "x + 1 = 3",
           notes: [{ text: "Vad händer om du drar bort 1 på båda sidor?", target: { x: 100, y: 100, w: 200, h: 60 }, markup: "underline" }],
@@ -208,6 +209,18 @@ test.describe("med Claude", () => {
   test("K-TOOLBAR-01 / K-HELP-01: lugn verktygsrad på en rad, och Hjälp förklarar alla knappar", async ({ page }) => {
     await checkCalmToolbar(page);
     await checkHelpCoversAll(page);
+  });
+
+  test("A-EXPL-01: Föreslå ordning i uppspelningen går via Claude (sample)", async ({ page }) => {
+    await draw(page, [100, 120], [300, 130]);
+    await page.getByRole("button", { name: "Spela upp" }).click();
+    const player = page.getByRole("dialog", { name: "Spela upp" });
+    await player.getByRole("button", { name: "Föreslå ordning" }).click();
+    await expect(player.getByTestId("explain-title")).toHaveText("Hela uträkningen");
+    const calls = await page.evaluate(() => window.__mock.sample);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].prompt).toContain("explanogram");
+    expect(calls[0].images).toBe(1);
   });
 
   test("A-DRIVE-01: blocket sparas som en fil i Drive, ersätts och läses in igen", async ({ page }) => {

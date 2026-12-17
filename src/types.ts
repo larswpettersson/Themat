@@ -78,6 +78,21 @@ export interface Page {
    * men finns kvar så att man senare kan spela upp hur lösningen växte fram.
    */
   erased?: StrokeEl[];
+  /** Explanogrammets ordning: dragen i steg, i den ordning de spelas upp. */
+  explain?: Explain;
+}
+
+/** Ett steg i explanogrammet: en kort rubrik och dragen som ritas i det. */
+export interface ExplainStep {
+  title?: string;
+  ids: string[];
+}
+
+export interface Explain {
+  steps: ExplainStep[];
+  /** time = skrivordningen, ai = handledarens förslag, edited = ändrad för hand. */
+  by: "time" | "ai" | "edited";
+  updatedAt: number;
 }
 
 // Planerat (inte byggt): inklistrad text och formler, t.ex.

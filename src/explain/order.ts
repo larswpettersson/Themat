@@ -1,0 +1,168 @@
+import { boxesOverlap, clusterBoxes } from "../geometry";
+import type { Box, Explain, ExplainStep, Page, StrokeEl } from "../types";
+
+/*
+ * Explanogrammets ordning och tidslinje. Bara det som står kvar på sidan spelas
+ * upp: suddade drag (page.erased) och det som gjorts om kommer aldrig med.
+ */
+
+/** Paus som börjar ett nytt steg i skrivordningen. */
+const STEP_PAUSE_MS = 3000;
+/** Ett drag så här långt från förra steget börjar också ett nytt steg. */
+const STEP_DISTANCE = 120;
+/** Pauser i uppspelningen. De verkliga pauserna används inte. */
+export const GAP_STROKE_MS = 150;
+export const GAP_STEP_MS = 800;
+/** Drag utan tidsstämplar ritas i den här takten. */
+const MS_PER_POINT = 8;
+const MAX_STROKE_MS = 3000;
+
+export const studentStrokes = (page: Page): StrokeEl[] =>
+  page.elements.filter((e): e is StrokeEl => e.type === "stroke" && e.meta.author === "student");
+
+const startOf = (s: StrokeEl) => s.t0 ?? s.meta.createdAt;
+const endOf = (s: StrokeEl) => startOf(s) + (s.times?.at(-1) ?? 0);
+
+/** Skrivordningen, i steg som delas vid längre pauser eller när hon börjar på ett annat ställe. */
+export function timeOrder(page: Page): ExplainStep[] {
+  const strokes = [...studentStrokes(page)].sort((a, b) => startOf(a) - startOf(b));
+  const steps: ExplainStep[] = [];
+  let box: Box | null = null;
+  let prevEnd = -Infinity;
+  for (const s of strokes) {
+    const far = box && !boxesOverlap(box, s.bbox, STEP_DISTANCE);
+    if (!steps.length || startOf(s) - prevEnd > STEP_PAUSE_MS || far) {
+      steps.push({ ids: [] });
+      box = null;
+    }
+    steps.at(-1)!.ids.push(s.id);
+    box = box ? union(box, s.bbox) : { ...s.bbox };
+    prevEnd = Math.max(prevEnd, endOf(s));
+  }
+  return steps;
+}
+
+function union(a: Box, b: Box): Box {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+}
+
+/**
+ * Ordningen som gäller nu: den sparade, utan drag som inte längre finns, och med
+ * nya drag sist i skrivordning. Utan sparad ordning: skrivordningen.
+ */
+export function resolve(page: Page): ExplainStep[] {
+  const saved = page.explain;
+  if (!saved) return timeOrder(page);
+  const alive = new Set(studentStrokes(page).map((s) => s.id));
+  const seen = new Set<string>();
+  const steps = saved.steps
+    .map((st) => ({ ...st, ids: st.ids.filter((id) => alive.has(id) && !seen.has(id) && seen.add(id)) }))
+    .filter((st) => st.ids.length);
+  const rest = timeOrder(page)
+    .map((st) => ({ ...st, ids: st.ids.filter((id) => !seen.has(id)) }))
+    .filter((st) => st.ids.length);
+  return [...steps, ...rest];
+}
+
+export const explainOf = (steps: ExplainStep[], by: Explain["by"]): Explain => ({ steps, by, updatedAt: Date.now() });
+
+export interface Scheduled {
+  stroke: StrokeEl;
+  step: number;
+  start: number;
+  dur: number;
+  /** Punkternas tider från dragets början, i uppspelningens ms. */
+  times: number[];
+}
+
+export interface Timeline {
+  items: Scheduled[];
+  /** När varje steg börjar. */
+  stepStarts: number[];
+  total: number;
+}
+
+/** Tidslinjen: varje drag med sin egen inspelade rörelse, korta pauser emellan. */
+export function schedule(page: Page, steps: ExplainStep[]): Timeline {
+  const byId = new Map(studentStrokes(page).map((s) => [s.id, s]));
+  const items: Scheduled[] = [];
+  const stepStarts: number[] = [];
+  let t = 0;
+  steps.forEach((st, si) => {
+    if (si > 0) t += GAP_STEP_MS - GAP_STROKE_MS;
+    stepStarts.push(t);
+    for (const id of st.ids) {
+      const s = byId.get(id);
+      if (!s) continue;
+      let times = s.times?.length === s.points.length ? s.times : s.points.map((_, i) => i * MS_PER_POINT);
+      const raw = times.at(-1) ?? 0;
+      if (raw > MAX_STROKE_MS) times = times.map((x) => (x * MAX_STROKE_MS) / raw);
+      const dur = Math.max(times.at(-1) ?? 0, 1);
+      items.push({ stroke: s, step: si, start: t, dur, times });
+      t += dur + GAP_STROKE_MS;
+    }
+  });
+  return { items, stepStarts, total: Math.max(0, t - GAP_STROKE_MS) };
+}
+
+/** Hur många punkter av draget som syns vid tiden t (0 = inget, alla = klart). */
+export function visiblePoints(it: Scheduled, t: number): number {
+  if (t < it.start) return 0;
+  if (t >= it.start + it.dur) return it.times.length;
+  const local = t - it.start;
+  let n = 0;
+  while (n < it.times.length && it.times[n] <= local) n++;
+  return n;
+}
+
+/** Steget som pågår vid tiden t. */
+export const stepAt = (tl: Timeline, t: number): number => {
+  let i = 0;
+  while (i + 1 < tl.stepStarts.length && tl.stepStarts[i + 1] <= t) i++;
+  return i;
+};
+
+/** Regioner (grupper av drag som hör ihop) som handledaren ordnar. */
+export interface Region {
+  id: string;
+  box: Box;
+  ids: string[];
+}
+
+export function regionsOf(page: Page): Region[] {
+  return clusterBoxes(
+    studentStrokes(page).map((s) => ({ box: s.bbox, id: s.id, t: startOf(s) })),
+    18,
+  ).map((g, i) => ({ id: `r${i + 1}`, box: g.box, ids: g.items.sort((a, b) => a.t - b.t).map((x) => x.id) }));
+}
+
+/** Handledarens steg (med regioner) till steg med drag. Regioner som inte nämns hamnar sist via resolve. */
+export function stepsFromRegions(regions: Region[], aiSteps: { title?: string; regions: string[] }[]): ExplainStep[] {
+  const byId = new Map(regions.map((r) => [r.id, r]));
+  const used = new Set<string>();
+  return aiSteps
+    .map((st) => ({
+      title: st.title?.trim() || undefined,
+      ids: st.regions.flatMap((rid) => {
+        const r = byId.get(rid);
+        if (!r || used.has(rid)) return [];
+        used.add(rid);
+        return r.ids;
+      }),
+    }))
+    .filter((st) => st.ids.length);
+}
+
+/** Nuvarande ordning uttryckt i regioner, för att handledaren ska kunna ändra i den. */
+export function stepsAsRegions(regions: Region[], steps: ExplainStep[]): { title?: string; regions: string[] }[] {
+  const regionOf = new Map(regions.flatMap((r) => r.ids.map((id) => [id, r.id] as const)));
+  const used = new Set<string>();
+  return steps
+    .map((st) => ({
+      title: st.title,
+      regions: [...new Set(st.ids.map((id) => regionOf.get(id)!).filter((r) => r && !used.has(r)))].map((r) => (used.add(r), r)),
+    }))
+    .filter((st) => st.regions.length);
+}

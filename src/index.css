@@ -747,3 +747,142 @@ label.radio .hint-text {
   color: #b91c1c;
   font-weight: 600;
 }
+
+/* --- Explanogram: uppspelning över sidan --- */
+.explain-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  background: #e7e5e4;
+}
+.explain-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px;
+}
+.explain-page {
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 794 / 1123;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+}
+.explain-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #fafaf9;
+  border-top: 1px solid var(--line);
+}
+.explain-bar > button {
+  height: 36px;
+  flex: none;
+}
+.explain-bar button.ask {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.explain-timeline {
+  position: relative;
+  flex: 1;
+  min-width: 120px;
+}
+.explain-timeline input {
+  width: 100%;
+}
+.explain-dots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.explain-dots span {
+  position: absolute;
+  top: -6px;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: #a8a29e;
+}
+.explain-dots span.on {
+  background: var(--accent);
+}
+.explain-title {
+  width: 200px;
+  flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.explain-speed {
+  width: 48px;
+  font-variant-numeric: tabular-nums;
+}
+.explain-edit {
+  width: 300px;
+  flex: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+}
+.explain-edit h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.explain-edit ol {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 4px;
+}
+.explain-edit li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.explain-edit li.current > .link-button {
+  font-weight: 700;
+}
+.explain-edit li > .link-button {
+  flex: 1;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  color: inherit;
+}
+.explain-count {
+  font-size: 12px;
+  color: #78716c;
+}
+.explain-edit label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+.explain-edit textarea {
+  font: inherit;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+button.icon.small {
+  width: 28px;
+  height: 28px;
+}

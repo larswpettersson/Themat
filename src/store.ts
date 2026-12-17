@@ -23,6 +23,7 @@ import {
   type Page,
   type Pt,
   type StrokeEl,
+  type Explain,
   type Tool,
 } from "./types";
 
@@ -120,6 +121,10 @@ interface State {
   settings: Settings;
   settingsOpen: boolean;
   helpOpen: boolean;
+  /** Sidan som spelas upp som explanogram, eller null. */
+  explainPage: number | null;
+  /** Handledaren tar fram ett förslag på ordning. */
+  explainBusy: boolean;
   pendingImage: PendingImage | null;
   cameraOpen: boolean;
   folder: FolderState;
@@ -184,6 +189,12 @@ interface State {
   saveSettings(s: Settings): void;
   setSettingsOpen(open: boolean): void;
   setHelpOpen(open: boolean): void;
+  openExplain(pageIndex?: number): void;
+  closeExplain(): void;
+  /** Spara explanogrammets ordning för en sida (går att ångra). */
+  setExplain(pageIndex: number, explain: Explain): void;
+  /** Be handledaren föreslå en logisk ordning, ev. med elevens kommentar. */
+  suggestExplain(pageIndex: number, comment?: string): Promise<void>;
   clearTutorStatus(): void;
   setNotice(n: Notice): void;
   setSaveOpen(open: boolean): void;
@@ -269,6 +280,8 @@ export const useStore = create<State>()((set, get) => ({
   settings: loadSettings(),
   settingsOpen: false,
   helpOpen: false,
+  explainPage: null,
+  explainBusy: false,
   notice: null,
   saveOpen: false,
   driveOpen: false,
@@ -644,6 +657,43 @@ export const useStore = create<State>()((set, get) => ({
   },
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
   setHelpOpen: (helpOpen) => set({ helpOpen }),
+  openExplain: (pageIndex) => {
+    const nb = get().notebook;
+    if (!nb) return;
+    const i = Math.min(pageIndex ?? get().activePage, nb.pages.length - 1);
+    set({ explainPage: i, pie: null, selection: null, selectedId: null });
+  },
+  closeExplain: () => set({ explainPage: null }),
+  setExplain(pageIndex, explain) {
+    const nb = get().notebook;
+    if (!nb?.pages[pageIndex]) return;
+    get().checkpoint();
+    set({ notebook: withPages(nb, nb.pages.map((p, j) => (j === pageIndex ? { ...p, explain } : p))) });
+  },
+  async suggestExplain(pageIndex, comment) {
+    const { notebook, settings, explainBusy } = get();
+    const page = notebook?.pages[pageIndex];
+    if (!page || explainBusy) return;
+    if (!ARTEFACT && !settings.apiKey) {
+      set({ settingsOpen: true, notice: { kind: "error", message: "Lägg in en API-nyckel först." } });
+      return;
+    }
+    set({ explainBusy: true });
+    try {
+      const { askExplainOrder, describeError } = await import("./tutor/client");
+      try {
+        const steps = await askExplainOrder(page, { apiKey: settings.apiKey, comment, effort: settings.effort });
+        get().setExplain(pageIndex, { steps, by: comment ? "edited" : "ai", updatedAt: Date.now() });
+      } catch (e) {
+        console.error(e);
+        set({ notice: { kind: "error", message: describeError(e) } });
+      }
+    } catch {
+      set({ notice: { kind: "error", message: "Appen har uppdaterats. Ladda om sidan med Ctrl + Shift + R och försök igen." } });
+    } finally {
+      set({ explainBusy: false });
+    }
+  },
   clearTutorStatus: () => set({ tutor: { kind: "idle" } }),
   setNotice: (notice) => set({ notice }),
   setSaveOpen: (saveOpen) => set({ saveOpen }),

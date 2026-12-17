@@ -273,6 +273,11 @@ export function Toolbar() {
       >
         {Math.round(s.zoom * 100)} %
       </button>
+      <IconButton
+        t={TOOLS.play}
+        disabled={!nb?.pages[s.activePage]?.elements.some((e) => e.type === "stroke")}
+        onClick={() => s.openExplain()}
+      />
       <IconButton t={TOOLS.help} onClick={() => s.setHelpOpen(true)} />
       <Popover
         label={TOOLS.more.label}

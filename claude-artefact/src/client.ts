@@ -10,6 +10,9 @@ import { buildContext } from "../../src/tutor/context";
 import { SYSTEM_PROMPT, type Effort, TutorReplySchema, type TutorReply } from "../../src/tutor/prompt";
 import { snapshot } from "../../src/tutor/snapshot";
 import { cap, errorCode } from "./claude";
+import { EXPLAIN_FORMAT, EXPLAIN_PROMPT, ExplainReplySchema, explainContext } from "../../src/explain/prompt";
+import { stepsFromRegions } from "../../src/explain/order";
+import type { ExplainStep } from "../../src/types";
 
 export class TutorError extends Error {}
 
@@ -104,6 +107,28 @@ export async function askTutor(
     h: t.h / scale,
   });
   return { reply: { ...parsed.data, notes: parsed.data.notes.map((n) => ({ ...n, target: toPage(n.target) })) } };
+}
+
+/** Explanogram: logisk uppspelningsordning, via sample på elevens Claude-konto. */
+export async function askExplainOrder(
+  page: Page,
+  opts: { apiKey?: string; comment?: string; effort?: Effort },
+): Promise<ExplainStep[]> {
+  const sample = await cap("sample");
+  if (!sample) throw new TutorError("Förslag på ordning finns bara när Themat är öppen i Claude (appen eller claude.ai).");
+  const { main, scale } = await snapshot(page, undefined, BUDGET);
+  const { regions, text } = explainContext(page, scale, { w: main.w, h: main.h }, opts.comment);
+  const prompt = `${EXPLAIN_PROMPT}\n\n---\n\nBilden är elevens sida.\n\n${text}\n\n${EXPLAIN_FORMAT}`;
+  const raw = await sample.json(prompt, {
+    images: [await blobFrom(`data:${main.media};base64,${main.base64}`)],
+    modelTier: TIER[opts.effort ?? "low"],
+    cache: false,
+  });
+  const parsed = ExplainReplySchema.safeParse(raw);
+  if (!parsed.success) throw new TutorError("Förslaget gick inte att läsa. Försök igen.");
+  const steps = stepsFromRegions(regions, parsed.data.steps);
+  if (!steps.length) throw new TutorError("Förslaget gick inte att använda. Försök igen.");
+  return steps;
 }
 
 /** Plattformens felkoder som begripliga meddelanden. */

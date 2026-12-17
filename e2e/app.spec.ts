@@ -982,3 +982,79 @@ test("K-PIE-04: snabbmenyn har 8 val på fasta väderstreck", async ({ page }) =
   for (const name of ["Markera", "Linjal"]) await expect(menu.getByRole("menuitem", { name, exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
 });
+
+/** Uppspelningen spelas klart i den väntade ordningen (dragens id), och alla drag är färdigritade. */
+async function expectPlayback(page: Page, expected: string[]) {
+  const player = page.getByRole("dialog", { name: "Spela upp" });
+  await expect(player).toBeVisible();
+  const speed = player.getByRole("button", { name: "Hastighet" });
+  if ((await speed.innerText()).trim() === "1×") await speed.click();
+  const paths = player.getByTestId("explain-page").locator("path[data-id]");
+  await expect
+    .poll(
+      async () =>
+        (await player.getAttribute("data-ended")) === "true" &&
+        (await paths.evaluateAll((ps) => ps.every((p) => p.getAttribute("data-done") === "true") && ps.map((p) => p.getAttribute("data-id")).join())) ===
+          expected.join(),
+      { timeout: 15_000 },
+    )
+    .toBe(true);
+}
+
+test("K-EXPL-01: Spela upp visar bara det som står kvar, i skrivordning", async ({ page }) => {
+  await draw(page, [100, 100], [400, 100]);
+  await draw(page, [100, 400], [400, 400]);
+  await draw(page, [100, 700], [400, 700]);
+  const written = await page.locator('path[data-author="student"]').evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")!));
+  // Sudda det sista: det ska inte spelas upp.
+  await page.getByRole("button", { name: "Sudd" }).click();
+  await draw(page, [250, 680], [250, 720]);
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(2);
+
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  await expectPlayback(page, written.slice(0, 2));
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Spela upp" })).toHaveCount(0);
+});
+
+test("K-EXPL-02: handledaren föreslår en logisk ordning, som går att ändra och sparas", async ({ page }) => {
+  const bodies: string[] = [];
+  await page.route("https://api.anthropic.com/**", async (route) => {
+    bodies.push(route.request().postData() ?? "");
+    const steps =
+      bodies.length === 1
+        ? [{ title: "Svaret", regions: ["r2"] }, { title: "Uppgiften", regions: ["r1"] }]
+        : [{ title: "Uppgiften", regions: ["r1"] }, { title: "Svaret", regions: ["r2"] }];
+    await route.fulfill({ json: { ...mockReply([]), content: [{ type: "text", text: JSON.stringify({ steps }) }] } });
+  });
+  await draw(page, [100, 100], [400, 100]);
+  await draw(page, [100, 500], [400, 500]);
+  const written = await page.locator('path[data-author="student"]').evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")!));
+
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  const player = page.getByRole("dialog", { name: "Spela upp" });
+  await player.getByRole("button", { name: "Föreslå ordning" }).click();
+  await expect.poll(() => bodies.length).toBe(1);
+  expect(bodies[0]).toContain("explanogram");
+  await expectPlayback(page, [written[1], written[0]]);
+  await expect(player.getByTestId("explain-title")).toHaveText("Uppgiften");
+
+  // Ordningen finns kvar efter omladdning.
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  await expectPlayback(page, [written[1], written[0]]);
+
+  // Ändra: en kommentar går med till nästa förslag.
+  await player.getByRole("button", { name: "Ändra" }).click();
+  await player.getByRole("textbox", { name: "Kommentar till förslaget" }).fill("Uppgiften först");
+  await player.getByRole("button", { name: "Nytt förslag" }).click();
+  await expect.poll(() => bodies.length).toBe(2);
+  expect(bodies[1]).toContain("Uppgiften först");
+  expect(bodies[1]).toContain("current_order");
+  await expectPlayback(page, written);
+
+  // Flytta ett steg för hand.
+  await player.getByRole("button", { name: "Flytta steg 1 ned" }).click();
+  await expectPlayback(page, [written[1], written[0]]);
+});

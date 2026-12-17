@@ -44,6 +44,7 @@ Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DE
 | Infoga uppgift → Ta foto | Öppnar kameran i appen. *Byt kamera* växlar mellan fram- och bakkamera. Tillåt kameran i webbläsaren första gången. |
 | ✋ Fråga | Skickar sidan som syns mest (markerad med en turkos ram) till Claude. Varje penndrag har en tidsstämpel, och det som skrivits sedan förra frågan markeras som nytt, så handledaren tittar främst där. |
 | Lasso med ? | Ring in det du vill fråga om. Handledaren får se hela sidan men svarar bara om det inringade. Esc eller ett nytt tryck på lassoknappen avbryter. |
+| ▶ Spela upp | Spelar upp sidan som ett explanogram: steg för steg, med din egen handstil i rörelse. Bara det som står kvar spelas upp; det suddade och handledarens tips kommer inte med. Första gången är ordningen den du skrev i. **Föreslå ordning** låter handledaren ordna stegen logiskt (uppgift, figur, uträkning, svar) med korta rubriker. **Ändra** visar stegen: flytta dem med pilarna, eller skriv till handledaren hur ordningen ska ändras och få ett nytt förslag. Ordningen sparas med sidan. Spela/paus, tidslinje, 1×/2× och Esc för att stänga. |
 | Dämpa tips | Visar alla tips med 30 % opacitet. Äldre tips dämpas automatiskt när nya kommer. |
 | Spara (under Mer) | Välj ämne och namn. Filnamnet blir `ämne_ÅÅMMDD_namn`, till exempel `matte_261214_uppgift`. **Spara som fil** sparar blocket i appens format (`.themat.json`); i Filer-rutan kan du välja Google Drive. **Spara i Google Docs** lägger ett dokument i mappen *Themat* i Drive (syns när ett Google klient-ID är inlagt). **Skriv ut / PDF** öppnar utskriftsrutan med filnamnet ifyllt, och där kan du välja *Spara på Google Drive* eller *Spara som PDF*. |
 | Från Drive (under Mer) | Öppnar ett block som sparats i Google Drive. Knappen syns när ett Google klient-ID är inlagt. |
@@ -157,6 +158,8 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-HELP-01 | Tips vid hovring med mus och penna men inte vid beröring; Hjälp förklarar varje knapp i raden och under Mer (alla fyra versionerna) | e2e |
 | K-FORMAT-01 | Blocket sparas i det kompakta formatet (version 2) med tid för varje punkt, i webbläsaren och i Drive; version 1 läses fortfarande | enhet, e2e |
 | K-FORMAT-02 | Suddade drag finns kvar i filen med tidpunkt, och Ångra tar tillbaka dem | e2e |
+| K-EXPL-01 | Uppspelningen visar bara det som står kvar (inte det suddade), i skrivordning | enhet, e2e |
+| K-EXPL-02 | Handledaren föreslår en logisk ordning; den går att ändra med kommentar eller pilar och sparas med sidan (webbappen och artefakten) | e2e |
 | K-RULER-01/02 | Linjalen ritar hela och korta raka streck, låser drag till kanten, flyttas, roteras med vred och två fingrar | e2e + enhet |
 | K-LSEL-01 | Lasso-markering flyttar och tar bort drag, Ångra tar tillbaka | e2e |
 | K-LASSO-01 | Lasso-frågan skickar fokus och vilka regioner som är inringade, och pennan väljs igen | e2e + enhet |

@@ -66,8 +66,14 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Varje penndrag sparas med tid för varje punkt, och suddade drag sparas med när de suddades. Det kan inte läggas till i efterhand, så det sparas från början.
 - Formatet är kompakt (version 2, se README, *Filformat*), och äldre block går alltid att öppna.
 
+## 12. Ett explanogram förklarar, det återger inte
+- Uppspelningen visar bara det som står kvar på sidan: inga suddningar, omtag eller misstag.
+- Ordningen är logisk, inte nödvändigtvis den skrivna. Handledaren föreslår, eleven putsar med pilar eller en kommentar, och ingenting behöver skrivas om.
+- Hennes egen handstil i rörelse, med korta jämna pauser i stället för de verkliga.
+- En enda ordning per sida och en knapp (▶), inget val mellan "verklig" och "AI".
+
 ## Att göra (beslutat, inte byggt)
-- **Uppspelning (explanogram).** Tiderna sparas redan (se princip 11). Det som återstår är att spela upp en sida i takt med hur den skrevs, med paus och hastighet.
+- **Dela explanogram.** Som video eller länk, och vem som gör och tittar (eleven, förälder, lärare). Utreds.
 - **Text och LaTeX i blocket.** Utöver bilder ska man kunna klistra in text och formler. Formatet får ett textelement (`text` eller `latex`). Handledarens anteckningar är redan text.
 - **Öppen standard.**
   - W3C InkML är den enda öppna standarden för handskrift. Den kan bära tid per punkt men inte text eller bilder.

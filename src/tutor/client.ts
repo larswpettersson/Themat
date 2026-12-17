@@ -4,6 +4,9 @@ import type { Page } from "../types";
 import { buildContext } from "./context";
 import { EFFORT, MODEL, SYSTEM_PROMPT, type Effort, TutorReplySchema, type TutorReply } from "./prompt";
 import { snapshot } from "./snapshot";
+import { EXPLAIN_PROMPT, ExplainReplySchema, explainContext } from "../explain/prompt";
+import { stepsFromRegions } from "../explain/order";
+import type { ExplainStep } from "../types";
 
 export class TutorError extends Error {}
 
@@ -91,6 +94,38 @@ export async function askTutor(
     h: t.h / scale,
   });
   return { reply: { ...res.parsed_output, notes: res.parsed_output.notes.map((n) => ({ ...n, target: toPage(n.target) })) } };
+}
+
+/**
+ * Explanogram: ber Claude föreslå en logisk uppspelningsordning för sidans
+ * handskrift. Bara ordningen ändras, aldrig innehållet.
+ */
+export async function askExplainOrder(
+  page: Page,
+  opts: { apiKey?: string; comment?: string; effort?: Effort },
+): Promise<ExplainStep[]> {
+  const { main, scale } = await snapshot(page);
+  const { regions, text } = explainContext(page, scale, { w: main.w, h: main.h }, opts.comment);
+  const client = new Anthropic({ apiKey: opts.apiKey, dangerouslyAllowBrowser: true });
+  const res = await client.messages.parse({
+    model: MODEL,
+    max_tokens: 8000,
+    output_config: { effort: opts.effort ?? EFFORT, format: zodOutputFormat(ExplainReplySchema) },
+    system: EXPLAIN_PROMPT,
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "image", source: { type: "base64", media_type: main.media, data: main.base64 } },
+          { type: "text", text },
+        ],
+      },
+    ],
+  });
+  if (res.stop_reason === "refusal" || !res.parsed_output) throw new TutorError("Det gick inte att få ett förslag. Försök igen.");
+  const steps = stepsFromRegions(regions, res.parsed_output.steps);
+  if (!steps.length) throw new TutorError("Förslaget gick inte att använda. Försök igen.");
+  return steps;
 }
 
 /** Översätter SDK-fel till begripliga meddelanden. */
