@@ -1035,7 +1035,7 @@ test("K-ZOOM-01: zooma med lassot, dubbeltryck och dra, Ctrl + hjul, och tillbak
   await expect(zoom).not.toHaveText("100 %");
 });
 
-test("K-ZOOM-02: dubbeltryck med fingret zoomar till 200 % med platsen mitt på skärmen", async ({ page }) => {
+test("K-ZOOM-02: dubbeltryck med fingret zoomar till 200 % runt platsen, som står still under fingret", async ({ page }) => {
   const svg = page.getByTestId("page").first();
   const zoom = page.getByRole("button", { name: "Zoom", exact: true });
   const cdp = await page.context().newCDPSession(page);
@@ -1056,15 +1056,13 @@ test("K-ZOOM-02: dubbeltryck med fingret zoomar till 200 % med platsen mitt på 
     await touch("touchEnd", []);
   }
   await expect(zoom).toHaveText("200 %");
+  await page.waitForTimeout(400); // zoomen glider in
   const r = await boxOf(svg);
   const k2 = r.width / 794;
-  const bar = await boxOf(page.locator("header.toolbar"));
-  const vp = page.viewportSize()!;
-  const main = await boxOf(page.locator("main.pages"));
-  const cx = (Math.max(main.x, 0) + Math.min(main.x + main.width, vp.width)) / 2;
-  const cy = (bar.y + bar.height + vp.height) / 2;
-  expect(Math.abs(r.x + px * k2 - cx)).toBeLessThan(20);
-  expect(Math.abs(r.y + py * k2 - cy)).toBeLessThan(20);
+  expect(r.width).toBeGreaterThan(box.width * 1.9);
+  // Platsen man tryckte på ligger kvar under fingret: papperet hoppar inte.
+  expect(Math.abs(r.x + px * k2 - tx)).toBeLessThan(6);
+  expect(Math.abs(r.y + py * k2 - ty)).toBeLessThan(6);
 });
 
 test("K-HELP-01: tips vid hovring (inte vid beröring) och Hjälp förklarar alla knappar", async ({ page }) => {

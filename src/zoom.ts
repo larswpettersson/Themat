@@ -67,6 +67,20 @@ export function fitZoom(box: Box, view: { w: number; h: number }, pageW1: number
 }
 
 /** Zooma till en ruta på sidan pageIndex och lägg rutans mitt mitt i det synliga. Utan z: anpassa. */
+/** Mjuk zoom runt en skärmpunkt: ankarpunkten står still under (x, y) hela tiden. */
+export function animateZoom(z: number, anchor: Anchor | null, x: number, y: number, ms = 200) {
+  const z0 = useStore.getState().zoom;
+  const t0 = performance.now();
+  const step = (now: number) => {
+    const t = Math.min(1, (now - t0) / ms);
+    const e = 1 - (1 - t) ** 3; // mjukt in mot slutet
+    // Geometrisk interpolation, så att förstoringen känns jämn.
+    zoomAnchored(z0 * (z / z0) ** e, anchor, x, y);
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 /** Det synliga området för sidorna på skärmen (under verktygsraden). */
 export function viewRect() {
   const mr = pagesEl()?.getBoundingClientRect();

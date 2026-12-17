@@ -157,7 +157,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-TOUCH-01 | Sidan tar själv emot beröring så att iOS gester (Scribble, långt tryck) inte tappar snabba streck; knappar i sidan och Bläddra fungerar | e2e |
 | K-TOOLBAR-01 | Verktygsraden ryms på en rad i 1366×768, samma knappar syns med alla verktyg och inget flyttas när en meny fälls ut (alla fyra versionerna) | e2e |
 | K-PEN-01 | Färg och tjocklek har egna knappar som visar valet och inte byter verktyg; snabbmenyns färger väljer pennan | e2e |
-| K-ZOOM-02 | Dubbeltryck med fingret zoomar till 200 % med platsen man tryckte på mitt på skärmen | e2e |
+| K-ZOOM-02 | Dubbeltryck med fingret zoomar mjukt till 200 % runt platsen, som står still under fingret | e2e |
 | K-ZOOM-01 | Lasso → Zooma anpassar eller ger vald procent, Zoom 100 % i snabbmenyn, två fingrar zoomar inte, dubbeltryck och dra zoomar (inte med penna), ett finger scrollar i sidled, Ctrl + hjul zoomar | e2e + enhet |
 | K-HELP-01 | Tips vid hovring med mus och penna men inte vid beröring; Hjälp förklarar varje knapp i raden och under Mer (alla fyra versionerna) | e2e |
 | K-FORMAT-01 | Blocket sparas i det kompakta formatet (version 2) med tid för varje punkt, i webbläsaren och i Drive; version 1 läses fortfarande | enhet, e2e |
