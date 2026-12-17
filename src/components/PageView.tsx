@@ -16,7 +16,7 @@ import {
 } from "../ruler";
 import { RulerView } from "./RulerView";
 import { confirmDialog } from "../platform";
-import { anchorAt, dragZoom, pagesEl, zoomAnchored, type Anchor } from "../zoom";
+import { anchorAt, dragZoom, pagesEl, zoomAnchored, zoomCentered, type Anchor } from "../zoom";
 import { selectionBounds } from "../selection";
 import {
   GRID,
@@ -613,8 +613,9 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (dragZoomRef.current?.id === e.pointerId) {
       const dz = dragZoomRef.current;
       dragZoomRef.current = null;
-      // Dubbeltryck utan att dra: växla mellan 100 % och 200 %, som i kartappar.
-      if (!dz.moved && e.type === "pointerup") zoomAnchored(dz.z0 > 1 ? 1 : 2, dz.anchor, dz.x, dz.y);
+      // Dubbeltryck utan att dra: växla mellan 100 % och 200 %, med platsen
+      // man tryckte på mitt på skärmen.
+      if (!dz.moved && e.type === "pointerup") zoomCentered(dz.z0 > 1 ? 1 : 2, dz.anchor);
       return;
     }
     const fs = fingerScroll.current;

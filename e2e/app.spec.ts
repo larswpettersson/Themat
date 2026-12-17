@@ -1035,6 +1035,38 @@ test("K-ZOOM-01: zooma med lassot, dubbeltryck och dra, Ctrl + hjul, och tillbak
   await expect(zoom).not.toHaveText("100 %");
 });
 
+test("K-ZOOM-02: dubbeltryck med fingret zoomar till 200 % med platsen mitt på skärmen", async ({ page }) => {
+  const svg = page.getByTestId("page").first();
+  const zoom = page.getByRole("button", { name: "Zoom", exact: true });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchEnd", pts: [number, number][]) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id, radiusX: 4, radiusY: 4, force: 1 })) });
+  let box = await boxOf(svg);
+  // En penna har använts, så fingret ritar inte.
+  await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: box.x + 50, y: box.y + 50, button: "left", buttons: 1, clickCount: 1, pointerType: "pen", force: 0.5 });
+  await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: box.x + 50, y: box.y + 50, button: "left", buttons: 0, clickCount: 1, pointerType: "pen" });
+  box = await boxOf(svg);
+  const k = box.width / 794;
+  const [px, py] = [550, 600];
+  const tx = box.x + px * k;
+  const ty = box.y + py * k;
+  await page.waitForTimeout(400);
+  for (let i = 0; i < 2; i++) {
+    await touch("touchStart", [[tx, ty]]);
+    await touch("touchEnd", []);
+  }
+  await expect(zoom).toHaveText("200 %");
+  const r = await boxOf(svg);
+  const k2 = r.width / 794;
+  const bar = await boxOf(page.locator("header.toolbar"));
+  const vp = page.viewportSize()!;
+  const main = await boxOf(page.locator("main.pages"));
+  const cx = (Math.max(main.x, 0) + Math.min(main.x + main.width, vp.width)) / 2;
+  const cy = (bar.y + bar.height + vp.height) / 2;
+  expect(Math.abs(r.x + px * k2 - cx)).toBeLessThan(20);
+  expect(Math.abs(r.y + py * k2 - cy)).toBeLessThan(20);
+});
+
 test("K-HELP-01: tips vid hovring (inte vid beröring) och Hjälp förklarar alla knappar", async ({ page }) => {
   const eraser = page.getByRole("button", { name: "Sudd" });
   await eraser.hover();

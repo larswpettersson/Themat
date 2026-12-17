@@ -67,23 +67,33 @@ export function fitZoom(box: Box, view: { w: number; h: number }, pageW1: number
 }
 
 /** Zooma till en ruta på sidan pageIndex och lägg rutans mitt mitt i det synliga. Utan z: anpassa. */
-export function zoomToBox(pageIndex: number, box: Box, z?: number) {
-  const main = pagesEl();
-  const page = document.querySelector(`svg.page[data-page-index="${pageIndex}"]`);
-  if (!main || !page) return;
-  const mr = main.getBoundingClientRect();
-  const view = {
-    left: Math.max(mr.left, 0),
-    right: Math.min(mr.right, window.innerWidth),
-    top: Math.max(mr.top, 0),
+/** Det synliga området för sidorna på skärmen (under verktygsraden). */
+export function viewRect() {
+  const mr = pagesEl()?.getBoundingClientRect();
+  const bar = document.querySelector(".toolbar")?.getBoundingClientRect();
+  return {
+    left: Math.max(mr?.left ?? 0, 0),
+    right: Math.min(mr?.right ?? window.innerWidth, window.innerWidth),
+    top: Math.max(mr?.top ?? 0, bar?.bottom ?? 0, 0),
     bottom: window.innerHeight,
   };
+}
+
+/** Zooma så att ankarpunkten hamnar mitt i det synliga området. */
+export function zoomCentered(z: number, anchor: Anchor | null) {
+  const v = viewRect();
+  zoomAnchored(z, anchor, (v.left + v.right) / 2, (v.top + v.bottom) / 2);
+}
+
+export function zoomToBox(pageIndex: number, box: Box, z?: number) {
+  const page = document.querySelector(`svg.page[data-page-index="${pageIndex}"]`);
+  if (!pagesEl() || !page) return;
+  const view = viewRect();
   const w = view.right - view.left;
   const h = view.bottom - view.top;
   const pageW1 = page.getBoundingClientRect().width / useStore.getState().zoom;
   const target = z ?? fitZoom(box, { w, h }, pageW1);
-  const anchor = { page, fx: (box.x + box.w / 2) / PAGE_W, fy: (box.y + box.h / 2) / PAGE_H };
-  zoomAnchored(target, anchor, (view.left + view.right) / 2, (view.top + view.bottom) / 2);
+  zoomCentered(target, { page, fx: (box.x + box.w / 2) / PAGE_W, fy: (box.y + box.h / 2) / PAGE_H });
 }
 
 /** Ctrl + hjul (och nyp på Chromebookens styrplatta) zoomar kring muspekaren. */
