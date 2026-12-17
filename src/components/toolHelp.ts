@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  CircleDot,
   CircleHelp,
   CloudDownload,
   Ellipsis,
@@ -51,6 +52,12 @@ export interface ToolHelp {
 
 export const TOOLS = {
   block: { label: "Välj block", icon: BookOpen, tip: "Välj block", help: "Byt mellan dina block (anteckningsböcker)." },
+  pie: {
+    label: "Snabbmeny",
+    icon: CircleDot,
+    tip: "Snabbmenyn: pennor, ångra, sudd, lasso, zoom",
+    help: "Öppnar snabbmenyn med 8 val. Den öppnas också med långt tryck med pennan (Chromebook), ett finger som hålls still, pennans knapp eller högerklick.",
+  },
   pen: { label: "Penna", icon: Pen, tip: "Penna", help: "Skriv och rita med vald färg och tjocklek." },
   color: {
     label: "Färg",

@@ -14,6 +14,8 @@ const ITEM = 48;
 const SLOTS = 8;
 const DEAD = 28; // inom den radien väljs inget
 const OUTER = R + ITEM; // utanför: stäng utan val
+/** Menyns yttre radie, för den som vill lägga den bredvid något. */
+export const PIE_OUTER = OUTER;
 
 interface Item {
   key: string;

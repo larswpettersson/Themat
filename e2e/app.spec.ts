@@ -1066,6 +1066,27 @@ test("K-PIE-04: snabbmenyn har 8 val på fasta väderstreck", async ({ page }) =
   await page.keyboard.press("Escape");
 });
 
+test("K-PIE-05: knappen Snabbmeny öppnar menyn med 8 val", async ({ page }) => {
+  const btn = page.getByRole("button", { name: "Snabbmeny", exact: true });
+  await btn.click();
+  const menu = page.getByRole("menu", { name: "Snabbmeny" });
+  await expect(menu.getByRole("menuitem")).toHaveCount(8);
+  await expect(btn).toHaveAttribute("aria-pressed", "true");
+  const ring = await boxOf(menu.locator(".pie-ring"));
+  const vp = page.viewportSize()!;
+  expect(ring.x).toBeGreaterThanOrEqual(0);
+  expect(ring.y).toBeGreaterThanOrEqual(0);
+  expect(ring.x + ring.width).toBeLessThanOrEqual(vp.width);
+  expect(ring.y + ring.height).toBeLessThanOrEqual(vp.height);
+  // Menyn ligger under verktygsraden och täcker inte knappen.
+  const bar = await boxOf(page.locator("header.toolbar"));
+  expect(ring.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  await menu.getByRole("menuitem", { name: "Sudd", exact: true }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sudd", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(btn).toHaveAttribute("aria-pressed", "false");
+});
+
 /** Uppspelningen spelas klart i den väntade ordningen (dragens id), och alla drag är färdigritade. */
 async function expectPlayback(page: Page, expected: string[]) {
   const player = page.getByRole("dialog", { name: "Spela upp" });

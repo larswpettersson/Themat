@@ -32,6 +32,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 
 ## 6. Snabbmenyn går att lära sig med handen
 - Snabbmenyn har **högst 8 platser**, placerade **symmetriskt** som väderstreck. Det gör att handen lär sig var valen finns (proprioception, muskelminne) och kan välja med en gest utan att titta. Forskning om cirkelmenyer (marking menus) visar att 8 riktningar är gränsen för säkra val.
+- Snabbmenyn finns också som knapp längst till vänster i verktygsraden, för den som inte minns gesten (och för Apple Pencil, där ett långt tryck inte öppnar den).
 - En plats betyder **alltid samma sak**. Valen byter inte plats beroende på läge eller historik.
 - Färgplatser är därför **fasta favoriter** som eleven själv väljer, inte "senast använda". Senast använda flyttar runt färgerna, och då kan handen inte lära sig dem.
 - Platserna (medurs från norr):
