@@ -149,4 +149,5 @@ export const HINT_COLOR = "#0f766e";
 export const HINT_FONT_SIZE = 24;
 export const HINT_LINE_HEIGHT = 26;
 export const HINT_MAX_WIDTH = 250;
+export const HINT_BUBBLE_PAD = 6;
 export const HINT_FONT = `${HINT_FONT_SIZE}px Caveat`;

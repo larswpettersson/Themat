@@ -4,6 +4,7 @@ import { boundsOf, pointInPolygon, strokeHit, strokeInLasso } from "./geometry";
 import { measureHintText } from "./measure";
 import { fileName, yymmdd } from "./google/fileName";
 import { layoutNotes } from "./tutor/layout";
+import { speakAloud, stopSpeaking } from "./speech";
 import type { Effort } from "./tutor/prompt";
 import * as folder from "./folder";
 import { ARTEFACT } from "./platform";
@@ -832,6 +833,7 @@ export const useStore = create<State>()((set, get) => ({
   async askTutor(lasso, question) {
     const { notebook, activePage, settings, tutor } = get();
     if (!notebook || tutor.kind === "thinking") return;
+    stopSpeaking();
     if (lasso) get().doneWithLasso();
     if (!ARTEFACT && !settings.apiKey) {
       set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
@@ -877,6 +879,7 @@ export const useStore = create<State>()((set, get) => ({
         tutor: hints.length ? { kind: "idle" } : { kind: "error", message: "Handledaren hade inget att skriva den här gången." },
         hintsDimmed: false,
       });
+      if (hints.length) speakAloud(hints.map((hint) => hint.text).join(" "));
     } catch (e) {
       console.error(e);
       set({ lasso: null, tutor: { kind: "error", message: describeError(e) } });

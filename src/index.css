@@ -410,6 +410,54 @@ button.icon {
 .hint-hit {
   fill: transparent;
 }
+.hint-bubble {
+  animation: hint-bubble-in 240ms ease-out both;
+}
+.hint-markup {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: hint-markup-draw 700ms ease-out forwards;
+}
+.hint-speak-button {
+  position: absolute;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: #f0fdfa;
+  color: var(--accent);
+}
+.hint-speak-button:hover:not(:disabled) {
+  background: #ccfbf1;
+}
+@keyframes hint-bubble-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes hint-markup-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hint-bubble,
+  .hint-markup {
+    animation: none;
+  }
+  .hint-markup {
+    stroke-dashoffset: 0;
+  }
+}
 .hint.interactive {
   cursor: pointer;
 }

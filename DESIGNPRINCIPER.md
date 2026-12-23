@@ -49,6 +49,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Den ställer sokratiska frågor och ger ledtrådar, en eller två korta anteckningar åt gången.
 - Elevens skrift, uppgiften och handledarens anteckningar hålls isär (`meta.author`), så att handledaren aldrig tar sina egna tips för elevens lösning.
 - Anteckningarna kan dämpas eller tas bort.
+- Handledarens markeringar ritas in och texten visas i en pratbubbla. Webbläsarens talsyntes läser upp den när den finns; annars ligger texten kvar i bubblan.
 
 ## 8. Enkelt före fler val
 - Allt går att ångra. Det som raderas går att hämta tillbaka (Drive-papperskorgen i artefakten).
@@ -63,6 +64,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Versionen utan Google och offlinefilen kontaktar aldrig Google.
 - Inget skickas till handledaren förrän eleven trycker Fråga.
 - Röstfrågan använder webbläsarens taligenkänning, som skickar ljudet till Google (Chrome) eller Apple (iPad). Den finns därför inte i versionen utan Google.
+- Uppläsningen av handledartips använder webbläsarens talsyntes, som kan använda plattformens rösttjänst. Texten finns alltid kvar i pratbubblan om uppläsningen inte kan starta.
 
 ## 11. Spara det som behövs för att kunna spela upp
 - Varje penndrag sparas med tid för varje punkt, och suddade drag sparas med när de suddades. Det kan inte läggas till i efterhand, så det sparas från början.

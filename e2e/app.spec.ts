@@ -108,6 +108,60 @@ test("K-HINT-01/03/05: handledarens tips hamnar på sidan, taggade, utan att tä
   await expect(hint).toHaveAttribute("opacity", "0.3");
 });
 
+test("K-HINT-06: handledartips ritas in, visas i pratbubbla och läses upp", async ({ page }) => {
+  await page.evaluate(() => {
+    const spoken: string[] = [];
+    (window as unknown as { spoken: string[] }).spoken = spoken;
+    class MockUtterance {
+      text: string;
+      lang = "";
+      constructor(text: string) {
+        this.text = text;
+      }
+    }
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { configurable: true, value: MockUtterance });
+    Object.defineProperty(window, "speechSynthesis", {
+      configurable: true,
+      value: {
+        cancel: () => undefined,
+        speak: (utterance: { text: string }) => spoken.push(utterance.text),
+      },
+    });
+  });
+  await page.route("https://api.anthropic.com/**", (route) =>
+    route.fulfill({
+      json: mockReply([
+        {
+          text: "Hur gör du för att flytta alla x till en sida?",
+          target: { x: 200, y: 190, w: 420, h: 110 },
+          markup: "circle",
+        },
+      ]),
+    }),
+  );
+  await draw(page, [100, 100], [300, 140]);
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+
+  const hint = page.getByTestId("hint");
+  await expect(hint).toHaveCount(1);
+  await expect(hint.getByTestId("hint-bubble")).toBeVisible();
+  await expect(hint.getByTestId("hint-markup")).toHaveAttribute("pathLength", "1");
+  await expect(page.getByTestId("hint-speak")).toBeVisible();
+  const spoken = () => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
+  await expect.poll(spoken).toEqual(["Hur gör du för att flytta alla x till en sida?"]);
+  await page.getByTestId("hint-speak").click();
+  await expect.poll(spoken).toHaveLength(2);
+
+  await page.evaluate(() => {
+    Object.defineProperty(window, "speechSynthesis", { configurable: true, value: undefined });
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { configurable: true, value: undefined });
+  });
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  await expect(page.getByTestId("hint")).toHaveCount(2);
+  await expect(page.getByTestId("hint-speak")).toHaveCount(0);
+  await expect(page.getByTestId("hint-bubble").last()).toBeVisible();
+});
+
 /** Ring in med lassot (musen), i sidpixlar. */
 async function lassoAround(page: Page, loop: [number, number][]) {
   const lasso = page.getByRole("button", { name: "Lasso", exact: true });

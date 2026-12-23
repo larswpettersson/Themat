@@ -98,7 +98,7 @@ export const TOOLS = {
     label: "Fråga handledaren",
     icon: Hand,
     tip: "Räck upp handen: handledaren tittar på sidan",
-    help: "Räck upp handen. Handledaren tittar på sidan och skriver en ledtråd i marginalen, aldrig svaret.",
+    help: "Räck upp handen. Handledaren tittar på sidan och ritar en ledtråd i en pratbubbla, aldrig svaret. Tipset läses upp när webbläsaren kan det.",
   },
   dim: {
     label: "Dämpa tips",

@@ -32,6 +32,42 @@ export interface Listening {
   stop(): void;
 }
 
+export interface Spoken {
+  stop(): void;
+}
+
+export function canSpeakAloud(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.speechSynthesis?.speak === "function" &&
+    typeof SpeechSynthesisUtterance !== "undefined"
+  );
+}
+
+export function stopSpeaking(): void {
+  if (!canSpeakAloud()) return;
+  try {
+    window.speechSynthesis.cancel();
+  } catch {
+    return;
+  }
+}
+
+export function speakAloud(text: string): Spoken | null {
+  const message = text.trim();
+  if (!message || !canSpeakAloud()) return null;
+  try {
+    const synthesis = window.speechSynthesis;
+    synthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(message);
+    utterance.lang = "sv-SE";
+    synthesis.speak(utterance);
+    return { stop: () => synthesis.cancel() };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Lyssna på svenska. onText får hela texten hittills (även preliminär),
  * onEnd kallas när lyssnandet slutar, med ett felmeddelande om något gick fel.
