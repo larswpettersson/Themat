@@ -1,15 +1,16 @@
 import { del, get as idbGet, set as idbSet } from "idb-keyval";
 import { create } from "zustand";
-import { boundsOf, pointInPolygon, strokeHit, strokeInLasso } from "./geometry";
+import { boundsOf, boxesOverlap, pointInPolygon, strokeHit, strokeInLasso } from "./geometry";
 import { measureHintText } from "./measure";
 import { fileName, yymmdd } from "./google/fileName";
+import { clampHint } from "./hints/bubble";
 import { layoutNotes } from "./tutor/layout";
 import { speakAloud, stopSpeaking, unlockSpeech } from "./speech";
 import type { Effort } from "./tutor/prompt";
 import * as folder from "./folder";
 import { ARTEFACT } from "./platform";
 import { decodeNotebook, encodeNotebook, type StoredNotebook } from "./notebookFormat";
-import { clipToPage, edgeOffset, edgeStroke, MM, type Ruler } from "./ruler";
+import type { Ruler } from "./ruler";
 import {
   PAGE_H,
   PAGE_W,
@@ -53,6 +54,8 @@ export interface Selection {
   pageIndex: number;
   ids: string[];
   points: [number, number][];
+  /** Tips vars mål också är markerat: då flyttas målet med. */
+  withTarget: string[];
   /** Ny för varje inringning (inte när den flyttas). */
   seq: number;
 }
@@ -76,9 +79,9 @@ function loadSettings(): Settings {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
     const effort: Effort = ["low", "medium", "high"].includes(s.effort) ? s.effort : "low";
-    return { apiKey: s.apiKey ?? "", effort, googleClientId: s.googleClientId ?? "", readAloud: s.readAloud !== false };
+    return { apiKey: s.apiKey ?? "", effort, googleClientId: s.googleClientId ?? "", readAloud: s.readAloud === true };
   } catch {
-    return { apiKey: "", effort: "low", googleClientId: "", readAloud: true };
+    return { apiKey: "", effort: "low", googleClientId: "", readAloud: false };
   }
 }
 
@@ -182,11 +185,6 @@ interface State {
   /** Lägg fram linjalen på sidan (mitt i det som syns), eller ta bort den. */
   toggleRuler(pageIndex: number, cy: number): void;
   moveRuler(r: Partial<Ruler>): void;
-  /** Rita ett streck längs hela kanten, från sidkant till sidkant. */
-  rulerFullLine(): void;
-  /** Börja mäta upp ett kort streck med handtag. */
-  rulerStartSeg(): void;
-  rulerCommitSeg(): void;
   closePie(): void;
   /** Menyn står kvar fast fingret släpps (ett kort tryck på knappen). */
   releasePieHold(): void;
@@ -201,6 +199,8 @@ interface State {
   updateBox(id: string, box: Box): void;
   removeElement(id: string): void;
   toggleHint(id: string): void;
+  /** Flytta en pratbubbla. Det den beskriver ligger kvar. */
+  moveHint(id: string, x: number, y: number): void;
   toggleDimAll(): void;
 
   setPendingImage(p: PendingImage | null): void;
@@ -502,7 +502,11 @@ export const useStore = create<State>()((set, get) => ({
       })
       .map((e) => e.id);
     // Även en inringning utan drag (t.ex. runt en tryckt uppgift) går att fråga om och zooma till.
-    set({ selection: { pageIndex, ids, points, seq: ++selectionSeq }, activePage: pageIndex });
+    const strokes = page.elements.filter((e) => e.type === "stroke" && ids.includes(e.id)) as StrokeEl[];
+    const withTarget = page.elements
+      .filter((e) => e.type === "hint" && strokes.some((s) => boxesOverlap(s.bbox, e.target)))
+      .map((e) => e.id);
+    set({ selection: { pageIndex, ids, points, withTarget, seq: ++selectionSeq }, activePage: pageIndex });
   },
 
   moveSelection(dx, dy) {
@@ -522,11 +526,11 @@ export const useStore = create<State>()((set, get) => ({
             };
           }
           if (e.type === "image") return { ...e, box: { ...e.box, x: e.box.x + dx, y: e.box.y + dy } };
-          return {
-            ...e,
-            box: { ...e.box, x: e.box.x + dx, y: e.box.y + dy },
-            target: { ...e.target, x: e.target.x + dx, y: e.target.y + dy },
-          };
+          // Målet följer bara med när det som beskrivs också är markerat.
+          const box = { ...e.box, x: e.box.x + dx, y: e.box.y + dy };
+          return selection.withTarget.includes(e.id)
+            ? { ...e, box, target: { ...e.target, x: e.target.x + dx, y: e.target.y + dy } }
+            : { ...e, box, moved: true };
         }),
       ),
     });
@@ -554,31 +558,11 @@ export const useStore = create<State>()((set, get) => ({
   toggleRuler(pageIndex, cy) {
     const r = get().ruler;
     if (r && r.pageIndex === pageIndex) set({ ruler: null });
-    else set({ ruler: { pageIndex, cx: PAGE_W / 2, cy, angle: 0, seg: null } });
+    else set({ ruler: { pageIndex, cx: PAGE_W / 2, cy, angle: 0 } });
   },
   moveRuler(patch) {
     const r = get().ruler;
     if (r) set({ ruler: { ...r, ...patch } });
-  },
-  rulerFullLine() {
-    const { ruler, penSize } = get();
-    if (!ruler) return;
-    const off = edgeOffset(penSize);
-    const span = clipToPage(ruler, off);
-    if (!span) return;
-    get().addStroke(ruler.pageIndex, edgeStroke(ruler, span[0], span[1], off), true);
-  },
-  rulerStartSeg() {
-    const r = get().ruler;
-    if (r) set({ ruler: { ...r, seg: r.seg ?? { a: -20 * MM, b: 20 * MM } } });
-  },
-  rulerCommitSeg() {
-    const { ruler, penSize } = get();
-    if (!ruler?.seg) return;
-    const { a, b } = ruler.seg;
-    set({ ruler: { ...ruler, seg: null } });
-    if (Math.abs(b - a) < 2) return;
-    get().addStroke(ruler.pageIndex, edgeStroke(ruler, a, b, edgeOffset(penSize)), true);
   },
   closePie: () => set({ pie: null }),
 
@@ -675,6 +659,15 @@ export const useStore = create<State>()((set, get) => ({
     set({ notebook: mapAllElements(nb, (e) => (e.id === id ? null : e)), selectedId: null });
   },
 
+  moveHint(id, x, y) {
+    const nb = get().notebook;
+    if (!nb) return;
+    set({
+      notebook: mapAllElements(nb, (e) =>
+        e.id === id && e.type === "hint" ? { ...e, box: clampHint(e.box, x, y), moved: true } : e,
+      ),
+    });
+  },
   toggleHint(id) {
     const nb = get().notebook;
     if (!nb) return;

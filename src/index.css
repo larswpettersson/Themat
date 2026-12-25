@@ -459,6 +459,8 @@ button.icon {
   }
 }
 .hint.interactive {
+  /* Fingret flyttar bubblan i stället för att scrolla. */
+  touch-action: none;
   cursor: pointer;
 }
 .hint-close {
@@ -781,28 +783,6 @@ label.radio .hint-text {
   pointer-events: none;
   user-select: none;
 }
-.ruler-button {
-  cursor: pointer;
-}
-.ruler-button rect {
-  fill: #fff;
-  stroke: #64748b;
-}
-.ruler-button text {
-  font: 600 13px system-ui, sans-serif;
-  fill: #1e293b;
-  user-select: none;
-}
-.ruler-button.primary rect {
-  fill: #2563eb;
-  stroke: #2563eb;
-}
-.ruler-button.primary text {
-  fill: #fff;
-}
-.ruler-button:hover rect {
-  stroke-width: 2;
-}
 .ruler-close {
   cursor: pointer;
 }
@@ -827,17 +807,6 @@ label.radio .hint-text {
   stroke-linecap: round;
   pointer-events: none;
 }
-.ruler-seg-bar {
-  fill: rgb(37 99 235 / 0.25);
-  cursor: ew-resize;
-}
-.ruler-grip {
-  fill: #fff;
-  stroke: #2563eb;
-  stroke-width: 2.5;
-  cursor: ew-resize;
-}
-
 .diagnostics {
   max-height: 240px;
   overflow: auto;

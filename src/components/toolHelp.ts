@@ -98,7 +98,7 @@ export const TOOLS = {
     label: "Fråga handledaren",
     icon: Hand,
     tip: "Räck upp handen: handledaren tittar på sidan",
-    help: "Räck upp handen. Handledaren tittar på sidan och ritar en ledtråd i en pratbubbla, aldrig svaret. Tipset läses upp när webbläsaren kan det.",
+    help: "Räck upp handen. Handledaren tittar på sidan och ritar en ledtråd i en pratbubbla, aldrig svaret. Högtalarknappen läser upp tipset.",
   },
   dim: {
     label: "Dämpa tips",
@@ -182,7 +182,8 @@ export const MORE = {
 
 export const GESTURES: { what: string; how: string }[] = [
   { what: "Zooma", how: "Ring in med lassot och välj Zooma. Eller tryck två gånger med fingret, håll kvar och dra nedåt (in) eller uppåt (ut). Ctrl + hjul fungerar också. Zoom 100 % finns i snabbmenyn och verktygsraden." },
-  { what: "Snabbmeny", how: "Håll fingret på knappen längst till vänster i verktygsraden: menyn syns där pennan är, och försvinner när du släpper. Långt tryck med pennan, ett finger som hålls still på sidan eller högerklick ger en meny som står kvar. Pennorna ligger upptill, Ångra till vänster, Gör om till höger, Sudd nedåt, Lasso snett nedåt vänster och Zoom 100 % snett nedåt höger." },
+  { what: "Snabbmeny", how: "Håll fingret på knappen längst till vänster i verktygsraden: menyn syns där pennan är, och försvinner när du släpper. Långt tryck med pennan, ett finger som hålls still på sidan eller högerklick ger en meny som står kvar. Svep åt ett håll för att välja direkt. Pennorna ligger upptill, Ångra till vänster, Gör om till höger, Sudd nedåt, Lasso snett nedåt vänster och Zoom 100 % snett nedåt höger." },
+  { what: "Flytta ett tips", how: "Dra pratbubblan med fingret, eller med musen i Markera. En linje visar vad tipset handlar om." },
   { what: "Ta bort ett tips", how: "Sudda över tipsets text, eller ring in det med lassot och tryck Radera." },
   { what: "Linjalen", how: "Flytta med ett finger, vrid med två. Med musen: hjulet vrider." },
   { what: "Scrolla", how: "När du har skrivit med pennan scrollar fingret sidan. Pennan skriver alltid." },

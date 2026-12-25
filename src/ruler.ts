@@ -13,18 +13,15 @@ export interface Ruler {
   cy: number;
   /** Grader, medurs på skärmen. */
   angle: number;
-  /** Kort streck som håller på att mätas upp: från a till b längs kanten. */
-  seg: { a: number; b: number } | null;
 }
 
 /** Bandets bredd i sidpixlar (ungefär 2 cm). */
 export const RULER_H = 76;
 /** Så långt bandet ritas åt båda hållen; sidan klipper resten. */
 export const RULER_LEN = 1600;
-/** Var knapparna och handtagen sitter, i linjalens koordinater. */
+/** Var vredet, vinkeln och krysset sitter, i linjalens koordinater. */
 export const RULER_UI = {
   knob: { x: -215, y: 54, r: 18 },
-  grip: { y: 13, r: 16 },
   buttonsY: 42,
 } as const;
 
@@ -68,34 +65,6 @@ export function shownAngle(deg: number): number {
 /** Håll linjalens mitt på sidan, så att knapparna alltid syns. */
 export function clampCenter(x: number, y: number): [number, number] {
   return [Math.min(Math.max(x, 0), PAGE_W), Math.min(Math.max(y, 0), PAGE_H)];
-}
-
-/**
- * Var linjen ly = offset korsar sidans kanter: [tMin, tMax] längs kanten
- * (Liang–Barsky). null om linjen inte går över sidan alls.
- */
-export function clipToPage(r: Pick<Ruler, "cx" | "cy" | "angle">, offset: number): [number, number] | null {
-  const [x0, y0] = toPageXY(r, 0, offset);
-  const ux = Math.cos(rad(r.angle));
-  const uy = Math.sin(rad(r.angle));
-  let lo = -Infinity;
-  let hi = Infinity;
-  const edges: [number, number][] = [
-    [-ux, x0], // x >= 0
-    [ux, PAGE_W - x0], // x <= PAGE_W
-    [-uy, y0], // y >= 0
-    [uy, PAGE_H - y0], // y <= PAGE_H
-  ];
-  for (const [p, q] of edges) {
-    if (Math.abs(p) < 1e-9) {
-      if (q < 0) return null;
-      continue;
-    }
-    const t = q / p;
-    if (p < 0) lo = Math.max(lo, t);
-    else hi = Math.min(hi, t);
-  }
-  return lo < hi ? [lo, hi] : null;
 }
 
 /** Penndrag längs kanten, från a till b (linjalens x), med jämn bredd. */

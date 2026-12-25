@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { Volume2 } from "lucide-react";
 import { markupPath } from "../hints/markup";
 import { canSpeakAloud, onVoicesChanged, speakAloud } from "../speech";
-import { bubbleBox, bubbleTail, speakButtonCenter } from "../hints/bubble";
+import { bubbleBox, bubbleTail, leaderLine, speakButtonCenter } from "../hints/bubble";
 import { strokePath } from "../ink";
 import { useStore } from "../store";
 import {
@@ -63,8 +63,11 @@ const StrokeLayer = memo(function StrokeLayer({ elements }: { elements: El[] }) 
 /** Bubblan ritas under penndragen, så att det eleven skriver ovanpå syns. */
 function HintBubble({ hint, dimAll }: { hint: HintEl; dimAll: boolean }) {
   const bubble = bubbleBox(hint.box);
+  // Flyttad bubbla: en linje visar vad den beskriver. Pilen gör redan det.
+  const line = hint.moved && hint.markup !== "arrow" ? leaderLine(hint.target, bubble) : null;
   return (
     <g className="hint-bubble-layer" pointerEvents="none" opacity={dimAll || hint.dimmed ? 0.3 : 1}>
+      {line && <path data-testid="hint-line" d={line} fill="none" stroke={HINT_COLOR} strokeWidth={1.5} strokeLinecap="round" />}
       <path className="hint-bubble-tail" d={bubbleTail(hint.target, bubble)} fill="#f0fdfa" stroke={HINT_COLOR} strokeWidth={1.5} />
       <rect
         className="hint-bubble"
@@ -272,22 +275,12 @@ function LassoPath({
 
 type RulerDrag =
   | { kind: "gesture"; raw: number }
-  | { kind: "knob" }
-  | { kind: "seg"; which: "a" | "b" | "both"; startX: number; orig: { a: number; b: number } };
+  | { kind: "knob" };
 
 /** Vad på linjalen träffas vid (lx, ly)? null: inget (då ritar man som vanligt). */
 function rulerHit(r: Ruler, lx: number, ly: number, isPen: boolean): RulerDrag | null {
   const k = RULER_UI.knob;
   if (Math.hypot(lx - k.x, ly - k.y) <= k.r) return { kind: "knob" };
-  const seg = r.seg;
-  const g = RULER_UI.grip;
-  if (seg && Math.abs(ly - g.y) <= g.r) {
-    const orig = { ...seg };
-    if (Math.abs(lx - seg.a) <= g.r) return { kind: "seg", which: "a", startX: lx, orig };
-    if (Math.abs(lx - seg.b) <= g.r) return { kind: "seg", which: "b", startX: lx, orig };
-    if (lx > Math.min(seg.a, seg.b) && lx < Math.max(seg.a, seg.b))
-      return { kind: "seg", which: "both", startX: lx, orig };
-  }
   // Pennan nära kanten ritar (låst till kanten); längre in på bandet flyttar den linjalen.
   if (onBand(lx, ly) && !(isPen && ly <= SNAP_INSIDE)) return { kind: "gesture", raw: r.angle };
   return null;
@@ -297,9 +290,9 @@ const KNOB_BASE = (Math.atan2(RULER_UI.knob.y, RULER_UI.knob.x) * 180) / Math.PI
 
 /** Långt tryck (penna eller finger) öppnar snabbmenyn. iPad skickar inget
  * contextmenu-event vid långt tryck, så appen mäter själv. */
-const LONG_PRESS_MS = 350;
+const LONG_PRESS_MS = 175;
 /** Delar av sidan som tas emot med klick, så beröring där lämnas åt webbläsaren. */
-const TAPPABLE = ".ruler-button, .ruler-close, .hint.interactive, .image-delete";
+const TAPPABLE = ".ruler-close, .hint.interactive, .image-delete";
 const LONG_PRESS_SLOP = 8;
 /** Dubbeltryck med fingret: andra trycket inom så här lång tid och nära det första. */
 const DOUBLE_TAP_MS = 300;
@@ -319,6 +312,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const lassoPoints = useRef<[number, number][]>([]);
   const selection = useStore((s) => (s.selection?.pageIndex === index ? s.selection : null));
   const moveDrag = useRef<{ x: number; y: number } | null>(null);
+  /** En pratbubbla som flyttas med fingret (eller musen i Markera). */
+  const hintDrag = useRef<{ pointer: number; id: string; x: number; y: number; box: Box; moved: boolean } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [live, setLive] = useState<{ points: Pt[]; pressure: boolean } | null>(null);
   const activePointer = useRef<number | null>(null);
@@ -401,6 +396,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     liveTimes.current = [];
     lassoPoints.current = [];
     moveDrag.current = null;
+    hintDrag.current = null;
     edgeLine.current = null;
     cancelAnimationFrame(raf.current);
     raf.current = 0;
@@ -466,12 +462,6 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (drag.kind === "knob") {
       const deg = (Math.atan2(p[1] - r.cy, p[0] - r.cx) * 180) / Math.PI - KNOB_BASE;
       s.moveRuler({ angle: snapAngle(deg) });
-    } else if (drag.kind === "seg") {
-      const d = toLocal(r, p[0], p[1])[0] - drag.startX;
-      const { a, b } = drag.orig;
-      s.moveRuler({
-        seg: drag.which === "a" ? { a: a + d, b } : drag.which === "b" ? { a, b: b + d } : { a: a + d, b: b + d },
-      });
     } else {
       const ids = [...rulerPtrs.current.keys()];
       if (ids.length === 1) {
@@ -508,10 +498,41 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     return true;
   };
 
+  /** Fingret på en pratbubbla flyttar den; med musen görs det i Markera. true = hanterat. */
+  const hintDown = (e: React.PointerEvent<SVGSVGElement>): boolean => {
+    if (hintDrag.current || activePointer.current !== null || fingerScroll.current) return false;
+    if (e.pointerType !== "touch" && !(tool === "select" && e.button === 0)) return false;
+    const [x, y] = toPage(e);
+    const hint = elements.findLast((h): h is HintEl => {
+      if (h.type !== "hint") return false;
+      const b = bubbleBox(h.box);
+      return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+    });
+    if (!hint) return false;
+    hintDrag.current = { pointer: e.pointerId, id: hint.id, x, y, box: hint.box, moved: false };
+    return true;
+  };
+
+  const hintMove = (e: React.PointerEvent<SVGSVGElement>): boolean => {
+    const d = hintDrag.current;
+    if (d?.pointer !== e.pointerId) return false;
+    const [x, y] = toPage(e);
+    if (!d.moved) {
+      if (Math.hypot(x - d.x, y - d.y) < 5) return true;
+      d.moved = true;
+      // Först nu: ett tryck utan rörelse ska fortfarande bli ett klick på tipset.
+      svgRef.current!.setPointerCapture(e.pointerId);
+      useStore.getState().checkpoint();
+    }
+    useStore.getState().moveHint(d.id, d.box.x + x - d.x, d.box.y + y - d.y);
+    return true;
+  };
+
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const s = useStore.getState();
     if (rulerDown(e)) return;
     if (tool === "pan") return;
+    if (hintDown(e)) return;
     if (e.pointerType === "pen") s.setPenSeen();
     // När en penna har använts ritar fingrar inte längre (handflatsskydd),
     // i stället scrollar ett finger sidan. Pennan skriver, fingret bläddrar.
@@ -587,6 +608,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     const lp = longPress.current;
     if (lp && lp.id === e.pointerId && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > LONG_PRESS_SLOP) cancelLongPress();
     if (rulerMove(e)) return;
+    if (hintMove(e)) return;
     const dz = dragZoomRef.current;
     if (dz && dz.id === e.pointerId) {
       if (Math.abs(e.clientY - dz.y0) > 4) dz.moved = true;
@@ -655,6 +677,10 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
     if (longPress.current?.id === e.pointerId) cancelLongPress();
     if (rulerUp(e)) return;
+    if (hintDrag.current?.pointer === e.pointerId) {
+      hintDrag.current = null;
+      return;
+    }
     if (dragZoomRef.current?.id === e.pointerId) {
       const dz = dragZoomRef.current;
       dragZoomRef.current = null;
@@ -791,7 +817,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         {liveLasso && (
           <LassoPath points={liveLasso} closed={false} color="#2563eb" />
         )}
-        {ruler && <RulerView ruler={ruler} penColor={penColor} penSize={penSize} />}
+        {ruler && <RulerView ruler={ruler} />}
         {live && <LiveStroke points={live.points} color={penColor} size={penSize} pressure={live.pressure} />}
       </svg>
       {speakable &&

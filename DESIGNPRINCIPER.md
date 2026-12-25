@@ -33,6 +33,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 ## 6. Snabbmenyn går att lära sig med handen
 - Snabbmenyn har **högst 8 platser**, placerade **symmetriskt** som väderstreck. Det gör att handen lär sig var valen finns (proprioception, muskelminne) och kan välja med en gest utan att titta. Forskning om cirkelmenyer (marking menus) visar att 8 riktningar är gränsen för säkra val.
 - Knappen **Snabbmeny** längst till vänster är **fjädrande**: håll fingret på den (vänster hand) så syns menyn direkt där pennspetsen är, hovrar eller senast var, och pennan väljer. Släpps fingret försvinner menyn. Pennorna (Chromebook, Apple Pencil) har ingen knapp som appen kan använda.
+- En **svajp** åt ett håll räcker: den väljer det den passerar, även om den släpps långt utanför menyn. Menyn kommer efter 0,175 s med stilla finger.
 - En plats betyder **alltid samma sak**. Valen byter inte plats beroende på läge eller historik.
 - Färgplatser är därför **fasta favoriter** som eleven själv väljer, inte "senast använda". Senast använda flyttar runt färgerna, och då kan handen inte lära sig dem.
 - Platserna (medurs från norr):
@@ -49,7 +50,8 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Den ställer sokratiska frågor och ger ledtrådar, en eller två korta anteckningar åt gången.
 - Elevens skrift, uppgiften och handledarens anteckningar hålls isär (`meta.author`), så att handledaren aldrig tar sina egna tips för elevens lösning.
 - Anteckningarna kan dämpas eller tas bort.
-- Handledarens markeringar ritas in och texten visas i en pratbubbla. Webbläsarens talsyntes läser upp den när den finns; annars ligger texten kvar i bubblan.
+- Handledarens markeringar ritas in och texten visas i en pratbubbla. Högtalarknappen läser upp den; av sig självt läses inget upp om man inte slår på det.
+- Bubblan går att flytta undan med fingret. Det den beskriver ligger kvar, och en linje går dit.
 
 ## 8. Enkelt före fler val
 - Allt går att ångra. Det som raderas går att hämta tillbaka (Drive-papperskorgen i artefakten).
@@ -64,7 +66,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Versionen utan Google och offlinefilen kontaktar aldrig Google.
 - Inget skickas till handledaren förrän eleven trycker Fråga.
 - Röstfrågan använder webbläsarens taligenkänning, som skickar ljudet till Google (Chrome) eller Apple (iPad). Den finns därför inte i versionen utan Google.
-- Uppläsningen av handledartips använder webbläsarens talsyntes. En nätverksröst (till exempel "Google svenska" i Chrome) skickar texten till röstens tjänst, därför använder versionen utan Google bara röster som finns på enheten; finns ingen sådan läses inget upp. Automatisk uppläsning kan stängas av i ⚙. Texten finns alltid kvar i pratbubblan.
+- Uppläsningen av handledartips använder webbläsarens talsyntes. En nätverksröst (till exempel "Google svenska" i Chrome) skickar texten till röstens tjänst, därför använder versionen utan Google bara röster som finns på enheten; finns ingen sådan läses inget upp. Automatisk uppläsning är av från början och slås på i ⚙. Texten finns alltid kvar i pratbubblan.
 
 ## 11. Spara det som behövs för att kunna spela upp
 - Varje penndrag sparas med tid för varje punkt, och suddade drag sparas med när de suddades. Det kan inte läggas till i efterhand, så det sparas från början.

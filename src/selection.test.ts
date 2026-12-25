@@ -38,10 +38,10 @@ describe("rutan runt det inringade", () => {
     bbox: { x: 10, y: 20, w: 30, h: 40 },
   } as unknown as El;
   it("använder de markerade dragen", () => {
-    expect(selectionBounds([stroke], { pageIndex: 0, ids: ["a"], points: [], seq: 1 })).toEqual(stroke.type === "stroke" ? stroke.bbox : null);
+    expect(selectionBounds([stroke], { ids: ["a"], points: [] })).toEqual(stroke.type === "stroke" ? stroke.bbox : null);
   });
   it("använder inringningen när inget drag är markerat", () => {
-    const b = selectionBounds([stroke], { pageIndex: 0, ids: [], points: [[100, 100], [200, 100], [150, 180]], seq: 1 });
+    const b = selectionBounds([stroke], { ids: [], points: [[100, 100], [200, 100], [150, 180]] });
     expect(b).toMatchObject({ x: 100, y: 100, w: 100, h: 80 });
   });
 });

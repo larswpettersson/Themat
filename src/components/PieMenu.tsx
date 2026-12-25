@@ -7,12 +7,14 @@ import { zoomAt } from "../zoom";
 // Snabbmeny i en cirkel. Öppnas med knappen Snabbmeny (håll fingret på den),
 // långt tryck med pennan eller ett finger, eller högerklick. Välj genom att dra
 // mot ett val och lyfta pennan (en gest), eller genom att trycka på valet.
+// En svajp som passerar ett val och släpps längre ut väljer också det.
 
 const R = 88; // radie till mitten av valen
 const ITEM = 48;
 /** Alltid åtta platser, även om ett val saknas. */
 const SLOTS = 8;
 const DEAD = 28; // inom den radien väljs inget
+const SWIPE = 6; // så långt måste pekdonet röra sig för att räknas som en svajp
 const OUTER = R + ITEM; // utanför: stäng utan val
 
 interface Item {
@@ -33,6 +35,8 @@ export function PieMenu() {
 function Pie({ x, y, holdBy }: { x: number; y: number; holdBy?: number }) {
   const s = useStore();
   const [hot, setHot] = useState<number | null>(null);
+  /** Pekdon som är nedtryckta: var de började och vilket val de senast passerade. */
+  const swipes = useRef(new Map<number, { x: number; y: number; down: boolean; far: boolean; passed: number | null }>());
   const backdrop = useRef<HTMLDivElement>(null);
   // iPad: beröringar på menyn ska inte bli webbläsarens gester (nyp, lupp).
   useEffect(() => {
@@ -106,22 +110,48 @@ function Pie({ x, y, holdBy }: { x: number; y: number; holdBy?: number }) {
       close();
       if (it && !it.disabled) it.run();
     };
+    /** Följ svajpen från förra punkten till den här, även när den är så snabb att den hoppar över ringen. */
+    const track = (e: PointerEvent) => {
+      const w = swipes.current.get(e.pointerId) ?? { x, y, down: false, far: false, passed: null };
+      const d = Math.hypot(e.clientX - w.x, e.clientY - w.y);
+      const n = Math.max(1, Math.ceil(d / 6));
+      if (d > SWIPE || w.far) {
+        for (let i = 1; i <= n; i++) {
+          const sec = sectorAt(w.x + ((e.clientX - w.x) * i) / n, w.y + ((e.clientY - w.y) * i) / n);
+          if (typeof sec === "number") w.passed = sec;
+          else if (sec === null) w.passed = null;
+        }
+        w.far = true;
+        w.x = e.clientX;
+        w.y = e.clientY;
+      }
+      swipes.current.set(e.pointerId, w);
+      return w;
+    };
     const onMove = (e: PointerEvent) => {
       if (e.pointerId === holdBy) return;
+      const w = e.buttons ? track(e) : null;
       const sec = sectorAt(e.clientX, e.clientY);
-      setHot(typeof sec === "number" ? sec : null);
+      setHot(typeof sec === "number" ? sec : sec === "outside" ? (w?.passed ?? null) : null);
     };
     const onUp = (e: PointerEvent) => {
       // Fingret på knappen Snabbmeny sköts av knappen själv.
       if (e.pointerId === holdBy) return;
+      const w = track(e);
+      swipes.current.delete(e.pointerId);
+      // Trycket som öppnade menyn släpps utan att ha rört sig: menyn står kvar.
+      if (!w.far && !w.down) return;
       const sec = sectorAt(e.clientX, e.clientY);
-      if (sec === "outside") close();
-      else if (sec !== null) choose(sec);
+      if (sec === "outside") {
+        if (w.passed !== null) choose(w.passed);
+        else close();
+      } else if (sec !== null) choose(sec);
       // I mitten (t.ex. när pennan lyfts efter det långa trycket): menyn står kvar.
     };
     // Medan tummen håller knappen Snabbmeny väljer pennan redan när den nuddar
     // ett val: iPad kan annars avbryta lyftet när två beröringar pågår samtidigt.
     const onDown = (e: PointerEvent) => {
+      swipes.current.set(e.pointerId, { x: e.clientX, y: e.clientY, down: true, far: false, passed: null });
       if (holdBy === undefined || e.pointerId === holdBy) return;
       const sec = sectorAt(e.clientX, e.clientY);
       if (typeof sec === "number") {

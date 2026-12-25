@@ -2,7 +2,7 @@
 
 Ett handskrivet anteckningsblock där AI:n ställer frågor i marginalen i stället för att ge svaren.
 
-Eleven skriver för hand på rutade A4-sidor (7 mm, svagt blått). När hon trycker **Fråga** (den uppräckta handen) tittar Claude på sidan och ritar en kort ledtråd eller motfråga i turkos handstil i en pratbubbla bredvid hennes uträkning, ibland med en animerad ring eller pil. Tipset läses upp med webbläsarens talsyntes när det finns, och texten ligger kvar i bubblan annars. Handledaren ger aldrig svaret.
+Eleven skriver för hand på rutade A4-sidor (7 mm, svagt blått). När hon trycker **Fråga** (den uppräckta handen) tittar Claude på sidan och ritar en kort ledtråd eller motfråga i turkos handstil i en pratbubbla bredvid hennes uträkning, ibland med en animerad ring eller pil. Högtalarknappen i bubblan läser upp tipset. Handledaren ger aldrig svaret.
 
 ## Kom igång
 
@@ -38,12 +38,12 @@ Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DE
 | Markera (under Mer) | Flytta och ändra storlek på uppgiftsbilder. Klicka på ett tips för att dämpa det, × tar bort det. |
 | Lasso | Ring in något på sidan. Under det inringade kommer en rad: **?** (fråga handledaren om det inringade), **Skriv en fråga** (tangentbord, eller handskrift med pennan i rutan), **Säg en fråga** (inte i versionen utan Google), **Zooma** och **Radera** (eller Delete). Dra i det inringade för att flytta det. Efteråt är pennan tillbaka; Esc avbryter. |
 | Ångra / Gör om | Ctrl+Z och Ctrl+Shift+Z (eller Ctrl+Y). |
-| Linjal | Lägger fram en linjal (cm och mm) som går ut till sidans kanter. Flytta den med ett finger, rotera med två (eller med vredet/mushjulet); den fastnar vid 0°, 45° och 90°. Börja ett drag nära kanten så blir strecket rakt längs den. **Hel linje** ritar ett streck från kant till kant, **Kort linje** lägger ett streck med två handtag som du flyttar och drar ut, sedan **Rita**. Strecken är vanliga drag (Ångra och Sudd fungerar). |
+| Linjal | Lägger fram en linjal (cm och mm) som går ut till sidans kanter. Flytta den med ett finger, rotera med två (eller med vredet/mushjulet); den fastnar vid 0°, 45° och 90°. Börja ett drag nära kanten så blir strecket rakt längs den. Strecken är vanliga drag (Ångra och Sudd fungerar). |
 | Snabbmeny | **Håll fingret på knappen Snabbmeny** (längst till vänster): menyn syns direkt där pennspetsen är, hovrar eller senast var, och försvinner när fingret släpps. Välj med pennan medan fingret håller. Ett kort tryck (eller musklick) låter menyn stå kvar. Långt tryck med pennan (Chromebook), ett finger som hålls still (iPad) eller högerklick öppnar också en meny som står kvar. Det är en cirkelmeny med 8 fasta platser som väderstreck: pennorna svart (upp), röd (snett upp till höger) och blå (snett upp till vänster), **Ångra** till vänster, **Gör om** till höger, **Sudd** nedåt, **Lasso** snett ned till vänster och **Zoom 100 %** snett ned till höger. Pennorna väljer pennan i den färgen. Dra mot ett val och lyft pennan, eller tryck på valet. |
 | Bläddra (under Mer) | Scrolla med fingret. Mushjul och styrplatta fungerar alltid. När en penna (stylus) har använts scrollar fingret även i pennläget, medan pennan skriver. |
 | Infoga uppgift / Ctrl+V / dra in | Lägger in en bild på uppgiften. Du beskär den först. Bilden är låst, så du kan skriva rakt på den. |
 | Infoga uppgift → Ta foto | Öppnar kameran i appen. *Byt kamera* växlar mellan fram- och bakkamera. Tillåt kameran i webbläsaren första gången. |
-| ✋ Fråga | Skickar sidan som syns mest (markerad med en turkos ram) till Claude. Varje penndrag har en tidsstämpel, och det som skrivits sedan förra frågan markeras som nytt, så handledaren tittar främst där. Tipset ritas in i en pratbubbla och läses upp när webbläsaren kan det; högtalarknappen läser upp det igen. Automatisk uppläsning stängs av i ⚙ Inställningar. |
+| ✋ Fråga | Skickar sidan som syns mest (markerad med en turkos ram) till Claude. Varje penndrag har en tidsstämpel, och det som skrivits sedan förra frågan markeras som nytt, så handledaren tittar främst där. Tipset ritas in i en pratbubbla, och högtalarknappen läser upp det. Automatisk uppläsning slås på i ⚙ Inställningar. Dra bubblan med fingret (eller med musen i Markera) för att flytta den; en linje visar då vad den beskriver. |
 | ▶ Spela upp | Spelar upp sidan som ett explanogram: steg för steg, med din egen handstil i rörelse. Bara det som står kvar spelas upp; det suddade och handledarens tips kommer inte med. Första gången är ordningen den du skrev i. **Föreslå ordning** låter handledaren ordna stegen logiskt (uppgift, figur, uträkning, svar) med korta rubriker. **Ändra** visar stegen: flytta dem med pilarna, eller skriv till handledaren hur ordningen ska ändras och få ett nytt förslag. Ordningen sparas med sidan. Spela/paus, tidslinje, 1×/2× och Esc för att stänga. |
 | Dämpa tips | Visar alla tips med 30 % opacitet. Äldre tips dämpas automatiskt när nya kommer. |
 | Spara (under Mer) | Välj ämne och namn. Filnamnet blir `ämne_ÅÅMMDD_namn`, till exempel `matte_261214_uppgift`. **Spara som fil** sparar blocket i appens format (`.themat.json`); i Filer-rutan kan du välja Google Drive. **Spara i Google Docs** lägger ett dokument i mappen *Themat* i Drive (syns när ett Google klient-ID är inlagt). **Skriv ut / PDF** öppnar utskriftsrutan med filnamnet ifyllt, och där kan du välja *Spara på Google Drive* eller *Spara som PDF*. |
@@ -134,7 +134,8 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-HINT-03 | Tips överlappar inte elevens skrift och stannar inom sidan | enhet, e2e |
 | K-HINT-04 | Äldre tips dämpas när nya kommer. Nästa fråga ser dem som AI:ns egna. | e2e |
 | K-HINT-05 | "Dämpa tips" ger 30 % opacitet | e2e |
-| K-HINT-06 | Handledartips ritas in, visas i pratbubbla (under elevens skrift, med högtalarknappen inuti) och läses upp om inte automatisk uppläsning är avstängd; bubblan finns kvar utan talsyntes | e2e |
+| K-HINT-06 | Handledartips ritas in, visas i pratbubbla (under elevens skrift, med högtalarknappen inuti) och läses upp med knappen, eller automatiskt om det är påslaget; bubblan finns kvar utan talsyntes | e2e |
+| K-HINT-07 | En pratbubbla flyttas med fingret; målet ligger kvar och en linje går dit; ett Ångra-steg | e2e |
 | U-UI-03 | Utan Google läses tips bara upp med en röst som finns på enheten | e2e |
 | K-TASK-01 | Inklistrad bild får `author: "task"`, är låst och påverkas inte av suddet | e2e |
 | K-TASK-02 | Uppgiften skickas separat i full upplösning och märkt som uppgift | e2e |
@@ -155,6 +156,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-HINT-05 | Sudda över ett tips tar bort det (Ångra tar tillbaka), lasso + Radera tar bort tips | e2e |
 | K-TOOLBAR-02 | När raden radbryter ligger menyerna (Mer, Färg, Tjocklek) helt inne på skärmen | e2e |
 | K-PIE-05 | Fingret på knappen Snabbmeny visar menyn där pennan senast var; pennan väljer; släpps fingret försvinner menyn; ett kort tryck låter den stå kvar | e2e |
+| K-PIE-06 | En svajp som passerar ett val och släpps utanför menyn väljer det; ett tryck utanför stänger | e2e |
 | K-PIE-03 | På iPad öppnar ett stilla finger snabbmenyn; en penna som står still mitt i skrivandet gör det inte | e2e |
 | K-TOUCH-01 | Sidan tar själv emot beröring så att iOS gester (Scribble, långt tryck) inte tappar snabba streck; knappar i sidan och Bläddra fungerar | e2e |
 | K-TOOLBAR-01 | Verktygsraden ryms på en rad i 1366×768, samma knappar syns med alla verktyg och inget flyttas när en meny fälls ut (alla fyra versionerna) | e2e |
@@ -166,7 +168,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-FORMAT-02 | Suddade drag finns kvar i filen med tidpunkt, och Ångra tar tillbaka dem | e2e |
 | K-EXPL-01 | Uppspelningen visar bara det som står kvar (inte det suddade), i skrivordning | enhet, e2e |
 | K-EXPL-02 | Handledaren föreslår en logisk ordning; den går att ändra med kommentar eller pilar och sparas med sidan (webbappen och artefakten) | e2e |
-| K-RULER-01/02 | Linjalen ritar hela och korta raka streck, låser drag till kanten, flyttas, roteras med vred och två fingrar | e2e + enhet |
+| K-RULER-01/02 | Linjalen låser drag till kanten så att de blir raka, flyttas, roteras med vred och två fingrar | e2e + enhet |
 | K-LSEL-01 | Lassot flyttar drag, Radera i raden tar bort dem, Ångra tar tillbaka | e2e |
 | K-LASSO-01 | Lasso → ? skickar fokus och vilka regioner som är inringade, och pennan väljs igen | e2e + enhet |
 | K-LASSO-02 | Lasso → Skriv en fråga skickar frågan med; raden ligger inne på skärmen även vid högerkanten; Säg en fråga saknas utan Google | e2e + enhet |

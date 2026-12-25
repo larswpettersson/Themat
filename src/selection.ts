@@ -3,7 +3,7 @@ import type { Selection } from "./store";
 import type { Box, El } from "./types";
 
 /** Rutan runt det inringade: de markerade elementen, annars själva inringningen. */
-export function selectionBounds(elements: El[], sel: Selection): Box | null {
+export function selectionBounds(elements: El[], sel: Pick<Selection, "ids" | "points">): Box | null {
   const set = new Set(sel.ids);
   let box: Box | null = null;
   for (const e of elements) {

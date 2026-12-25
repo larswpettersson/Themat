@@ -64,6 +64,8 @@ export interface HintEl {
   /** Det i elevens arbete som anteckningen syftar på. */
   target: Box;
   markup: Markup;
+  /** Flyttad från platsen appen valde: då ritas en linje till det den beskriver. */
+  moved?: boolean;
   /** Dämpad till 30 % (äldre omgångar dämpas automatiskt). */
   dimmed: boolean;
 }

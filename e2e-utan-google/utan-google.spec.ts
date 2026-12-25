@@ -54,7 +54,7 @@ test("U-UI-02: ingen röstfråga (ljudet skulle gå till Google eller Apple)", a
 });
 
 test("U-UI-03: tips läses bara upp med en röst som finns på enheten", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("themat.settings", JSON.stringify({ apiKey: "sk-ant-test" })));
+  await page.addInitScript(() => localStorage.setItem("themat.settings", JSON.stringify({ apiKey: "sk-ant-test", readAloud: true })));
   await page.reload();
   await page.route("https://api.anthropic.com/**", (route) =>
     route.fulfill({

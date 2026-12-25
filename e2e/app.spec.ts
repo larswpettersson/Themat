@@ -129,7 +129,9 @@ test("K-HINT-06: handledartips ritas in, visas i pratbubbla och läses upp", asy
   const bubble = page.getByTestId("hint-bubble");
   await expect(bubble).toBeVisible();
   await expect(hint.getByTestId("hint-markup")).toHaveAttribute("pathLength", "1");
-  await expect.poll(() => spoken(page)).toEqual(["Hur gör du för att flytta alla x till en sida?"]);
+  // Från början läses inget upp av sig självt.
+  await page.waitForTimeout(200);
+  expect(await spoken(page)).toEqual([]);
 
   // Bubblan ligger under elevens penndrag, så det som skrivs ovanpå syns.
   const order = await page.evaluate(() => {
@@ -146,18 +148,16 @@ test("K-HINT-06: handledartips ritas in, visas i pratbubbla och läses upp", asy
   expect(s.x + s.width).toBeLessThanOrEqual(b.x + b.width + 1);
   expect(s.y).toBeGreaterThanOrEqual(b.y - 1);
   await speak.click();
-  await expect.poll(() => spoken(page)).toHaveLength(2);
+  await expect.poll(() => spoken(page)).toEqual(["Hur gör du för att flytta alla x till en sida?"]);
 
-  // Utan automatisk uppläsning: knappen finns kvar men inget läses upp av sig självt.
+  // Med automatisk uppläsning påslagen läses nästa tips upp direkt.
   await menuItem(page, "Inställningar");
   const settings = page.getByRole("dialog", { name: "Inställningar" });
-  await settings.getByLabel("Läs upp tips automatiskt").uncheck();
+  await settings.getByLabel("Läs upp tips automatiskt").check();
   await settings.getByRole("button", { name: "Spara" }).click();
   await page.getByRole("button", { name: "Fråga handledaren" }).click();
   await expect(page.getByTestId("hint")).toHaveCount(2);
-  await expect(page.getByTestId("hint-speak")).toHaveCount(2);
-  expect(await spoken(page)).toHaveLength(2);
-
+  await expect.poll(() => spoken(page)).toHaveLength(2);
 });
 
 test("K-HINT-06: utan talsyntes finns ingen högtalarknapp, men texten står kvar i bubblan", async ({ page }) => {
@@ -175,6 +175,41 @@ test("K-HINT-06: utan talsyntes finns ingen högtalarknapp, men texten står kva
   await expect(page.getByTestId("hint-bubble")).toBeVisible();
   await expect(page.getByTestId("hint")).toContainText("Vad betyder x här?");
   await expect(page.getByTestId("hint-speak")).toHaveCount(0);
+});
+
+test("K-HINT-07: en pratbubbla flyttas med fingret, och en linje visar vad den beskriver", async ({ page }) => {
+  await page.route("https://api.anthropic.com/**", (route) =>
+    route.fulfill({ json: mockReply([{ text: "Vad betyder x här?", target: { x: 200, y: 200, w: 300, h: 60 }, markup: "underline" }]) }),
+  );
+  await draw(page, [100, 100], [300, 140]);
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  const bubble = page.getByTestId("hint-bubble");
+  await expect(bubble).toHaveCount(1);
+  await expect(page.getByTestId("hint-line")).toHaveCount(0);
+  const markup = await page.getByTestId("hint-markup").getAttribute("d");
+  const b = await boxOf(bubble);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
+  const x = b.x + 30;
+  const y = b.y + 20;
+  await touch("touchStart", x, y);
+  // Håller man kvar innan man drar ska snabbmenyn inte ta över.
+  await page.waitForTimeout(300);
+  for (let i = 1; i <= 10; i++) await touch("touchMove", x + i * 20, y + i * 30);
+  await touch("touchEnd");
+  await expect(page.getByRole("menu", { name: "Snabbmeny" })).toHaveCount(0);
+  const after = await boxOf(bubble);
+  expect(Math.abs(after.x - b.x - 200)).toBeLessThan(4);
+  expect(Math.abs(after.y - b.y - 300)).toBeLessThan(4);
+  await expect(page.getByTestId("hint-line")).toHaveCount(1);
+  // Understrykningen ligger kvar vid det som beskrivs, och fingret ritade inget.
+  expect(await page.getByTestId("hint-markup").getAttribute("d")).toBe(markup);
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
+  // Ett enda Ångra-steg.
+  await page.getByRole("button", { name: "Ångra" }).click();
+  expect(Math.abs((await boxOf(bubble)).y - b.y)).toBeLessThan(2);
+  await expect(page.getByTestId("hint-line")).toHaveCount(0);
 });
 
 /** Ring in med lassot (musen), i sidpixlar. */
@@ -749,45 +784,27 @@ test("K-FS-01: Helskärm-knappen slår på och av helskärm", async ({ page }) =
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
 });
 
-test("K-RULER-01: linjalen ritar raka streck, hela och korta, och flyttas med musen", async ({ page }) => {
+test("K-RULER-01: streck längs linjalen blir raka, och den flyttas med musen", async ({ page }) => {
   await page.getByRole("button", { name: "Linjal" }).click();
   const ruler = page.getByTestId("ruler");
   await expect(ruler).toBeVisible();
   await expect(page.getByTestId("ruler-angle")).toHaveText("0°");
   const strokes = page.locator('path[data-author="student"]');
 
-  // Hel linje: ett streck över hela sidan.
-  await ruler.getByRole("button", { name: "Rita ett streck längs hela linjalen" }).click();
-  await expect(strokes).toHaveCount(1);
   const svg = page.getByTestId("page").first();
-  const box = (await boxOf(svg));
-  const full = (await boxOf(strokes.first()));
-  expect(full.width).toBeGreaterThan(box.width * 0.97);
-  expect(full.height).toBeLessThan(8);
+  const box = await boxOf(svg);
+  // Inga knappar för färdiga linjer: man ritar längs kanten.
+  await expect(ruler.getByRole("button")).toHaveCount(1);
 
   // Ett snett handritat drag nära kanten blir rakt längs kanten.
   const k = box.width / 794;
   const edgeY = await ruler.evaluate((g) => (g as SVGGElement).getBoundingClientRect().top);
   const startY = (edgeY - box.y) / k - 12;
   await draw(page, [150, startY], [400, startY - 15]);
-  await expect(strokes).toHaveCount(2);
-  const edge = (await boxOf(strokes.nth(1)));
+  await expect(strokes).toHaveCount(1);
+  const edge = (await boxOf(strokes.first()));
   expect(edge.height).toBeLessThan(8);
   expect(edge.width).toBeGreaterThan(240 * k);
-
-  // Kort linje: dra ut högra handtaget och rita.
-  await ruler.getByRole("button", { name: /Lägg ett kort streck/ }).click();
-  const grips = page.getByTestId("ruler-seg").locator("circle.ruler-grip");
-  const g = (await boxOf(grips.nth(1)));
-  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(g.x + g.width / 2 + 100, g.y + g.height / 2, { steps: 5 });
-  await page.mouse.up();
-  await ruler.getByRole("button", { name: "Rita det korta strecket" }).click();
-  await expect(strokes).toHaveCount(3);
-  const short = (await boxOf(strokes.nth(2)));
-  expect(short.width).toBeGreaterThan(240 * k);
-  expect(short.width).toBeLessThan(box.width * 0.6);
 
   // Dra i bandet flyttar linjalen; vredet roterar den.
   const band = (await boxOf(ruler.locator(".ruler-band")));
@@ -799,7 +816,7 @@ test("K-RULER-01: linjalen ritar raka streck, hela och korta, och flyttas med mu
   await page.mouse.up();
   expect(await ruler.getAttribute("transform")).not.toBe(before);
   expect(band.width).toBeGreaterThan(0);
-  await expect(strokes).toHaveCount(3);
+  await expect(strokes).toHaveCount(1);
   const knob = (await boxOf(ruler.locator(".ruler-knob circle")));
   const kx = knob.x + knob.width / 2;
   const ky = knob.y + knob.height / 2;
@@ -945,14 +962,12 @@ test("K-TOUCH-01: sidan tar själv emot beröring (iOS gester stör inte), knapp
   await tap(box.x + 200, box.y + 200);
   expect(await prevented()).toEqual([true]);
 
-  // Linjalens knapp: beröringen lämnas åt webbläsaren, så att trycket blir ett klick.
+  // Linjalens kryss: beröringen lämnas åt webbläsaren, så att trycket blir ett klick.
   await page.getByRole("button", { name: "Linjal" }).click();
-  const strokes = page.locator('path[data-author="student"]');
-  const before = await strokes.count();
-  const btn = (await boxOf(page.getByRole("button", { name: "Rita ett streck längs hela linjalen" })));
+  const btn = (await boxOf(page.getByRole("button", { name: "Stäng linjalen" })));
   await tap(btn.x + btn.width / 2, btn.y + btn.height / 2);
   expect((await prevented()).at(-1)).toBe(false);
-  await expect(strokes).toHaveCount(before + 1);
+  await expect(page.getByTestId("ruler")).toHaveCount(0);
 
   // Bläddra: webbläsaren scrollar själv.
   await menuItem(page, "Bläddra");
@@ -1269,6 +1284,27 @@ test("K-PIE-05: fingret på knappen Snabbmeny visar menyn där pennan senast var
   await expect(menu).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
+});
+
+test("K-PIE-06: en svajp som passerar ett val och släpps utanför menyn väljer det", async ({ page }) => {
+  const box = await boxOf(page.getByTestId("page").first());
+  const [cx, cy] = [box.x + 400, box.y + 400];
+  const menu = page.getByRole("menu", { name: "Snabbmeny" });
+  await page.mouse.move(cx, cy);
+  await page.mouse.down({ button: "right" });
+  await expect(menu).toBeVisible();
+  // Rakt ned förbi Sudd i ett enda hopp, långt utanför ringen.
+  await page.mouse.move(cx, cy + 300);
+  await page.mouse.up({ button: "right" });
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sudd", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  // Ett tryck utanför, utan svajp, stänger utan att välja.
+  await page.mouse.click(cx, cy, { button: "right" });
+  await expect(menu).toBeVisible();
+  await page.mouse.click(cx, cy + 300);
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sudd", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 /** Uppspelningen spelas klart i den väntade ordningen (dragens id), och alla drag är färdigritade. */
