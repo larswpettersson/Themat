@@ -21,6 +21,7 @@ function SettingsForm() {
   const [apiKey, setApiKey] = useState(settings.apiKey);
   const [effort, setEffort] = useState(settings.effort);
   const [googleClientId, setGoogleClientId] = useState(settings.googleClientId);
+  const [readAloud, setReadAloud] = useState(settings.readAloud);
 
   return (
     <div className="modal-backdrop" role="dialog" aria-label="Inställningar">
@@ -32,6 +33,7 @@ function SettingsForm() {
             apiKey: apiKey.trim(),
             effort,
             googleClientId: googleClientId.trim(),
+            readAloud,
           });
         }}
       >
@@ -82,6 +84,15 @@ function SettingsForm() {
             ett par öre, lite mer om den tänker länge.
           </p>
         )}
+        <label className="radio">
+          <input type="checkbox" checked={readAloud} onChange={(e) => setReadAloud(e.target.checked)} />
+          <strong>Läs upp tips automatiskt</strong>{" "}
+          <span className="hint-text">
+            {GOOGLE
+              ? "Med webbläsarens röst. Högtalarknappen i bubblan läser upp tipset igen."
+              : "Bara med en röst som finns på enheten; inget skickas iväg. Högtalarknappen i bubblan läser upp tipset igen."}
+          </span>
+        </label>
         {ARTEFACT ? (
           <DriveDiagnostics />
         ) : (

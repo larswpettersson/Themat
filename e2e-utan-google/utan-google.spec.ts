@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { checkCalmToolbar, checkHelpCoversAll, menuItem, moreItems } from "../e2e/helpers.ts";
+import { checkCalmToolbar, checkHelpCoversAll, fakeSpeech, menuItem, moreItems, spoken } from "../e2e/helpers.ts";
 
 // Webbappen utan Google: inga Google-knappar eller -inställningar, och blocken
 // sparas i en egen databas i webbläsaren.
@@ -51,6 +51,51 @@ test("U-UI-02: ingen röstfråga (ljudet skulle gå till Google eller Apple)", a
   const bar = page.getByTestId("selection-bar");
   await expect(bar.getByRole("button", { name: "Skriv en fråga" })).toBeVisible();
   await expect(bar.getByRole("button", { name: "Säg en fråga" })).toHaveCount(0);
+});
+
+test("U-UI-03: tips läses bara upp med en röst som finns på enheten", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("themat.settings", JSON.stringify({ apiKey: "sk-ant-test" })));
+  await page.reload();
+  await page.route("https://api.anthropic.com/**", (route) =>
+    route.fulfill({
+      json: {
+        id: "msg_test",
+        type: "message",
+        role: "assistant",
+        model: "test",
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              seen: "x",
+              notes: [{ text: "Vad händer om du testar x = 2?", target: { x: 100, y: 110, w: 200, h: 30 }, markup: "none" }],
+            }),
+          },
+        ],
+        stop_reason: "end_turn",
+        stop_sequence: null,
+        usage: { input_tokens: 10, output_tokens: 10 },
+      },
+    }),
+  );
+  await draw(page);
+
+  // Bara en nätverksröst (som "Google svenska"): ingen uppläsning och ingen knapp.
+  await fakeSpeech(page, [{ lang: "sv-SE", localService: false }]);
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  await expect(page.getByTestId("hint")).toHaveCount(1);
+  await expect(page.getByTestId("hint-bubble")).toBeVisible();
+  await expect(page.getByTestId("hint-speak")).toHaveCount(0);
+  expect(await spoken(page)).toEqual([]);
+
+  // En svensk röst på enheten: då läses tipset upp.
+  await fakeSpeech(page, [
+    { lang: "sv-SE", localService: false },
+    { lang: "sv-SE", localService: true },
+  ]);
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  await expect(page.getByTestId("hint")).toHaveCount(2);
+  await expect.poll(() => spoken(page)).toEqual(["Vad händer om du testar x = 2?"]);
 });
 
 test("U-STORE-01: blocket sparas i webbläsaren, i en egen databas", async ({ page }) => {

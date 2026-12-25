@@ -43,7 +43,7 @@ Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DE
 | Bläddra (under Mer) | Scrolla med fingret. Mushjul och styrplatta fungerar alltid. När en penna (stylus) har använts scrollar fingret även i pennläget, medan pennan skriver. |
 | Infoga uppgift / Ctrl+V / dra in | Lägger in en bild på uppgiften. Du beskär den först. Bilden är låst, så du kan skriva rakt på den. |
 | Infoga uppgift → Ta foto | Öppnar kameran i appen. *Byt kamera* växlar mellan fram- och bakkamera. Tillåt kameran i webbläsaren första gången. |
-| ✋ Fråga | Skickar sidan som syns mest (markerad med en turkos ram) till Claude. Varje penndrag har en tidsstämpel, och det som skrivits sedan förra frågan markeras som nytt, så handledaren tittar främst där. Tipset ritas in i en pratbubbla och läses upp när webbläsaren kan det; högtalarknappen läser upp det igen. |
+| ✋ Fråga | Skickar sidan som syns mest (markerad med en turkos ram) till Claude. Varje penndrag har en tidsstämpel, och det som skrivits sedan förra frågan markeras som nytt, så handledaren tittar främst där. Tipset ritas in i en pratbubbla och läses upp när webbläsaren kan det; högtalarknappen läser upp det igen. Automatisk uppläsning stängs av i ⚙ Inställningar. |
 | ▶ Spela upp | Spelar upp sidan som ett explanogram: steg för steg, med din egen handstil i rörelse. Bara det som står kvar spelas upp; det suddade och handledarens tips kommer inte med. Första gången är ordningen den du skrev i. **Föreslå ordning** låter handledaren ordna stegen logiskt (uppgift, figur, uträkning, svar) med korta rubriker. **Ändra** visar stegen: flytta dem med pilarna, eller skriv till handledaren hur ordningen ska ändras och få ett nytt förslag. Ordningen sparas med sidan. Spela/paus, tidslinje, 1×/2× och Esc för att stänga. |
 | Dämpa tips | Visar alla tips med 30 % opacitet. Äldre tips dämpas automatiskt när nya kommer. |
 | Spara (under Mer) | Välj ämne och namn. Filnamnet blir `ämne_ÅÅMMDD_namn`, till exempel `matte_261214_uppgift`. **Spara som fil** sparar blocket i appens format (`.themat.json`); i Filer-rutan kan du välja Google Drive. **Spara i Google Docs** lägger ett dokument i mappen *Themat* i Drive (syns när ett Google klient-ID är inlagt). **Skriv ut / PDF** öppnar utskriftsrutan med filnamnet ifyllt, och där kan du välja *Spara på Google Drive* eller *Spara som PDF*. |
@@ -134,7 +134,8 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-HINT-03 | Tips överlappar inte elevens skrift och stannar inom sidan | enhet, e2e |
 | K-HINT-04 | Äldre tips dämpas när nya kommer. Nästa fråga ser dem som AI:ns egna. | e2e |
 | K-HINT-05 | "Dämpa tips" ger 30 % opacitet | e2e |
-| K-HINT-06 | Handledartips ritas in, visas i pratbubbla och läses upp; bubblan finns kvar utan talsyntes | e2e |
+| K-HINT-06 | Handledartips ritas in, visas i pratbubbla (under elevens skrift, med högtalarknappen inuti) och läses upp om inte automatisk uppläsning är avstängd; bubblan finns kvar utan talsyntes | e2e |
+| U-UI-03 | Utan Google läses tips bara upp med en röst som finns på enheten | e2e |
 | K-TASK-01 | Inklistrad bild får `author: "task"`, är låst och påverkas inte av suddet | e2e |
 | K-TASK-02 | Uppgiften skickas separat i full upplösning och märkt som uppgift | e2e |
 | K-TASK-03 | Kamera öppnar en kameravy i appen (inte en filväljare) | e2e |

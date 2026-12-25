@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { checkCalmToolbar, checkHelpCoversAll, menuItem } from "./helpers.ts";
+import { checkCalmToolbar, checkHelpCoversAll, fakeSpeech, menuItem, spoken } from "./helpers.ts";
 
 /** Elementets ruta. Väntar tills sidan har ritats klart (annars null direkt efter laddning). */
 async function boxOf(l: Locator) {
@@ -109,25 +109,7 @@ test("K-HINT-01/03/05: handledarens tips hamnar på sidan, taggade, utan att tä
 });
 
 test("K-HINT-06: handledartips ritas in, visas i pratbubbla och läses upp", async ({ page }) => {
-  await page.evaluate(() => {
-    const spoken: string[] = [];
-    (window as unknown as { spoken: string[] }).spoken = spoken;
-    class MockUtterance {
-      text: string;
-      lang = "";
-      constructor(text: string) {
-        this.text = text;
-      }
-    }
-    Object.defineProperty(window, "SpeechSynthesisUtterance", { configurable: true, value: MockUtterance });
-    Object.defineProperty(window, "speechSynthesis", {
-      configurable: true,
-      value: {
-        cancel: () => undefined,
-        speak: (utterance: { text: string }) => spoken.push(utterance.text),
-      },
-    });
-  });
+  await fakeSpeech(page);
   await page.route("https://api.anthropic.com/**", (route) =>
     route.fulfill({
       json: mockReply([
@@ -144,22 +126,55 @@ test("K-HINT-06: handledartips ritas in, visas i pratbubbla och läses upp", asy
 
   const hint = page.getByTestId("hint");
   await expect(hint).toHaveCount(1);
-  await expect(hint.getByTestId("hint-bubble")).toBeVisible();
+  const bubble = page.getByTestId("hint-bubble");
+  await expect(bubble).toBeVisible();
   await expect(hint.getByTestId("hint-markup")).toHaveAttribute("pathLength", "1");
-  await expect(page.getByTestId("hint-speak")).toBeVisible();
-  const spoken = () => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
-  await expect.poll(spoken).toEqual(["Hur gör du för att flytta alla x till en sida?"]);
-  await page.getByTestId("hint-speak").click();
-  await expect.poll(spoken).toHaveLength(2);
+  await expect.poll(() => spoken(page)).toEqual(["Hur gör du för att flytta alla x till en sida?"]);
 
-  await page.evaluate(() => {
+  // Bubblan ligger under elevens penndrag, så det som skrivs ovanpå syns.
+  const order = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('[data-testid="hint-bubble"], path[data-author="student"]')];
+    return all.map((e) => (e.getAttribute("data-testid") === "hint-bubble" ? "bubbla" : "drag"));
+  });
+  expect(order).toEqual(["bubbla", "drag"]);
+
+  // Högtalarknappen ligger inuti bubblan.
+  const speak = page.getByTestId("hint-speak");
+  const b = (await bubble.boundingBox())!;
+  const s = (await speak.boundingBox())!;
+  expect(s.x).toBeGreaterThanOrEqual(b.x - 1);
+  expect(s.x + s.width).toBeLessThanOrEqual(b.x + b.width + 1);
+  expect(s.y).toBeGreaterThanOrEqual(b.y - 1);
+  await speak.click();
+  await expect.poll(() => spoken(page)).toHaveLength(2);
+
+  // Utan automatisk uppläsning: knappen finns kvar men inget läses upp av sig självt.
+  await menuItem(page, "Inställningar");
+  const settings = page.getByRole("dialog", { name: "Inställningar" });
+  await settings.getByLabel("Läs upp tips automatiskt").uncheck();
+  await settings.getByRole("button", { name: "Spara" }).click();
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  await expect(page.getByTestId("hint")).toHaveCount(2);
+  await expect(page.getByTestId("hint-speak")).toHaveCount(2);
+  expect(await spoken(page)).toHaveLength(2);
+
+});
+
+test("K-HINT-06: utan talsyntes finns ingen högtalarknapp, men texten står kvar i bubblan", async ({ page }) => {
+  await page.addInitScript(() => {
     Object.defineProperty(window, "speechSynthesis", { configurable: true, value: undefined });
     Object.defineProperty(window, "SpeechSynthesisUtterance", { configurable: true, value: undefined });
   });
+  await page.reload();
+  await page.route("https://api.anthropic.com/**", (route) =>
+    route.fulfill({ json: mockReply([{ text: "Vad betyder x här?", target: { x: 100, y: 100, w: 200, h: 40 }, markup: "none" }]) }),
+  );
+  await draw(page, [100, 100], [300, 140]);
   await page.getByRole("button", { name: "Fråga handledaren" }).click();
-  await expect(page.getByTestId("hint")).toHaveCount(2);
+  await expect(page.getByTestId("hint")).toHaveCount(1);
+  await expect(page.getByTestId("hint-bubble")).toBeVisible();
+  await expect(page.getByTestId("hint")).toContainText("Vad betyder x här?");
   await expect(page.getByTestId("hint-speak")).toHaveCount(0);
-  await expect(page.getByTestId("hint-bubble").last()).toBeVisible();
 });
 
 /** Ring in med lassot (musen), i sidpixlar. */

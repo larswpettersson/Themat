@@ -4,7 +4,7 @@ import { boundsOf, pointInPolygon, strokeHit, strokeInLasso } from "./geometry";
 import { measureHintText } from "./measure";
 import { fileName, yymmdd } from "./google/fileName";
 import { layoutNotes } from "./tutor/layout";
-import { speakAloud, stopSpeaking } from "./speech";
+import { speakAloud, stopSpeaking, unlockSpeech } from "./speech";
 import type { Effort } from "./tutor/prompt";
 import * as folder from "./folder";
 import { ARTEFACT } from "./platform";
@@ -68,15 +68,17 @@ export interface Settings {
   effort: Effort;
   /** OAuth-klient-ID från Google Cloud, för att spara i Google Drive. Inte hemligt. */
   googleClientId: string;
+  /** Läs upp nya handledartips direkt. Högtalarknappen i bubblan fungerar alltid. */
+  readAloud: boolean;
 }
 
 function loadSettings(): Settings {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
     const effort: Effort = ["low", "medium", "high"].includes(s.effort) ? s.effort : "low";
-    return { apiKey: s.apiKey ?? "", effort, googleClientId: s.googleClientId ?? "" };
+    return { apiKey: s.apiKey ?? "", effort, googleClientId: s.googleClientId ?? "", readAloud: s.readAloud !== false };
   } catch {
-    return { apiKey: "", effort: "low", googleClientId: "" };
+    return { apiKey: "", effort: "low", googleClientId: "", readAloud: true };
   }
 }
 
@@ -669,6 +671,7 @@ export const useStore = create<State>()((set, get) => ({
     const nb = get().notebook;
     if (!nb) return;
     get().checkpoint();
+    stopSpeaking();
     set({ notebook: mapAllElements(nb, (e) => (e.id === id ? null : e)), selectedId: null });
   },
 
@@ -833,7 +836,8 @@ export const useStore = create<State>()((set, get) => ({
   async askTutor(lasso, question) {
     const { notebook, activePage, settings, tutor } = get();
     if (!notebook || tutor.kind === "thinking") return;
-    stopSpeaking();
+    if (settings.readAloud) unlockSpeech();
+    else stopSpeaking();
     if (lasso) get().doneWithLasso();
     if (!ARTEFACT && !settings.apiKey) {
       set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
@@ -879,7 +883,7 @@ export const useStore = create<State>()((set, get) => ({
         tutor: hints.length ? { kind: "idle" } : { kind: "error", message: "Handledaren hade inget att skriva den här gången." },
         hintsDimmed: false,
       });
-      if (hints.length) speakAloud(hints.map((hint) => hint.text).join(" "));
+      if (hints.length && get().settings.readAloud) speakAloud(hints.map((hint) => hint.text).join(" "));
     } catch (e) {
       console.error(e);
       set({ lasso: null, tutor: { kind: "error", message: describeError(e) } });

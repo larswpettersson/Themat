@@ -1,4 +1,5 @@
 import { placeHint } from "../hints/placement";
+import { bubbleBox, bubbleSize } from "../hints/bubble";
 import { wrapText } from "../hints/wrap";
 import { boxesOverlap, clampBox, unionBox } from "../geometry";
 import {
@@ -33,7 +34,7 @@ export function layoutNotes(
   const regions = studentRegions(page);
   const obstacles: Box[] = [
     ...regions,
-    ...page.elements.flatMap((e) => (e.type === "image" ? [e.box] : e.type === "hint" ? [e.box] : [])),
+    ...page.elements.flatMap((e) => (e.type === "image" ? [e.box] : e.type === "hint" ? [bubbleBox(e.box)] : [])),
   ];
   const now = Date.now();
   const groupId = makeId();
@@ -54,7 +55,7 @@ export function layoutNotes(
     // snäv målruta från modellen inte leder till att tipset hamnar mitt i raden.
     const anchor = regions.filter((r) => boxesOverlap(r, target)).reduce(unionBox, target);
     const placed = placeHint(
-      { w: w + HINT_BUBBLE_PAD * 2, h: h + HINT_BUBBLE_PAD * 2 },
+      bubbleSize(w, h),
       anchor,
       obstacles,
       { w: PAGE_W, h: PAGE_H },

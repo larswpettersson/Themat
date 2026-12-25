@@ -150,4 +150,6 @@ export const HINT_FONT_SIZE = 24;
 export const HINT_LINE_HEIGHT = 26;
 export const HINT_MAX_WIDTH = 250;
 export const HINT_BUBBLE_PAD = 6;
+/** Plats i bubblans högra kant för högtalarknappen. */
+export const HINT_SPEAK_W = 30;
 export const HINT_FONT = `${HINT_FONT_SIZE}px Caveat`;

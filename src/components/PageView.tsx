@@ -1,7 +1,8 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { Volume2 } from "lucide-react";
 import { markupPath } from "../hints/markup";
-import { canSpeakAloud, speakAloud } from "../speech";
+import { canSpeakAloud, onVoicesChanged, speakAloud } from "../speech";
+import { bubbleBox, bubbleTail, speakButtonCenter } from "../hints/bubble";
 import { strokePath } from "../ink";
 import { useStore } from "../store";
 import {
@@ -24,7 +25,6 @@ import {
   GRID,
   GRID_COLOR,
   GRID_WIDTH,
-  HINT_BUBBLE_PAD,
   HINT_COLOR,
   HINT_FONT_SIZE,
   HINT_LINE_HEIGHT,
@@ -60,43 +60,40 @@ const StrokeLayer = memo(function StrokeLayer({ elements }: { elements: El[] }) 
   );
 });
 
-function bubbleBox(hint: HintEl): Box {
-  const x = Math.max(0, hint.box.x - HINT_BUBBLE_PAD);
-  const y = Math.max(0, hint.box.y - HINT_BUBBLE_PAD);
-  return {
-    x,
-    y,
-    w: Math.min(PAGE_W - x, hint.box.w + HINT_BUBBLE_PAD * 2),
-    h: Math.min(PAGE_H - y, hint.box.h + HINT_BUBBLE_PAD * 2),
-  };
+/** Bubblan ritas under penndragen, så att det eleven skriver ovanpå syns. */
+function HintBubble({ hint, dimAll }: { hint: HintEl; dimAll: boolean }) {
+  const bubble = bubbleBox(hint.box);
+  return (
+    <g className="hint-bubble-layer" pointerEvents="none" opacity={dimAll || hint.dimmed ? 0.3 : 1}>
+      <path className="hint-bubble-tail" d={bubbleTail(hint.target, bubble)} fill="#f0fdfa" stroke={HINT_COLOR} strokeWidth={1.5} />
+      <rect
+        className="hint-bubble"
+        data-testid="hint-bubble"
+        data-hint-id={hint.id}
+        x={bubble.x}
+        y={bubble.y}
+        width={bubble.w}
+        height={bubble.h}
+        rx={12}
+        fill="#f0fdfa"
+        stroke={HINT_COLOR}
+        strokeWidth={1.5}
+      />
+    </g>
+  );
 }
 
-function bubbleTail(hint: HintEl, bubble: Box): string {
-  const targetX = hint.target.x + hint.target.w / 2;
-  const targetY = hint.target.y + hint.target.h / 2;
-  const centerX = bubble.x + bubble.w / 2;
-  const centerY = bubble.y + bubble.h / 2;
-  const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
-  if (Math.abs(targetX - centerX) > Math.abs(targetY - centerY)) {
-    const left = targetX < centerX;
-    const x = left ? bubble.x : bubble.x + bubble.w;
-    const y = clamp(targetY, bubble.y + 12, bubble.y + bubble.h - 12);
-    const tip = left ? x - 12 : x + 12;
-    return `M${x} ${y - 8} L${tip} ${y} L${x} ${y + 8} Z`;
-  }
-  const top = targetY < centerY;
-  const y = top ? bubble.y : bubble.y + bubble.h;
-  const x = clamp(targetX, bubble.x + 12, bubble.x + bubble.w - 12);
-  const tip = top ? y - 12 : y + 12;
-  return `M${x - 8} ${y} L${x} ${tip} L${x + 8} ${y} Z`;
+/** Webbläsarens röster laddas ibland efter sidan, därför följer knapparna röstlistan. */
+function useCanSpeakAloud(): boolean {
+  const [can, setCan] = useState(canSpeakAloud);
+  useEffect(() => onVoicesChanged(() => setCan(canSpeakAloud())), []);
+  return can;
 }
 
 function HintView({ hint, dimAll, interactive }: { hint: HintEl; dimAll: boolean; interactive: boolean }) {
   const toggleHint = useStore((s) => s.toggleHint);
   const removeElement = useStore((s) => s.removeElement);
   const d = markupPath(hint.markup, hint.box, hint.target, hint.id);
-  const bubble = bubbleBox(hint);
-  const tail = bubbleTail(hint, bubble);
   const opacity = dimAll || hint.dimmed ? 0.3 : 1;
   return (
     <g
@@ -108,19 +105,6 @@ function HintView({ hint, dimAll, interactive }: { hint: HintEl; dimAll: boolean
       onClick={interactive ? () => toggleHint(hint.id) : undefined}
     >
       <title>{interactive ? "Klicka för att dämpa eller visa" : hint.text}</title>
-      <path className="hint-bubble-tail" d={tail} fill="#f0fdfa" stroke={HINT_COLOR} strokeWidth={1.5} />
-      <rect
-        className="hint-bubble"
-        data-testid="hint-bubble"
-        x={bubble.x}
-        y={bubble.y}
-        width={bubble.w}
-        height={bubble.h}
-        rx={12}
-        fill="#f0fdfa"
-        stroke={HINT_COLOR}
-        strokeWidth={1.5}
-      />
       {d && (
         <path
           className="hint-markup"
@@ -746,6 +730,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const selBox = selection ? selectionBounds(elements, selection) : null;
   const images = elements.filter((e): e is ImageEl => e.type === "image");
   const hints = elements.filter((e): e is HintEl => e.type === "hint");
+  const speakable = useCanSpeakAloud();
 
   return (
     <div className="page-wrap">
@@ -780,6 +765,9 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
             toPage={toPage}
           />
         ))}
+        {hints.map((h) => (
+          <HintBubble key={`bubble-${h.id}`} hint={h} dimAll={hintsDimmed} />
+        ))}
         <StrokeLayer elements={elements} />
         {hints.map((h) => (
           <HintView key={h.id} hint={h} dimAll={hintsDimmed} interactive={tool === "select"} />
@@ -806,18 +794,20 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         {ruler && <RulerView ruler={ruler} penColor={penColor} penSize={penSize} />}
         {live && <LiveStroke points={live.points} color={penColor} size={penSize} pressure={live.pressure} />}
       </svg>
-      {canSpeakAloud() &&
-        hints.map((hint) => (
+      {speakable &&
+        hints.map((hint) => {
+          const c = speakButtonCenter(hint.box);
+          return (
           <button
             key={`speak-${hint.id}`}
             type="button"
             className="hint-speak-button no-print"
             data-testid="hint-speak"
-            aria-label={`Läs upp hjälpen: ${hint.text}`}
-            title="Läs upp hjälpen"
+            aria-label={`Läs upp tipset: ${hint.text}`}
+            title="Läs upp tipset"
             style={{
-              left: `${((Math.min(PAGE_W - 14, hint.box.x + hint.box.w + 14) / PAGE_W) * 100)}%`,
-              top: `${((Math.min(PAGE_H - 14, hint.box.y + 14) / PAGE_H) * 100)}%`,
+              left: `${(c.x / PAGE_W) * 100}%`,
+              top: `${(c.y / PAGE_H) * 100}%`,
               opacity: hintsDimmed || hint.dimmed ? 0.3 : 1,
             }}
             onPointerDown={(e) => e.stopPropagation()}
@@ -828,7 +818,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
           >
             <Volume2 size={16} aria-hidden />
           </button>
-        ))}
+          );
+        })}
       <button
         className="page-delete no-print"
         aria-label={`Radera sida ${index + 1}`}

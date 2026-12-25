@@ -71,3 +71,38 @@ export async function checkHelpCoversAll(page: Page) {
   await page.keyboard.press("Escape");
   await expect(help).toHaveCount(0);
 }
+
+/**
+ * Låtsas-talsyntes. Det som läses upp hamnar i window.spoken (tomma yttranden,
+ * som bara låser upp talsyntesen, räknas inte). voices: röster som finns.
+ */
+export async function fakeSpeech(page: Page, voices: { lang: string; localService: boolean }[] = []) {
+  await page.evaluate((voices) => {
+    const spoken: string[] = [];
+    (window as unknown as { spoken: string[] }).spoken = spoken;
+    class MockUtterance {
+      text: string;
+      lang = "";
+      voice: unknown = null;
+      volume = 1;
+      constructor(text: string) {
+        this.text = text;
+      }
+    }
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { configurable: true, value: MockUtterance });
+    Object.defineProperty(window, "speechSynthesis", {
+      configurable: true,
+      value: {
+        cancel: () => undefined,
+        speak: (u: { text: string }) => {
+          if (u.text) spoken.push(u.text);
+        },
+        getVoices: () => voices.map((v, i) => ({ ...v, name: `röst ${i}`, default: i === 0, voiceURI: `r${i}` })),
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      },
+    });
+  }, voices);
+}
+
+export const spoken = (page: Page) => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
