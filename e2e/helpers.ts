@@ -71,3 +71,117 @@ export async function checkHelpCoversAll(page: Page) {
   await page.keyboard.press("Escape");
   await expect(help).toHaveCount(0);
 }
+
+/**
+ * Låtsas-talsyntes. Det som läses upp hamnar i window.spoken (tomma yttranden,
+ * som bara låser upp talsyntesen, räknas inte). voices: röster som finns.
+ */
+export async function fakeSpeech(page: Page, voices: { lang: string; localService: boolean }[] = []) {
+  await page.evaluate((voices) => {
+    const spoken: string[] = [];
+    (window as unknown as { spoken: string[] }).spoken = spoken;
+    class MockUtterance {
+      text: string;
+      lang = "";
+      voice: unknown = null;
+      volume = 1;
+      constructor(text: string) {
+        this.text = text;
+      }
+    }
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { configurable: true, value: MockUtterance });
+    Object.defineProperty(window, "speechSynthesis", {
+      configurable: true,
+      value: {
+        cancel: () => undefined,
+        speak: (u: { text: string }) => {
+          if (u.text) spoken.push(u.text);
+        },
+        getVoices: () => voices.map((v, i) => ({ ...v, name: `röst ${i}`, default: i === 0, voiceURI: `r${i}` })),
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      },
+    });
+  }, voices);
+}
+
+export const spoken = (page: Page) => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
+
+/**
+ * Låtsas-mikrofon och låtsas-röst. window.hear(text, klar) är det som sägs;
+ * det som läses upp hamnar i window.said och tar 150 ms. iphone: bara tal som
+ * börjar i ett tryck hörs. silent: rösten kommer aldrig igång.
+ */
+export async function fakeVoice(page: Page, kind: "normal" | "iphone" | "silent" = "normal") {
+  await page.addInitScript((kind) => {
+    const w = window as unknown as Record<string, unknown>;
+    let current: { finals: string[]; onresult?: (e: unknown) => void; onend?: () => void } | null = null;
+    const listenTo = (r: typeof current) => (current = r);
+    w.SpeechRecognition = class {
+      finals: string[] = [];
+      onresult?: (e: unknown) => void;
+      onend?: () => void;
+      start() {
+        listenTo(this);
+      }
+      stop() {
+        current = null;
+        setTimeout(() => this.onend?.(), 20);
+      }
+    };
+    w.hear = (text: string, isFinal: boolean) => {
+      const r = current!;
+      const all = [...r.finals.map((t) => Object.assign([{ transcript: t }], { isFinal: true })), Object.assign([{ transcript: text }], { isFinal })];
+      if (isFinal) r.finals.push(text);
+      r.onresult?.({ results: all });
+    };
+    const said: string[] = [];
+    w.said = said;
+    w.SpeechSynthesisUtterance = class {
+      text: string;
+      onstart?: () => void;
+      onend?: () => void;
+      constructor(text: string) {
+        this.text = text;
+      }
+    };
+    let timer = 0;
+    let unlocked = false;
+    let cancelled = -1000;
+    Object.defineProperty(window, "speechSynthesis", {
+      configurable: true,
+      value: {
+        speaking: false,
+        cancel() {
+          clearTimeout(timer);
+          this.speaking = false;
+          cancelled = performance.now();
+        },
+        speak(u: { text: string; onstart?: () => void; onend?: () => void }) {
+          if (!u.text || kind === "silent") return;
+          // iPhone: det första talet måste börja i ett tryck, och inget hörs direkt efter cancel().
+          if (kind === "iphone") {
+            if (window.event?.type === "click") unlocked = performance.now() - cancelled > 50;
+            if (!unlocked || performance.now() - cancelled < 50) return;
+          }
+          said.push(u.text);
+          this.speaking = true;
+          u.onstart?.();
+          timer = window.setTimeout(() => {
+            this.speaking = false;
+            u.onend?.();
+          }, 150);
+        },
+        getVoices: () => [{ lang: "sv-SE", localService: true, default: true, name: "Alma", voiceURI: "a" }],
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      },
+    });
+  }, kind);
+  await page.reload();
+  await expect(page.getByTestId("page")).not.toHaveCount(0);
+}
+
+export const said = (page: Page) => page.evaluate(() => (window as unknown as { said: string[] }).said);
+export const hear = (page: Page, text: string, isFinal = true) =>
+  page.evaluate(([t, f]) => (window as unknown as { hear: (t: string, f: boolean) => void }).hear(t as string, f as boolean), [text, isFinal]);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Page, StrokeEl } from "../types";
-import { GAP_STEP_MS, GAP_STROKE_MS, regionsOf, resolve, schedule, stepsAsRegions, stepsFromRegions, timeOrder, visiblePoints } from "./order";
+import { addToStep, currentStep, GAP_STEP_MS, GAP_STROKE_MS, hideSteps, regionsOf, resolve, schedule, showHidden, stepsAsRegions, stepsFromRegions, timeOrder, visiblePoints } from "./order";
 
 function s(id: string, x: number, y: number, t0: number, ms = 100): StrokeEl {
   const points: [number, number, number][] = [
@@ -73,5 +73,38 @@ describe("explanogram: ordning (K-EXPL-01)", () => {
       { title: "Svaret", regions: ["r2"] },
       { title: "Början", regions: ["r1"] },
     ]);
+  });
+});
+
+describe("explanogram: dolda steg och nya drag (K-EXPL-03, K-EXPL-04)", () => {
+  const els = [s("a", 100, 100, 0), s("b", 100, 400, 10_000), s("c", 100, 700, 20_000)];
+  const ids = (p: Page) => resolve(p).map((st) => st.ids);
+
+  it("döljer steg i omgångar och visar dem igen på sina platser", () => {
+    const p0 = page(els);
+    const p1 = page(els, { explain: hideSteps(p0, [0]) });
+    expect(ids(p1)).toEqual([["b"], ["c"]]);
+    expect(regionsOf(p1)).toHaveLength(2);
+    const p2 = page(els, { explain: hideSteps(p1, [0]) });
+    expect(ids(p2)).toEqual([["c"]]);
+    expect(ids(page(els, { explain: showHidden(p2) }))).toEqual([["a"], ["b"], ["c"]]);
+    // Alla på en gång.
+    const all = page(els, { explain: hideSteps(p0, [0, 1, 2]) });
+    expect(ids(all)).toEqual([]);
+    expect(ids(page(els, { explain: showHidden(all) }))).toEqual([["a"], ["b"], ["c"]]);
+  });
+
+  it("ett nytt drag hamnar i steget man står på, och dolda steg förblir dolda", () => {
+    const p1 = page(els, { explain: hideSteps(page(els), [2]) });
+    const next = page([...els, s("n", 500, 100, 30_000)], { explain: addToStep(p1, 0, "n") });
+    expect(ids(next)).toEqual([["a", "n"], ["b"]]);
+  });
+
+  it("det valda steget går före tiden", () => {
+    const steps = resolve(page(els));
+    const tl = schedule(page(els), steps);
+    expect(currentStep({ tl, t: 0, selected: "c" }, steps)).toBe(2);
+    expect(currentStep({ tl, t: 0, selected: null }, steps)).toBe(0);
+    expect(currentStep({ tl, t: tl.total, selected: "borta" }, steps)).toBe(2);
   });
 });

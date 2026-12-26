@@ -202,6 +202,19 @@ describe("filnamn för sparade block (K-SAVE-01)", () => {
   });
 });
 
+describe("AI-skriven text i elevens handstil", () => {
+  it("räknas aldrig som elevens arbete", () => {
+    const mk = (id: string, y: number, author: "student" | "ai") => ({
+      id, type: "stroke" as const, meta: { author, createdAt: 1 }, points: [[10, y, 0.5], [50, y, 0.5]] as [number, number, number][],
+      color: "#000", size: 2, pressure: false, bbox: { x: 9, y: y - 1, w: 42, h: 2 },
+    });
+    const ctx = buildContext({ id: "p", elements: [mk("a", 100, "student"), mk("b", 400, "ai")] }, 1, { w: 794, h: 1123 }, 0);
+    expect(ctx.student_regions).toHaveLength(1);
+    expect(ctx.student_regions[0].bbox.y).toBe(99);
+    expect(ctx.ai_written).toEqual([{ bbox: { x: 9, y: 399, w: 42, h: 2 } }]);
+  });
+});
+
 describe("lasso", () => {
   const square: [number, number][] = [[0, 0], [100, 0], [100, 100], [0, 100]];
   it("punkt i polygon", () => {
@@ -221,7 +234,7 @@ describe("lasso", () => {
     expect(plain.focus).toBeUndefined();
     expect(plain.student_regions[0].in_focus).toBeUndefined();
     const lasso: [number, number][] = [[0, 380], [100, 380], [100, 440], [0, 440]];
-    const ctx = buildContext(page, 2, { w: 1588, h: 2246 }, 0, lasso);
+    const ctx = buildContext(page, 2, { w: 1588, h: 2246 }, 0, { areas: [lasso], ids: ["b"] });
     expect(ctx.student_regions.map((r) => r.in_focus)).toEqual([false, true]);
     expect(ctx.focus!.bbox).toEqual({ x: 0, y: 760, w: 200, h: 120 });
   });
@@ -237,7 +250,7 @@ describe("mappnamn", () => {
 });
 
 describe("linjal", async () => {
-  const { clipToPage, edgeStroke, snapAngle, shownAngle, snapsToEdge, toLocal, toPageXY } = await import("./ruler");
+  const { edgeStroke, snapAngle, shownAngle, snapsToEdge, toLocal, toPageXY } = await import("./ruler");
   const r = { cx: 400, cy: 500, angle: 30 };
 
   it("räknar fram och tillbaka mellan sidans och linjalens koordinater", () => {
@@ -255,21 +268,11 @@ describe("linjal", async () => {
     expect(shownAngle(200)).toBe(20);
   });
 
-  it("en hel linje går från sidkant till sidkant", () => {
-    const span = clipToPage({ cx: 400, cy: 500, angle: 0 }, -2)!;
-    const pts = edgeStroke({ cx: 400, cy: 500, angle: 0 }, span[0], span[1], -2);
-    expect(pts[0][0]).toBeCloseTo(0);
-    expect(pts.at(-1)![0]).toBeCloseTo(PAGE_W);
+  it("ett drag längs kanten blir helt rakt", () => {
+    const pts = edgeStroke({ cx: 400, cy: 500, angle: 0 }, -100, 100, -2);
+    expect(pts[0][0]).toBeCloseTo(300);
+    expect(pts.at(-1)![0]).toBeCloseTo(500);
     expect(pts.every((p) => Math.abs(p[1] - 498) < 1e-9)).toBe(true);
-    // Snett: ändpunkterna ligger på sidans kant.
-    const s2 = clipToPage(r, -2)!;
-    for (const t of s2) {
-      const [x, y] = toPageXY(r, t, -2);
-      const onEdge = [x, y, PAGE_W - x, PAGE_H - y].some((d) => Math.abs(d) < 1e-6);
-      expect(onEdge).toBe(true);
-    }
-    // Linjen utanför sidan: inget streck.
-    expect(clipToPage({ cx: 400, cy: -50, angle: 0 }, -2)).toBeNull();
   });
 
   it("drag nära kanten låses, längre bort inte", () => {

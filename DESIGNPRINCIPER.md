@@ -9,8 +9,8 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Ett tips som tas bort försvinner bara. Inget behöver numreras om.
 
 ## 2. Pennan skriver alltid
-- Inget får kapa ett streck: varken menyer, systemets gester (Scribble, kopieringsmeny, textmarkering), zoom eller snabbmenyn.
-- Ett stilla finger öppnar snabbmenyn. En penna som står still mitt i skrivandet gör det inte.
+- Inget får kapa ett streck: varken menyer, systemets gester (Scribble, kopieringsmeny, textmarkering), zoom eller snabbmenyn. Avbryter systemet ändå ett streck sparas det som hann skrivas.
+- Ett stilla finger öppnar snabbmenyn, med alla verktyg (suddet väntar tills fingret rör sig). En penna som står still mitt i skrivandet gör det inte.
 - När en penna har använts ritar fingrar inte längre (handflatsskydd). Fingret scrollar (och zoomar med dubbeltryck och dra), och pennan skriver.
 
 ## 3. Lugn verktygsrad
@@ -31,8 +31,9 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Ctrl+Z / Ctrl+Y, Delete och Esc gör det man väntar sig.
 
 ## 6. Snabbmenyn går att lära sig med handen
-- Snabbmenyn har **högst 8 platser**, placerade **symmetriskt** som väderstreck. Det gör att handen lär sig var valen finns (proprioception, muskelminne) och kan välja med en gest utan att titta. Forskning om cirkelmenyer (marking menus) visar att 8 riktningar är gränsen för säkra val.
+- Snabbmenyn har **högst 8 platser**, placerade **symmetriskt** som väderstreck. Det gör att handen lär sig var valen finns (proprioception, muskelminne) och kan välja med en gest utan att titta. Efteråt visas valet kort där menyn var, så att man ser vad gesten valde. Forskning om cirkelmenyer (marking menus) visar att 8 riktningar är gränsen för säkra val.
 - Knappen **Snabbmeny** längst till vänster är **fjädrande**: håll fingret på den (vänster hand) så syns menyn direkt där pennspetsen är, hovrar eller senast var, och pennan väljer. Släpps fingret försvinner menyn. Pennorna (Chromebook, Apple Pencil) har ingen knapp som appen kan använda.
+- En **svajp** åt ett håll räcker: den väljer det den passerar, även om den släpps långt utanför menyn. Menyn kommer efter 0,175 s med stilla finger.
 - En plats betyder **alltid samma sak**. Valen byter inte plats beroende på läge eller historik.
 - Färgplatser är därför **fasta favoriter** som eleven själv väljer, inte "senast använda". Senast använda flyttar runt färgerna, och då kan handen inte lära sig dem.
 - Platserna (medurs från norr):
@@ -48,7 +49,13 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 ## 7. Handledaren ger aldrig svaret
 - Den ställer sokratiska frågor och ger ledtrådar, en eller två korta anteckningar åt gången.
 - Elevens skrift, uppgiften och handledarens anteckningar hålls isär (`meta.author`), så att handledaren aldrig tar sina egna tips för elevens lösning.
+- **Skriv på sidan** är något annat än handledarens tips: eleven ber om en text, och den skrivs i hennes egen handstil. I artefakten får den vara vad som helst, även en lösning. I övriga versioner skrivs aldrig lösningar. Samma sak gäller **Förklara**: utanför artefakten beskriver den bara det som redan står på sidan.
+- Text som AI:n skrivit är märkt i blocket (`meta.author: "ai"`), så att handledaren aldrig räknar den som elevens arbete, även om den ser ut som hennes skrift.
+- Texten byggs av elevens egna bokstäver. Bara tecken som saknas ritas av modellen. Saknas ett tecken helt skrivs ingenting: en text med luckor är värre än ingen.
 - Anteckningarna kan dämpas eller tas bort.
+- Ett tips hör till ett objekt, inte till en plats på papperet: flyttas objektet följer länken med.
+- Handledarens markeringar ritas in och texten visas i en pratbubbla. Högtalarknappen läser upp den; av sig självt läses inget upp om man inte slår på det.
+- Bubblan går att flytta undan med fingret. Det den beskriver ligger kvar, och en linje går dit.
 
 ## 8. Enkelt före fler val
 - Allt går att ångra. Det som raderas går att hämta tillbaka (Drive-papperskorgen i artefakten).
@@ -59,10 +66,13 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Allt ska gå med penna och fingrar, och allt ska gå med mus och tangentbord.
 
 ## 10. Integritet
-- API-nyckeln stannar i webbläsaren.
+- API-nyckeln stannar i webbläsaren. Via nyckeln används bara Haiku; den kraftigare modellen används bara i artefakten, på elevens eget Claude-konto.
 - Versionen utan Google och offlinefilen kontaktar aldrig Google.
-- Inget skickas till handledaren förrän eleven trycker Fråga.
+- Inget skickas till handledaren förrän eleven trycker Fråga, Skriv på sidan eller Föreslå ordning.
 - Röstfrågan använder webbläsarens taligenkänning, som skickar ljudet till Google (Chrome) eller Apple (iPad). Den finns därför inte i versionen utan Google.
+- **Ljud sparas aldrig**, bara texten. Rutans mikrofon skickar ljudet till webbläsarens taligenkänning (Google eller Apple) och i artefakten i första hand till Claudes diktering. I Claude-appen på iPad och iPhone, i versionen utan Google och i offlinefilen har rutan ingen egen mikrofon, bara tangentbordets.
+- **Rösten läser tecken som ord** ("är lika med", "i kvadrat", "ger"), oavsett ämne. Texten på skärmen ändras aldrig, och vid tvekan läses tecknet som det står.
+- Uppläsningen av handledartips använder webbläsarens talsyntes. En nätverksröst (till exempel "Google svenska" i Chrome) skickar texten till röstens tjänst, därför använder versionen utan Google bara röster som finns på enheten; finns ingen sådan läses inget upp. I webbappen och artefakten kan alltså texten skickas till Google eller Apple, beroende på vald röst; artefakten använder i första hand Claudes röst där den finns på svenska. Automatisk uppläsning är av från början och slås på i ⚙. Texten finns alltid kvar i pratbubblan.
 
 ## 11. Spara det som behövs för att kunna spela upp
 - Varje penndrag sparas med tid för varje punkt, och suddade drag sparas med när de suddades. Det kan inte läggas till i efterhand, så det sparas från början.
@@ -70,14 +80,33 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 
 ## 12. Ett explanogram förklarar, det återger inte
 - Uppspelningen visar bara det som står kvar på sidan: inga suddningar, omtag eller misstag.
-- Ordningen är logisk, inte nödvändigtvis den skrivna. Handledaren föreslår, eleven putsar med pilar eller en kommentar, och ingenting behöver skrivas om.
+- Ordningen är logisk, inte nödvändigtvis den skrivna. Handledaren föreslår, eleven putsar: flyttar, byter rubrik, tar bort steg eller skriver en kommentar. Ingenting behöver skrivas om.
 - Hennes egen handstil i rörelse, med korta jämna pauser i stället för de verkliga.
+- Ett steg som tas bort döljs bara i uppspelningen. Skriften på sidan rörs aldrig av ordningen.
+- Det som ritas med spelaren öppen hamnar i steget man står på.
+- **Beskrivningen** är fraser som hör till dragen, inte till stegen. Den följer med när ordningen ändras och försvinner med det den beskriver.
+- Varje fras läses upp medan dess drag ritas, och nästa väntar tills både rösten och pennan är klara. Texten syns alltid som undertext, och rösten går att stänga av.
+- Beskrivningen kommer till på tre sätt som ger samma resultat: tala, be om ett förslag eller skriv den själv. Den går alltid att rätta, i rutan eller i Ordningen.
+- **Den som berättar bestämmer takten.** Explanogrammet gås igenom en del i taget, och delarna är samma som stegen i Ordningen. Delen ritas i vanlig hastighet och väntar. Texten i rutan hör alltid till den del som visas, så ingen behöver koppla något själv.
+- **Ett flöde, överallt.** ▶, Berätta, Nästa, Klar och lyssna. Det kräver ingen markering och är likadant i alla versioner; det enda som skiljer är om rutan har en egen mikrofon.
+- Ritar man medan man berättar blir det en ny del. Det gäller även på en tom sida.
+- **Kopplingen syns.** Det som beskrivningen handlar om är svagt gulmarkerat, både när man berättar och när man lyssnar.
+- **Rösten börjar i själva trycket**, eftersom iPhone och iPad annars kan tysta den. Hörs den inte säger appen det, och undertexten går vidare.
 - En enda ordning per sida och en knapp (▶), inget val mellan "verklig" och "AI".
 
 ## 13. Markera först, välj sedan
 - Det finns ett enda lasso. Det är det enda sättet att peka ut en del av sidan.
-- När något är inringat kommer en rad under det med det man kan göra: **?** (fråga), **Skriv en fråga** (tangentbord eller handskrift), **Säg en fråga**, **Zooma** och **Radera**. Efteråt är pennan tillbaka.
+- När något är inringat kommer en rad under det med det man kan göra: **?** (fråga), **Skriv en fråga** (tangentbord eller handskrift), **Säg en fråga**, **Zooma**, **Välj alla** och **Radera**. Efteråt är pennan tillbaka.
 - Raden ligger alltid helt inne på skärmen, även när det inringade når kanten.
+
+- Fler inringningar **läggs till**. Ett tryck bredvid släpper allt. **Välj alla** tar hela sidan.
+- Det finns **ett** textfält. Under det väljer man vad texten är: **Fråga**, **Förklara** (en beskrivning till uppspelningen) eller **Skriv på sidan**.
+- Det som görs gäller **exakt det markerade**, även när det ligger på flera ställen.
+
+## 14. En vy
+- Allt sker på sidan. Ett läge, som uppspelningen, lägger till en rad eller en panel men byter aldrig ut sidan.
+- Då fungerar pennan, suddet, lassot, zoomen och snabbmenyn likadant överallt, och handen behöver inte lära om.
+- Att börja skriva räcker för att lämna uppspelningen; inget läge måste stängas först.
 
 ## Att göra (beslutat, inte byggt)
 - **Dela explanogram.** Som video eller länk, och vem som gör och tittar (eleven, förälder, lärare). Utreds.

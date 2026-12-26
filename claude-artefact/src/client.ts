@@ -5,14 +5,17 @@
 // sample har ingen systemprompt och tar bilderna separat, så instruktionen,
 // bildernas ordning och svarsformatet står i själva texten.
 
-import type { Page } from "../../src/types";
+import type { Lasso, Page } from "../../src/types";
 import { buildContext } from "../../src/tutor/context";
 import { askInstruction, SYSTEM_PROMPT, type Effort, TutorReplySchema, type TutorReply } from "../../src/tutor/prompt";
 import { snapshot } from "../../src/tutor/snapshot";
 import { cap, errorCode } from "./claude";
 import { EXPLAIN_FORMAT, EXPLAIN_PROMPT, ExplainReplySchema, explainContext } from "../../src/explain/prompt";
 import { stepsFromRegions } from "../../src/explain/order";
-import type { ExplainStep } from "../../src/types";
+import type { ExplainStep, Phrase } from "../../src/types";
+import { DESCRIBE_FORMAT, DescribeReplySchema, describeContext, describePrompt, phrasesFromReply, type DescribeOptions } from "../../src/explain/describePrompt";
+import { WRITE_FORMAT, WriteReplySchema, writePrompt } from "../../src/handwriting/prompt";
+import { readReply, writeRequest, type Handwriting } from "../../src/handwriting/request";
 
 export class TutorError extends Error {}
 
@@ -48,7 +51,7 @@ async function blobFrom(dataUrl: string): Promise<Blob> {
 
 export async function askTutor(
   page: Page,
-  opts: { apiKey?: string; lastAskAt: number; lasso?: [number, number][]; question?: string; effort?: Effort },
+  opts: { apiKey?: string; lastAskAt: number; lasso?: Lasso; question?: string; effort?: Effort },
 ): Promise<TutorResult> {
   const sample = await cap("sample");
   if (!sample) throw new TutorError("Handledaren finns bara när Themat är öppen i Claude (appen eller claude.ai).");
@@ -59,7 +62,7 @@ export async function askTutor(
     );
 
   const t0 = performance.now();
-  const { main, overview, scale, offset } = await snapshot(page, opts.lasso, BUDGET);
+  const { main, overview, scale, offset } = await snapshot(page, opts.lasso?.areas, BUDGET);
   const context = buildContext(page, scale, { w: main.w, h: main.h }, opts.lastAskAt, opts.lasso, offset);
 
   // Bilderna i den ordning texten beskriver dem. Får inte alla plats tas uppgiftsbilderna bort sist först.
@@ -127,6 +130,62 @@ export async function askExplainOrder(
   const steps = stepsFromRegions(regions, parsed.data.steps);
   if (!steps.length) throw new TutorError("Förslaget gick inte att använda. Försök igen.");
   return steps;
+}
+
+/** Text i sidans handstil. Opus, med den kraftfullaste nivån som reserv. Här får den även skriva lösningar. */
+export async function askHandwriting(
+  page: Page,
+  opts: { apiKey?: string; lasso: Lasso; instruction: string },
+): Promise<Handwriting> {
+  const sample = await cap("sample");
+  if (!sample) throw new TutorError("Skriv på sidan finns bara när Themat är öppen i Claude (appen eller claude.ai).");
+  const limits = await sample.limits().catch(() => null);
+  if (!limits?.images) throw new TutorError("Den här vyn kan inte skicka bilder till Claude. Öppna Themat i Claude-appen eller på claude.ai.");
+  const { images, text, groups } = await writeRequest(page, opts.lasso, opts.instruction, BUDGET);
+  const prompt =
+    `${writePrompt(true)}\n\n---\n\nDu får ${images.length} bilder, i den här ordningen:\n` +
+    images.map((i, n) => `${n + 1}. ${i.label}`).join("\n") +
+    `\n\n${text}\n\n${WRITE_FORMAT}`;
+  const raw = await sample.json(prompt, {
+    images: await Promise.all(images.map(({ image }) => blobFrom(`data:${image.media};base64,${image.base64}`))),
+    model: "claude-opus-5-6",
+    modelTier: "complex",
+    effort: "medium",
+    cache: false,
+  });
+  const parsed = WriteReplySchema.safeParse(raw);
+  if (!parsed.success) {
+    console.warn("[handstil] oväntat svar", raw);
+    throw new TutorError("Svaret gick inte att läsa. Försök igen.");
+  }
+  if (!parsed.data.text.trim()) throw new TutorError(parsed.data.message.trim() || "Det blev ingen text. Försök formulera om.");
+  return readReply(parsed.data, groups);
+}
+
+/** En beskrivning av det markerade till explanogrammet. Här får den även förklara lösningen. */
+export async function askDescription(
+  page: Page,
+  opts: { apiKey?: string; lasso: Lasso; effort?: Effort } & DescribeOptions,
+): Promise<Phrase[]> {
+  const sample = await cap("sample");
+  if (!sample) throw new TutorError("Förklara finns bara när Themat är öppen i Claude (appen eller claude.ai).");
+  const { main, overview, scale, offset } = await snapshot(page, opts.lasso.areas, BUDGET, opts.lasso.ids);
+  const { regions, text } = describeContext(page, opts.lasso, { scale, offset, w: main.w, h: main.h }, opts);
+  if (!regions.length) throw new TutorError("Det finns inget skrivet i det markerade.");
+  const pics = overview ? [main, overview] : [main];
+  const prompt =
+    `${describePrompt(true)}\n\n---\n\nBild 1 är det markerade, ensamt (koordinaterna gäller den).` +
+    `${overview ? " Bild 2 är hela sidan, liten, bara för sammanhanget." : ""}\n\n${text}\n\n${DESCRIBE_FORMAT}`;
+  const raw = await sample.json(prompt, {
+    images: await Promise.all(pics.map((i) => blobFrom(`data:${i.media};base64,${i.base64}`))),
+    // Den snabbaste nivån skriver för dåligt.
+    modelTier: opts.effort === "high" ? "complex" : "default",
+    cache: false,
+  });
+  const parsed = DescribeReplySchema.safeParse(raw);
+  const phrases = parsed.success ? phrasesFromReply(parsed.data, regions) : [];
+  if (!phrases.length) throw new TutorError("Beskrivningen gick inte att läsa. Försök igen.");
+  return phrases;
 }
 
 /** Plattformens felkoder som begripliga meddelanden. */

@@ -1,4 +1,7 @@
 import {
+  MessageSquareText,
+  PenLine,
+  BoxSelect,
   BookOpen,
   CircleDot,
   CircleHelp,
@@ -71,7 +74,7 @@ export const TOOLS = {
     tip: "Pennans tjocklek",
     help: "Välj tunn, mellan eller tjock penna. Knappen visar tjockleken som är vald.",
   },
-  eraser: { label: "Sudd", icon: Eraser, tip: "Sudd", help: "Suddar dina penndrag och handledarens anteckningar (sudda över texten). Ångra tar tillbaka." },
+  eraser: { label: "Sudd", icon: Eraser, tip: "Sudd", help: "Suddar penndrag, text från Skriv på sidan och handledarens anteckningar (sudda över texten). Ångra tar tillbaka." },
   lassoSelect: {
     label: "Lasso",
     icon: LassoSelect,
@@ -98,7 +101,7 @@ export const TOOLS = {
     label: "Fråga handledaren",
     icon: Hand,
     tip: "Räck upp handen: handledaren tittar på sidan",
-    help: "Räck upp handen. Handledaren tittar på sidan och skriver en ledtråd i marginalen, aldrig svaret.",
+    help: "Räck upp handen. Handledaren tittar på sidan och ritar en ledtråd i en pratbubbla, aldrig svaret. Högtalarknappen läser upp tipset.",
   },
   dim: {
     label: "Dämpa tips",
@@ -116,7 +119,7 @@ export const TOOLS = {
     label: "Spela upp",
     icon: Play,
     tip: "Spela upp sidan som ett explanogram",
-    help: "Spelar upp sidan steg för steg, som en förklaring i din egen handstil. Det suddade kommer inte med. Föreslå ordning låter handledaren ordna stegen logiskt, och Ändra låter dig flytta steg eller be om ett nytt förslag.",
+    help: "Spelar upp sidan steg för steg, som en förklaring i din egen handstil. Det suddade kommer inte med. Sidan spelas där den ligger, och du kan när som helst ta pennan och rita vidare. Berätta går igenom en del i taget: skriv eller tala in vad som händer i det gula och tryck Nästa. Klar och lyssna spelar upp allt med röst. Föreslå ordning låter handledaren ordna stegen logiskt. I Ordningen flyttar du steg, byter rubrik, tar bort steg eller ber om ett nytt förslag.",
   },
   help: { label: "Hjälp", icon: CircleHelp, tip: "Hjälp", help: "Visar den här rutan." },
   more: { label: "Mer", icon: Ellipsis, tip: "Mer", help: "Det som används mer sällan." },
@@ -182,8 +185,10 @@ export const MORE = {
 
 export const GESTURES: { what: string; how: string }[] = [
   { what: "Zooma", how: "Ring in med lassot och välj Zooma. Eller tryck två gånger med fingret, håll kvar och dra nedåt (in) eller uppåt (ut). Ctrl + hjul fungerar också. Zoom 100 % finns i snabbmenyn och verktygsraden." },
-  { what: "Snabbmeny", how: "Håll fingret på knappen längst till vänster i verktygsraden: menyn syns där pennan är, och försvinner när du släpper. Långt tryck med pennan, ett finger som hålls still på sidan eller högerklick ger en meny som står kvar. Pennorna ligger upptill, Ångra till vänster, Gör om till höger, Sudd nedåt, Lasso snett nedåt vänster och Zoom 100 % snett nedåt höger." },
-  { what: "Ta bort ett tips", how: "Sudda över tipsets text, eller ring in det med lassot och tryck Radera." },
+  { what: "Snabbmeny", how: "Håll fingret på knappen längst till vänster i verktygsraden: menyn syns där pennan är, och försvinner när du släpper. Långt tryck med pennan, ett finger som hålls still på sidan eller högerklick ger en meny som står kvar. Svep åt ett håll för att välja direkt; det du valde visas en kort stund. Pennorna ligger upptill, Ångra till vänster, Gör om till höger, Sudd nedåt, Lasso snett nedåt vänster och Zoom 100 % snett nedåt höger." },
+  { what: "Flytta ett tips", how: "Dra pratbubblan med fingret, eller med musen i Markera. En linje visar vad tipset handlar om, och följer med om du flyttar det." },
+  { what: "Ta bort ett tips", how: "Tryck på krysset i bubblans hörn. Du kan också sudda över texten. Ångra tar tillbaka tipset." },
+  { what: "Ändra storlek på en bild", how: "Välj lassot, tryck på bilden och dra i ett hörn. Dra mitt på bilden för att flytta den." },
   { what: "Linjalen", how: "Flytta med ett finger, vrid med två. Med musen: hjulet vrider." },
   { what: "Scrolla", how: "När du har skrivit med pennan scrollar fingret sidan. Pennan skriver alltid." },
 ];
@@ -202,6 +207,20 @@ export const SELECTION = {
     tip: "Skriv en fråga om det inringade",
     help: "Skriv din fråga med tangentbordet, eller skriv för hand med pennan i rutan.",
   },
+  explain: {
+    label: "Förklara",
+    icon: MessageSquareText,
+    tip: "Skriv en beskrivning av det markerade, som läses upp i ▶ Spela upp",
+    help: "Under Skriv en fråga: får en beskrivning av det markerade till uppspelningen. Du kan lämna fältet tomt, säga vad den ska handla om eller skriva hela texten själv. Den går att ändra i Ordningen.",
+  },
+  handwrite: {
+    label: "Skriv på sidan",
+    icon: PenLine,
+    tip: "Skriv det du ber om på sidan, i din handstil",
+    help: ARTEFACT
+      ? "Under Skriv en fråga: beskriv vad som ska stå, så skrivs det bredvid det markerade i din egen handstil. Texten är markerad när den kommer, så att du kan dra den rätt."
+      : "Under Skriv en fråga: beskriv vad som ska stå, så skrivs det bredvid det markerade i din egen handstil. Lösningar skrivs inte. Texten är markerad när den kommer, så att du kan dra den rätt.",
+  },
   speak: {
     label: "Säg en fråga",
     icon: Mic,
@@ -214,6 +233,12 @@ export const SELECTION = {
     icon: ScanSearch,
     tip: "Zooma till det inringade",
     help: "Förstora det inringade så att det fyller skärmen, eller välj 150, 200 eller 300 %.",
+  },
+  all: {
+    label: "Välj alla",
+    icon: BoxSelect,
+    tip: "Välj allt på sidan (Ctrl+A)",
+    help: "Markerar allt på sidan. Vill du ta med en del till ringar du in den också. Tryck bredvid för att släppa markeringen.",
   },
   delete: {
     label: "Radera",

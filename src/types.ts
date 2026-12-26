@@ -2,7 +2,8 @@
 //
 // Varje element bär `meta.author` som talar om vem som skapat det:
 //   "student" – elevens egna penndrag (sätts alltid av store.addStroke)
-//   "ai"      – handledarens anteckningar (sätts alltid av store.applyTutorNotes)
+//   "ai"      – handledarens anteckningar, och text som AI:n skrivit på sidan i
+//               elevens handstil (penndrag, sätts alltid av store.writeOnPage)
 //   "task"    – inklistrad uppgift (foto/skärmklipp), underlag men inte elevens arbete
 // Det är den här uppdelningen som gör att AI:n aldrig tar sina egna tips för elevens lösning.
 
@@ -25,7 +26,7 @@ export interface Box {
 export interface StrokeEl {
   id: string;
   type: "stroke";
-  meta: { author: "student"; createdAt: number };
+  meta: { author: "student" | "ai"; createdAt: number };
   points: Pt[];
   color: string;
   size: number;
@@ -63,7 +64,11 @@ export interface HintEl {
   box: Box;
   /** Det i elevens arbete som anteckningen syftar på. */
   target: Box;
+  /** Dragen eller bilden som target hör till. Saknas i äldre block; tom = bara en plats på papperet. */
+  targetIds?: string[];
   markup: Markup;
+  /** Flyttad från platsen appen valde: då ritas en linje till det den beskriver. */
+  moved?: boolean;
   /** Dämpad till 30 % (äldre omgångar dämpas automatiskt). */
   dimmed: boolean;
 }
@@ -88,8 +93,18 @@ export interface ExplainStep {
   ids: string[];
 }
 
+/** En fras i beskrivningen, och dragen som ritas medan den läses upp. */
+export interface Phrase {
+  text: string;
+  ids: string[];
+}
+
 export interface Explain {
   steps: ExplainStep[];
+  /** Beskrivningen, som läses upp och visas som undertext. Bara text; ljud sparas aldrig. */
+  narration?: Phrase[];
+  /** Steg som tagits bort ur uppspelningen. Skriften finns kvar på sidan. at = platsen de hade. */
+  hidden?: (ExplainStep & { at: number })[];
   /** time = skrivordningen, ai = handledarens förslag, edited = ändrad för hand. */
   by: "time" | "ai" | "edited";
   updatedAt: number;
@@ -131,10 +146,14 @@ export interface NotebookIndexEntry {
 /** lassoSelect = ringa in för att markera, fråga, zooma eller radera. */
 export type Tool = "pen" | "eraser" | "select" | "pan" | "lassoSelect";
 
-/** En inringning med lassot: eleven frågar bara om det som är innanför. */
+/** En sluten linje på sidan, i sidpixlar. */
+export type Area = [number, number][];
+
+/** Det eleven frågar om: ett eller flera inringade områden och elementen i dem. */
 export interface Lasso {
   pageIndex: number;
-  points: [number, number][];
+  areas: Area[];
+  ids: string[];
 }
 
 export const LASSO_COLOR = "#ea580c";
@@ -149,4 +168,7 @@ export const HINT_COLOR = "#0f766e";
 export const HINT_FONT_SIZE = 24;
 export const HINT_LINE_HEIGHT = 26;
 export const HINT_MAX_WIDTH = 250;
+export const HINT_BUBBLE_PAD = 6;
+/** Plats i bubblans högra kant för högtalarknappen. */
+export const HINT_SPEAK_W = 30;
 export const HINT_FONT = `${HINT_FONT_SIZE}px Caveat`;

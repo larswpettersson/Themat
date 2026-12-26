@@ -1,14 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
-import { checkCalmToolbar, checkHelpCoversAll, menuItem, moreItems } from "../e2e/helpers.ts";
+import { checkCalmToolbar, checkHelpCoversAll, fakeSpeech, menuItem, moreItems, spoken } from "../e2e/helpers.ts";
 
 // Webbappen utan Google: inga Google-knappar eller -inställningar, och blocken
 // sparas i en egen databas i webbläsaren.
 
-async function draw(page: Page) {
+async function draw(page: Page, dy = 0) {
   const box = (await page.getByTestId("page").first().boundingBox())!;
-  await page.mouse.move(box.x + 100, box.y + 120);
+  await page.mouse.move(box.x + 100, box.y + 120 + dy);
   await page.mouse.down();
-  for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + 100 + i * 25, box.y + 120 + i * 2);
+  for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + 100 + i * 25, box.y + 120 + dy + i * 2);
   await page.mouse.up();
 }
 
@@ -53,6 +53,51 @@ test("U-UI-02: ingen röstfråga (ljudet skulle gå till Google eller Apple)", a
   await expect(bar.getByRole("button", { name: "Säg en fråga" })).toHaveCount(0);
 });
 
+test("U-UI-03: tips läses bara upp med en röst som finns på enheten", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("themat.settings", JSON.stringify({ apiKey: "sk-ant-test", readAloud: true })));
+  await page.reload();
+  await page.route("https://api.anthropic.com/**", (route) =>
+    route.fulfill({
+      json: {
+        id: "msg_test",
+        type: "message",
+        role: "assistant",
+        model: "test",
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              seen: "x",
+              notes: [{ text: "Vad händer om du testar x = 2?", target: { x: 100, y: 110, w: 200, h: 30 }, markup: "none" }],
+            }),
+          },
+        ],
+        stop_reason: "end_turn",
+        stop_sequence: null,
+        usage: { input_tokens: 10, output_tokens: 10 },
+      },
+    }),
+  );
+  await draw(page);
+
+  // Bara en nätverksröst (som "Google svenska"): ingen uppläsning och ingen knapp.
+  await fakeSpeech(page, [{ lang: "sv-SE", localService: false }]);
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  await expect(page.getByTestId("hint")).toHaveCount(1);
+  await expect(page.getByTestId("hint-bubble")).toBeVisible();
+  await expect(page.getByTestId("hint-speak")).toHaveCount(0);
+  expect(await spoken(page)).toEqual([]);
+
+  // En svensk röst på enheten: då läses tipset upp.
+  await fakeSpeech(page, [
+    { lang: "sv-SE", localService: false },
+    { lang: "sv-SE", localService: true },
+  ]);
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  await expect(page.getByTestId("hint")).toHaveCount(2);
+  await expect.poll(() => spoken(page)).toEqual(["Vad händer om du testar x är lika med 2?"]);
+});
+
 test("U-STORE-01: blocket sparas i webbläsaren, i en egen databas", async ({ page }) => {
   await draw(page);
   const strokes = page.locator('path[data-author="student"]');
@@ -71,4 +116,69 @@ test("U-STORE-01: blocket sparas i webbläsaren, i en egen databas", async ({ pa
 test("K-TOOLBAR-01 / K-HELP-01: lugn verktygsrad på en rad, och Hjälp förklarar alla knappar", async ({ page }) => {
   await checkCalmToolbar(page);
   await checkHelpCoversAll(page);
+});
+
+test("K-EXPL-08: ingen mikrofon, men beskrivningen går att skriva del för del", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { SpeechRecognition: class { start() { throw new Error("mikrofonen får inte användas"); } } });
+  });
+  await page.reload();
+  await expect(page.getByTestId("page")).toHaveCount(1);
+  await draw(page);
+  await draw(page, 250);
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  const player = page.getByRole("region", { name: "Spela upp" });
+  await player.getByRole("button", { name: "Berätta" }).click();
+  const box = page.getByTestId("recorder");
+  const field = box.getByRole("textbox", { name: "Beskrivning" });
+  await expect(box.getByRole("button", { name: "Tala in" })).toHaveCount(0);
+  await field.fill("Det här är linjen. Den lutar nedåt.");
+  // Andra delen: fältet töms men behåller markören.
+  await box.getByRole("button", { name: "Nästa" }).click();
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+  await field.fill("Här är nästa linje.");
+  await player.getByRole("button", { name: "Klar med berättandet" }).click();
+  const panel = page.getByRole("complementary", { name: "Ordningen" });
+  const phrases = panel.getByRole("textbox", { name: "Beskrivning" });
+  await expect(phrases).toHaveCount(2);
+  await expect(phrases.nth(0)).toHaveValue("Det här är linjen.");
+  await panel.getByRole("button", { name: "Steg 2" }).click();
+  await expect(phrases).toHaveValue("Här är nästa linje.");
+  await panel.getByRole("button", { name: "Steg 1" }).click();
+  // Frågerutan i ordningen heter något annat; undertexten syns i uppspelningen.
+  await player.getByRole("button", { name: "Spela", exact: true }).click();
+  await expect(page.getByTestId("explain-subtitle")).toHaveText("Det här är linjen.");
+});
+
+test("K-EXPL-08: på pekskärm visas att tangentbordets mikrofon ska användas", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await page.goto("/");
+  await expect(page.getByTestId("page")).toHaveCount(1);
+  // En del högst upp och en långt ned på sidan.
+  const box = (await page.getByTestId("page").boundingBox())!;
+  for (const y of [30, 480]) {
+    await page.mouse.move(box.x + 40, box.y + y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 140, box.y + y + 5, { steps: 5 });
+    await page.mouse.up();
+  }
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  await page.getByRole("button", { name: "Berätta" }).click();
+  await expect(page.getByTestId("recorder")).toContainText("på tangentbordet och berätta");
+  // Rutan täcker aldrig det gula, och det ligger ovanför tangentbordet.
+  const visible = async () => {
+    const about = (await page.getByTestId("explain-about").boundingBox())!;
+    const card = (await page.getByTestId("recorder").boundingBox())!;
+    return about.y >= card.y + card.height && about.y + about.height <= 844 * 0.62;
+  };
+  await expect.poll(visible).toBe(true);
+  await page.getByRole("button", { name: "Nästa" }).click();
+  await expect(page.getByTestId("recorder")).toContainText("Del 2 av 2");
+  await expect.poll(visible).toBe(true);
+  // Alla knappar i raden får plats på telefonen.
+  const close = (await page.getByRole("button", { name: "Stäng uppspelningen" }).boundingBox())!;
+  expect(close.x + close.width).toBeLessThanOrEqual(390);
+  await context.close();
 });

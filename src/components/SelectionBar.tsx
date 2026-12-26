@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { placeBar, selectionBounds } from "../selection";
 import { canSpeak, listen, type Listening } from "../speech";
+import { usePlayer } from "../explain/player";
 import { useStore } from "../store";
 import { PAGE_H, PAGE_W } from "../types";
-import { zoomToBox } from "../zoom";
+import { viewRect, zoomToBox } from "../zoom";
 import { Popover } from "./Popover";
 import { SELECTION, type ToolHelp } from "./toolHelp";
 
@@ -38,6 +39,8 @@ function Bar() {
   const elements = useStore((s) => (s.selection ? s.notebook?.pages[s.selection.pageIndex]?.elements : undefined));
   // Zoomen flyttar markeringen på skärmen: rita om raden då.
   useStore((s) => s.zoom);
+  // Ordningen tar plats på skärmen när den öppnas.
+  usePlayer((p) => p.panel);
   const thinking = useStore((s) => s.tutor.kind === "thinking");
   const ref = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState(false);
@@ -77,26 +80,28 @@ function Bar() {
       top: r.top + (box.y - PAD) * sy,
       bottom: r.top + (box.y + box.h + PAD) * sy,
     };
-    const main = document.querySelector("main.pages")?.getBoundingClientRect();
-    const toolbar = document.querySelector(".toolbar")?.getBoundingClientRect();
-    const view = {
-      left: Math.max(0, main?.left ?? 0),
-      right: Math.min(window.innerWidth, main?.right ?? window.innerWidth),
-      top: Math.max(0, toolbar?.bottom ?? 0),
-      bottom: window.innerHeight,
-    };
-    const { left, top } = placeBar(screenBox, { w: el.offsetWidth, h: el.offsetHeight }, view);
+    const { left, top } = placeBar(screenBox, { w: el.offsetWidth, h: el.offsetHeight }, viewRect());
     el.style.left = `${Math.round(left)}px`;
     el.style.top = `${Math.round(top)}px`;
   });
 
-  if (!selection || !box) return null;
+  // Under uppspelningen visas sidan som den växer fram, utan markering.
+  const showing = usePlayer((p) => p.showing);
+  if (!selection || !box || showing) return null;
   const s = useStore.getState;
-  const lasso = { pageIndex: selection.pageIndex, points: selection.points };
+  const lasso = { pageIndex: selection.pageIndex, areas: selection.areas, ids: selection.ids };
 
   const send = () => {
     listening.current?.stop();
     void s().askTutor(lasso, question.trim() || undefined);
+  };
+  const write = () => {
+    listening.current?.stop();
+    void s().writeOnPage(lasso, question);
+  };
+  const explain = () => {
+    listening.current?.stop();
+    void s().describeSelection(lasso, question.trim() || undefined);
   };
   const zoomTo = (z?: number) => {
     const { pageIndex } = selection;
@@ -164,6 +169,7 @@ function Bar() {
             </>
           )}
         </Popover>
+        <BarButton t={SELECTION.all} onClick={() => s().selectAll()} />
         <span className="sep" />
         <BarButton
           t={SELECTION.delete}
@@ -184,7 +190,7 @@ function Bar() {
         >
           <textarea
             aria-label="Din fråga"
-            placeholder={canSpeak() ? "Skriv, skriv för hand eller säg din fråga" : "Skriv din fråga (med tangentbord eller penna)"}
+            placeholder="Fråga om det markerade, eller säg vad som ska skrivas eller förklaras"
             rows={2}
             autoFocus
             value={question}
@@ -209,8 +215,26 @@ function Bar() {
             <button type="button" onClick={() => setAsking(false)}>
               Avbryt
             </button>
+            <button
+              type="button"
+              className="selbar-write"
+              disabled={thinking || selection.ids.length === 0}
+              data-tip={SELECTION.explain.tip}
+              onClick={explain}
+            >
+              <SELECTION.explain.icon size={18} strokeWidth={1.8} aria-hidden /> {SELECTION.explain.label}
+            </button>
+            <button
+              type="button"
+              className="selbar-write"
+              disabled={thinking || !question.trim()}
+              data-tip={SELECTION.handwrite.tip}
+              onClick={write}
+            >
+              <SELECTION.handwrite.icon size={18} strokeWidth={1.8} aria-hidden /> {SELECTION.handwrite.label}
+            </button>
             <button type="submit" className="primary" disabled={thinking || !question.trim()}>
-              Skicka
+              Fråga
             </button>
           </div>
         </form>

@@ -1,12 +1,15 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import type { Page } from "../types";
+import type { Lasso, Page } from "../types";
 import { buildContext } from "./context";
 import { EFFORT, MODEL, askInstruction, SYSTEM_PROMPT, type Effort, TutorReplySchema, type TutorReply } from "./prompt";
 import { snapshot } from "./snapshot";
 import { EXPLAIN_PROMPT, ExplainReplySchema, explainContext } from "../explain/prompt";
 import { stepsFromRegions } from "../explain/order";
-import type { ExplainStep } from "../types";
+import type { ExplainStep, Phrase } from "../types";
+import { DescribeReplySchema, describeContext, describePrompt, phrasesFromReply, type DescribeOptions } from "../explain/describePrompt";
+import { WriteReplySchema, writePrompt } from "../handwriting/prompt";
+import { readReply, writeRequest, type Handwriting } from "../handwriting/request";
 
 export class TutorError extends Error {}
 
@@ -31,10 +34,10 @@ function dataUrlParts(dataUrl: string): { media: "image/jpeg" | "image/png" | "i
  */
 export async function askTutor(
   page: Page,
-  opts: { apiKey: string; lastAskAt: number; lasso?: [number, number][]; question?: string; effort?: Effort },
+  opts: { apiKey: string; lastAskAt: number; lasso?: Lasso; question?: string; effort?: Effort },
 ): Promise<TutorResult> {
   const t0 = performance.now();
-  const snap = await snapshot(page, opts.lasso);
+  const snap = await snapshot(page, opts.lasso?.areas);
   const { main, overview, scale, offset } = snap;
   const context = buildContext(page, scale, { w: main.w, h: main.h }, opts.lastAskAt, opts.lasso, offset);
 
@@ -124,6 +127,75 @@ export async function askExplainOrder(
   const steps = stepsFromRegions(regions, res.parsed_output.steps);
   if (!steps.length) throw new TutorError("Förslaget gick inte att använda. Försök igen.");
   return steps;
+}
+
+/** Text i sidans handstil. Webbappen använder Haiku och skriver inga lösningar. */
+export async function askHandwriting(
+  page: Page,
+  opts: { apiKey?: string; lasso: Lasso; instruction: string },
+): Promise<Handwriting> {
+  const { images, text, groups } = await writeRequest(page, opts.lasso, opts.instruction);
+  const client = new Anthropic({ apiKey: opts.apiKey, dangerouslyAllowBrowser: true });
+  const res = await client.messages.parse({
+    model: MODEL,
+    max_tokens: 16000,
+    output_config: { effort: "medium", format: zodOutputFormat(WriteReplySchema) },
+    system: writePrompt(false),
+    messages: [
+      {
+        role: "user",
+        content: [
+          ...images.flatMap(({ image, label }): Anthropic.ContentBlockParam[] => [
+            { type: "text", text: label },
+            { type: "image", source: { type: "base64", media_type: image.media, data: image.base64 } },
+          ]),
+          { type: "text", text },
+        ],
+      },
+    ],
+  });
+  if (res.stop_reason === "refusal") throw new TutorError("Det gick inte att skriva det här. Försök formulera om.");
+  if (res.stop_reason === "max_tokens" || !res.parsed_output) throw new TutorError("Svaret blev ofullständigt. Försök igen, gärna med en kortare text.");
+  const reply = res.parsed_output;
+  if (!reply.text.trim()) throw new TutorError(reply.message.trim() || "Det blev ingen text. Försök formulera om.");
+  return readReply(reply, groups);
+}
+
+/** En beskrivning av det markerade till explanogrammet. Beskriver bara det som redan står på sidan. */
+export async function askDescription(
+  page: Page,
+  opts: { apiKey?: string; lasso: Lasso; effort?: Effort } & DescribeOptions,
+): Promise<Phrase[]> {
+  if (!opts.lasso.ids.length) throw new TutorError("Det finns inget skrivet i det markerade.");
+  const { main, overview, scale, offset } = await snapshot(page, opts.lasso.areas, undefined, opts.lasso.ids);
+  const { regions, text } = describeContext(page, opts.lasso, { scale, offset, w: main.w, h: main.h }, opts);
+  if (!regions.length) throw new TutorError("Det finns inget skrivet i det markerade.");
+  const image = (i: typeof main): Anthropic.ContentBlockParam => ({
+    type: "image",
+    source: { type: "base64", media_type: i.media, data: i.base64 },
+  });
+  const client = new Anthropic({ apiKey: opts.apiKey, dangerouslyAllowBrowser: true });
+  const res = await client.messages.parse({
+    model: MODEL,
+    max_tokens: 8000,
+    output_config: { effort: opts.effort ?? EFFORT, format: zodOutputFormat(DescribeReplySchema) },
+    system: describePrompt(false),
+    messages: [
+      {
+        role: "user",
+        content: [
+          ...(overview ? [{ type: "text" as const, text: "Hela sidan, liten, bara för sammanhanget:" }, image(overview)] : []),
+          { type: "text", text: "Det markerade, ensamt (koordinaterna gäller den här bilden):" },
+          image(main),
+          { type: "text", text },
+        ],
+      },
+    ],
+  });
+  if (res.stop_reason === "refusal" || !res.parsed_output) throw new TutorError("Det gick inte att få en beskrivning. Försök igen.");
+  const phrases = phrasesFromReply(res.parsed_output, regions);
+  if (!phrases.length) throw new TutorError("Det gick inte att få en beskrivning. Försök igen.");
+  return phrases;
 }
 
 /** Översätter SDK-fel till begripliga meddelanden. */

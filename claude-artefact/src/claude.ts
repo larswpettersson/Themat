@@ -62,7 +62,29 @@ export interface User {
   id(): Promise<string | null>;
 }
 
+type Off = () => void;
+export interface Dictation {
+  start(opts?: { language?: string }): Promise<void>;
+  stop(): Promise<void>;
+  onPartial(f: (e: { text: string }) => void): Off;
+  onFinal(f: (e: { text: string }) => void): Off;
+  onState(f: (e: { state: "idle" | "starting" | "listening" | "finishing"; reason?: string }) => void): Off;
+}
+export interface Tts {
+  speak(text: string, opts?: { language?: string; rate?: number }): Promise<{ playedMs: number }>;
+  stop(): Promise<void>;
+  /** Saknas i äldre versioner av Claude. */
+  languages?(): Promise<string[]>;
+}
+
+interface Permissions {
+  state(name: string): Promise<string> | string;
+}
+
 interface CapabilityMap {
+  permissions: Permissions;
+  dictation: Dictation;
+  tts: Tts;
   sample: Sample;
   db: Db;
   mcp: Mcp;

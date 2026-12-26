@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { Volume2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { folderSupported } from "../folder";
 import { useStore } from "../store";
 import { EFFORT_OPTIONS, MODEL_LABEL } from "../tutor/prompt";
 import { ARTEFACT, GOOGLE } from "../platform";
+import { onVoiceChange, say, voiceChoices } from "../voice";
 import { DriveDiagnostics } from "./DriveDiagnostics";
 
 export function SettingsDialog() {
@@ -21,6 +23,8 @@ function SettingsForm() {
   const [apiKey, setApiKey] = useState(settings.apiKey);
   const [effort, setEffort] = useState(settings.effort);
   const [googleClientId, setGoogleClientId] = useState(settings.googleClientId);
+  const [readAloud, setReadAloud] = useState(settings.readAloud);
+  const [voice, setVoice] = useState(settings.voice);
 
   return (
     <div className="modal-backdrop" role="dialog" aria-label="Inställningar">
@@ -32,6 +36,8 @@ function SettingsForm() {
             apiKey: apiKey.trim(),
             effort,
             googleClientId: googleClientId.trim(),
+            readAloud,
+            voice,
           });
         }}
       >
@@ -82,6 +88,16 @@ function SettingsForm() {
             ett par öre, lite mer om den tänker länge.
           </p>
         )}
+        <label className="radio">
+          <input type="checkbox" checked={readAloud} onChange={(e) => setReadAloud(e.target.checked)} />
+          <strong>Läs upp tips automatiskt</strong>{" "}
+          <span className="hint-text">
+            {GOOGLE
+              ? "Med webbläsarens röst. Högtalarknappen i bubblan läser upp tipset igen."
+              : "Bara med en röst som finns på enheten; inget skickas iväg. Högtalarknappen i bubblan läser upp tipset igen."}
+          </span>
+        </label>
+        <VoicePicker value={voice} onChange={setVoice} />
         {ARTEFACT ? (
           <DriveDiagnostics />
         ) : (
@@ -159,5 +175,56 @@ function SettingsForm() {
         </div>
       </form>
     </div>
+  );
+}
+
+const SAMPLE = "Hej! Så här låter jag när jag läser upp en beskrivning.";
+
+/** Välj röst, och prova om den hörs på den här enheten. */
+function VoicePicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const [, refresh] = useState(0);
+  const [result, setResult] = useState<{ id: string; text: string } | null>(null);
+  useEffect(() => onVoiceChange(() => refresh((n) => n + 1)), []);
+  const voices = voiceChoices();
+  // En vald röst som inte finns på den här enheten: då används den automatiska.
+  const current = voices.some((v) => v.id === value) ? value : "";
+  const listen = (id: string) => {
+    setResult({ id, text: "Startar…" });
+    void say(SAMPLE, 1, () => setResult({ id, text: "Läser…" }), id).then((r) =>
+      setResult((old) =>
+        old?.id !== id
+          ? old
+          : {
+              id,
+              text:
+                r === "ok"
+                  ? "Klar. Hördes inget? Kontrollera ljudlöst läge och volymen."
+                  : r === "failed"
+                    ? "Rösten kom inte igång på den här enheten."
+                    : "",
+            },
+      ),
+    );
+  };
+  return (
+    <fieldset className="effort voices">
+      <legend>Röst för uppläsning</legend>
+      {[{ id: "", name: "Automatisk" }, ...voices].map((v) => (
+        <div className="voice-row" key={v.id}>
+          <label className="radio">
+            <input type="radio" name="voice" checked={current === v.id} onChange={() => onChange(v.id)} /> <strong>{v.name}</strong>
+          </label>
+          <button type="button" className="icon small" aria-label={`Lyssna på ${v.name}`} title="Lyssna" onClick={() => listen(v.id)}>
+            <Volume2 size={16} aria-hidden />
+          </button>
+          {result?.id === v.id && (
+            <span className="hint-text" role="status">
+              {result.text}
+            </span>
+          )}
+        </div>
+      ))}
+      {!voices.length && <p className="hint-text">Enheten visar inga svenska röster för appen. Prova den automatiska.</p>}
+    </fieldset>
   );
 }

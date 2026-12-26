@@ -1,3 +1,4 @@
+import { isLoose } from "../hints/link";
 import { markupPath } from "../hints/markup";
 import { strokePath } from "../ink";
 import {
@@ -10,6 +11,7 @@ import {
   PAGE_H,
   LASSO_COLOR,
   PAGE_W,
+  type Area,
   type Page,
 } from "../types";
 import { MAX_EDGE, resizedSize } from "./imageSize";
@@ -31,7 +33,7 @@ export async function renderPageCanvas(
     h: number;
     scale: number;
     grid: boolean;
-    lasso?: [number, number][];
+    areas?: Area[];
     /** Övre vänstra hörnet (sidkoordinater) för ett utsnitt. */
     offset?: { x: number; y: number };
   },
@@ -77,7 +79,7 @@ export async function renderPageCanvas(
       ctx.lineWidth = 2;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      const d = markupPath(el.markup, el.box, el.target, el.id);
+      const d = isLoose(el, page.elements) ? null : markupPath(el.markup, el.box, el.target, el.id);
       if (d) ctx.stroke(new Path2D(d));
       ctx.font = HINT_FONT;
       ctx.textBaseline = "alphabetic";
@@ -85,12 +87,13 @@ export async function renderPageCanvas(
       ctx.globalAlpha = 1;
     }
   }
-  if (opts.lasso && opts.lasso.length > 2) {
+  for (const area of opts.areas ?? []) {
+    if (area.length < 3) continue;
     ctx.strokeStyle = LASSO_COLOR;
     ctx.lineWidth = 3;
     ctx.setLineDash([10, 7]);
     ctx.beginPath();
-    opts.lasso.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    area.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.closePath();
     ctx.stroke();
     ctx.setLineDash([]);
@@ -129,8 +132,14 @@ function toJpeg(canvas: HTMLCanvasElement): SnapImage {
   return { base64: url.slice(url.indexOf(",") + 1), media: "image/jpeg", w: canvas.width, h: canvas.height };
 }
 
-async function render(page: Page, w: number, h: number, scale: number, lasso?: [number, number][], offset?: { x: number; y: number }) {
-  return toJpeg(await renderPageCanvas(page, { w, h, scale, grid: false, lasso, offset }));
+async function render(page: Page, w: number, h: number, scale: number, areas?: Area[], offset?: { x: number; y: number }) {
+  return toJpeg(await renderPageCanvas(page, { w, h, scale, grid: false, areas, offset }));
+}
+
+/** Sidan utan annan skrift och utan tips. Uppgiftsbilder är kvar, de kan ligga under det markerade. */
+export function onlyStrokes(page: Page, ids: string[]): Page {
+  const keep = new Set(ids);
+  return { ...page, elements: page.elements.filter((e) => e.type === "image" || keep.has(e.id)) };
 }
 
 /**
@@ -141,16 +150,19 @@ async function render(page: Page, w: number, h: number, scale: number, lasso?: [
  */
 export async function snapshot(
   page: Page,
-  lasso?: [number, number][],
+  areas?: Area[],
   /** Högsta antal bildtokens. Artefakten använder mindre bilder (Claude-appen skalar ner till ~1,2 MP). */
   budget: { page: number; crop: number } = { page: PAGE_TOKENS, crop: CROP_TOKENS },
+  /** Bara de här dragen ritas i utsnittet, så att raderna runt om inte tas för det markerade. */
+  only?: string[],
 ): Promise<Snapshot> {
-  if (!lasso) {
+  if (!areas?.length) {
     const [w, h] = resizedSize(PAGE_W * 4, PAGE_H * 4, MAX_EDGE, budget.page);
     return { main: await render(page, w, h, w / PAGE_W), scale: w / PAGE_W, offset: { x: 0, y: 0 } };
   }
-  const xs = lasso.map((p) => p[0]);
-  const ys = lasso.map((p) => p[1]);
+  const all = areas.flat();
+  const xs = all.map((p) => p[0]);
+  const ys = all.map((p) => p[1]);
   const x0 = Math.max(0, Math.min(...xs) - CROP_PAD);
   const y0 = Math.max(0, Math.min(...ys) - CROP_PAD);
   const x1 = Math.min(PAGE_W, Math.max(...xs) + CROP_PAD);
@@ -162,8 +174,8 @@ export async function snapshot(
   const offset = { x: x0, y: y0 };
   const [ow, oh] = resizedSize(PAGE_W, PAGE_H, MAX_EDGE, OVERVIEW_TOKENS);
   const [main, overview] = await Promise.all([
-    render(page, w, h, scale, lasso, offset),
-    render(page, ow, oh, ow / PAGE_W, lasso),
+    render(only ? onlyStrokes(page, only) : page, w, h, scale, areas, offset),
+    render(page, ow, oh, ow / PAGE_W, areas),
   ]);
   return { main, overview, scale, offset };
 }

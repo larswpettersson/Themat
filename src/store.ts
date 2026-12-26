@@ -1,15 +1,29 @@
 import { del, get as idbGet, set as idbSet } from "idb-keyval";
 import { create } from "zustand";
-import { boundsOf, pointInPolygon, strokeHit, strokeInLasso } from "./geometry";
+import { boundsOf, boxesOverlap, clusterBoxes, strokeHit, unionBox } from "./geometry";
 import { measureHintText } from "./measure";
 import { fileName, yymmdd } from "./google/fileName";
+import { composeText } from "./handwriting/compose";
+import { bubbleBox, clampHint } from "./hints/bubble";
+import { followTargets } from "./hints/link";
+import { placeHint } from "./hints/placement";
+import { studentRegions } from "./tutor/context";
+import { boxArea, boxOf, inArea } from "./selection";
+import { activePhrases, describe } from "./explain/narration";
+import type { DescribeOptions } from "./explain/describePrompt";
+import { usePlayer } from "./explain/player";
+import { addToStep, currentStep, hideSteps, resolve, schedule, showHidden } from "./explain/order";
 import { layoutNotes } from "./tutor/layout";
+import { speakInClick } from "./explain/speaker";
+import { preferVoice, speakAloud, stopSpeaking, unlockSpeech } from "./speech";
 import type { Effort } from "./tutor/prompt";
 import * as folder from "./folder";
 import { ARTEFACT } from "./platform";
 import { decodeNotebook, encodeNotebook, type StoredNotebook } from "./notebookFormat";
-import { clipToPage, edgeOffset, edgeStroke, MM, type Ruler } from "./ruler";
+import type { Ruler } from "./ruler";
 import {
+  type Phrase,
+  type Area,
   PAGE_H,
   PAGE_W,
   type Box,
@@ -51,12 +65,17 @@ const SETTINGS_KEY = "themat.settings";
 export interface Selection {
   pageIndex: number;
   ids: string[];
-  points: [number, number][];
-  /** Ny för varje inringning (inte när den flyttas). */
+  /** Ett område för varje inringning. */
+  areas: Area[];
+  /** Ny för varje ny markering (inte när den flyttas eller byggs på). */
   seq: number;
 }
 
 let selectionSeq = 0;
+
+function makeSelection(pageIndex: number, all: string[], areas: Area[], seq = ++selectionSeq): Selection {
+  return { pageIndex, ids: [...new Set(all)], areas, seq };
+}
 
 /** Störst tillåtna zoom (400 %). */
 export const ZOOM_MAX = 4;
@@ -67,19 +86,26 @@ export interface Settings {
   effort: Effort;
   /** OAuth-klient-ID från Google Cloud, för att spara i Google Drive. Inte hemligt. */
   googleClientId: string;
+  /** Läs upp nya handledartips direkt. Högtalarknappen i bubblan fungerar alltid. */
+  readAloud: boolean;
+  /** Rösten som läser upp, "" = automatiskt. */
+  voice: string;
 }
 
 function loadSettings(): Settings {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
     const effort: Effort = ["low", "medium", "high"].includes(s.effort) ? s.effort : "low";
-    return { apiKey: s.apiKey ?? "", effort, googleClientId: s.googleClientId ?? "" };
+    return { apiKey: s.apiKey ?? "", effort, googleClientId: s.googleClientId ?? "", readAloud: s.readAloud === true, voice: typeof s.voice === "string" ? s.voice : "" };
   } catch {
-    return { apiKey: "", effort: "low", googleClientId: "" };
+    return { apiKey: "", effort: "low", googleClientId: "", readAloud: false, voice: "" };
   }
 }
 
-export type TutorStatus = { kind: "idle" } | { kind: "thinking" } | { kind: "error"; message: string };
+const initialSettings = loadSettings();
+preferVoice(initialSettings.voice);
+
+export type TutorStatus = { kind: "idle" } | { kind: "thinking"; doing?: "write" | "describe" } | { kind: "error"; message: string };
 
 /** Kort meddelande högst upp (sparat, tips, fel). */
 export type Notice = {
@@ -133,8 +159,6 @@ interface State {
   settings: Settings;
   settingsOpen: boolean;
   helpOpen: boolean;
-  /** Sidan som spelas upp som explanogram, eller null. */
-  explainPage: number | null;
   /** Handledaren tar fram ett förslag på ordning. */
   explainBusy: boolean;
   pendingImage: PendingImage | null;
@@ -169,8 +193,12 @@ interface State {
 
   /** Släpp markeringen och gå tillbaka till verktyget före lassot (oftast pennan). */
   doneWithLasso(): void;
-  /** Markera elevens drag och uppgiftsbilder inuti en lasso. */
-  selectInLasso(pageIndex: number, points: [number, number][]): void;
+  /** Markera det som ligger i en inringning. Läggs till det som redan är markerat på sidan. */
+  selectInLasso(pageIndex: number, area: Area): void;
+  /** Markera just de här elementen. one: en enda ruta runt allt. */
+  selectIds(pageIndex: number, ids: string[], one?: boolean): void;
+  /** Markera allt på sidan. */
+  selectAll(): void;
   /** Flytta markeringen (anropa checkpoint i början av draget). */
   moveSelection(dx: number, dy: number): void;
   deleteSelection(): void;
@@ -179,11 +207,6 @@ interface State {
   /** Lägg fram linjalen på sidan (mitt i det som syns), eller ta bort den. */
   toggleRuler(pageIndex: number, cy: number): void;
   moveRuler(r: Partial<Ruler>): void;
-  /** Rita ett streck längs hela kanten, från sidkant till sidkant. */
-  rulerFullLine(): void;
-  /** Börja mäta upp ett kort streck med handtag. */
-  rulerStartSeg(): void;
-  rulerCommitSeg(): void;
   closePie(): void;
   /** Menyn står kvar fast fingret släpps (ett kort tryck på knappen). */
   releasePieHold(): void;
@@ -198,6 +221,8 @@ interface State {
   updateBox(id: string, box: Box): void;
   removeElement(id: string): void;
   toggleHint(id: string): void;
+  /** Flytta en pratbubbla. Det den beskriver ligger kvar. */
+  moveHint(id: string, x: number, y: number): void;
   toggleDimAll(): void;
 
   setPendingImage(p: PendingImage | null): void;
@@ -208,7 +233,11 @@ interface State {
   openExplain(pageIndex?: number): void;
   closeExplain(): void;
   /** Spara explanogrammets ordning för en sida (går att ångra). */
-  setExplain(pageIndex: number, explain: Explain): void;
+  /** undefined: tillbaka till skrivordningen. */
+  setExplain(pageIndex: number, explain: Explain | undefined): void;
+  /** Ta bort steg ur uppspelningen. Skriften finns kvar på sidan. */
+  hideSteps(pageIndex: number, indexes: number[]): void;
+  showHidden(pageIndex: number): void;
   /** Be handledaren föreslå en logisk ordning, ev. med elevens kommentar. */
   suggestExplain(pageIndex: number, comment?: string): Promise<void>;
   clearTutorStatus(): void;
@@ -223,6 +252,12 @@ interface State {
   importNotebook(json: string, source?: string): Promise<void>;
   /** Utan argument: hela sidan. Med lasso: bara det inringade. */
   askTutor(lasso?: Lasso, question?: string): Promise<void>;
+  /** Skriv ny text på sidan i elevens handstil. Gäller det markerade. */
+  writeOnPage(lasso: Lasso, instruction: string): Promise<void>;
+  /** Skriv en beskrivning av det markerade till explanogrammet. */
+  describeSelection(lasso: Lasso, instruction?: string): Promise<void>;
+  /** Be AI:n om en beskrivning av det markerade. null: det gick inte, och felet visas. */
+  askDescription(lasso: Lasso, opts?: DescribeOptions): Promise<Phrase[] | null>;
 
   /** Välj en mapp där varje block sparas som en mapp och varje sida som en fil. */
   connectFolder(): Promise<void>;
@@ -293,10 +328,9 @@ export const useStore = create<State>()((set, get) => ({
   selectedId: null,
   activePage: 0,
   tutor: { kind: "idle" },
-  settings: loadSettings(),
+  settings: initialSettings,
   settingsOpen: false,
   helpOpen: false,
-  explainPage: null,
   explainBusy: false,
   notice: null,
   saveOpen: false,
@@ -346,6 +380,7 @@ export const useStore = create<State>()((set, get) => ({
   async openNotebook(id) {
     const nb = await getNb(id);
     if (!nb) return;
+    usePlayer.getState().close();
     set({
       notebook: nb,
       history: [],
@@ -359,6 +394,7 @@ export const useStore = create<State>()((set, get) => ({
   },
 
   createNotebook() {
+    usePlayer.getState().close();
     const date = new Date().toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
     const nb = newNotebook(`Block ${date}`);
     set((s) => ({
@@ -409,15 +445,20 @@ export const useStore = create<State>()((set, get) => ({
     }
   },
 
-  setTool: (tool) =>
+  setTool: (tool) => {
+    usePlayer.getState().edit();
     set((s) => ({
       tool,
       selectedId: null,
       selection: null,
       // Kom ihåg verktyget före lassot, så att det kommer tillbaka efteråt.
       prevTool: tool === "lassoSelect" && s.tool !== "lassoSelect" ? s.tool : s.prevTool,
-    })),
-  setPen: (penColor) => set({ penColor, tool: "pen", selectedId: null, selection: null }),
+    }));
+  },
+  setPen: (penColor) => {
+    usePlayer.getState().edit();
+    set({ penColor, tool: "pen", selectedId: null, selection: null });
+  },
   setPenColor: (penColor) => set({ penColor }),
   setPenSize: (penSize) => set({ penSize }),
   setZoom: (z) => {
@@ -435,6 +476,7 @@ export const useStore = create<State>()((set, get) => ({
   deletePage(i) {
     const nb = get().notebook;
     if (!nb || !nb.pages[i]) return;
+    if (usePlayer.getState().page !== null) usePlayer.getState().close();
     get().checkpoint();
     const pages = nb.pages.length === 1 ? [newPage()] : nb.pages.filter((_, j) => j !== i);
     const r = get().ruler;
@@ -487,19 +529,42 @@ export const useStore = create<State>()((set, get) => ({
     });
   },
 
-  selectInLasso(pageIndex, points) {
+  selectInLasso(pageIndex, area) {
     const page = get().notebook?.pages[pageIndex];
     if (!page) return;
-    const ids = page.elements
-      .filter((e) => {
-        if (e.type === "stroke") return e.meta.author === "student" && strokeInLasso(e.points, points);
-        if (e.type === "image") return pointInPolygon(e.box.x + e.box.w / 2, e.box.y + e.box.h / 2, points);
-        // Handledarens anteckningar följer med när texten ligger i inringningen.
-        return pointInPolygon(e.box.x + e.box.w / 2, e.box.y + e.box.h / 2, points);
-      })
-      .map((e) => e.id);
+    const old = get().selection;
+    const add = old?.pageIndex === pageIndex ? old : null;
+    const ids = page.elements.filter((e) => inArea(e, area)).map((e) => e.id);
     // Även en inringning utan drag (t.ex. runt en tryckt uppgift) går att fråga om och zooma till.
-    set({ selection: { pageIndex, ids, points, seq: ++selectionSeq }, activePage: pageIndex });
+    set({
+      selection: makeSelection(pageIndex, [...(add?.ids ?? []), ...ids], [...(add?.areas ?? []), area], add?.seq),
+      activePage: pageIndex,
+    });
+  },
+
+  selectIds(pageIndex, ids, one) {
+    const page = get().notebook?.pages[pageIndex];
+    if (!page) return;
+    const set_ = new Set(ids);
+    const boxes = page.elements.filter((e) => set_.has(e.id)).map((e) => ({ box: boxOf(e) }));
+    if (!boxes.length) {
+      set({ selection: null });
+      return;
+    }
+    const areas = clusterBoxes(boxes, one ? Infinity : 18).map((c) => boxArea(c.box));
+    set((s) => ({
+      selection: makeSelection(pageIndex, ids, areas, s.selection?.pageIndex === pageIndex ? s.selection.seq : undefined),
+      tool: "lassoSelect",
+      prevTool: s.tool === "lassoSelect" ? s.prevTool : s.tool,
+      selectedId: null,
+    }));
+  },
+
+  selectAll() {
+    const { notebook, selection, activePage } = get();
+    const i = selection?.pageIndex ?? activePage;
+    usePlayer.getState().edit();
+    get().selectIds(i, notebook?.pages[i]?.elements.map((e) => e.id) ?? [], true);
   },
 
   moveSelection(dx, dy) {
@@ -507,9 +572,10 @@ export const useStore = create<State>()((set, get) => ({
     if (!notebook || !selection || !selection.ids.length) return;
     const ids = new Set(selection.ids);
     set({
-      selection: { ...selection, points: selection.points.map(([x, y]) => [x + dx, y + dy]) },
+      selection: { ...selection, areas: selection.areas.map((a) => a.map(([x, y]) => [x + dx, y + dy])) },
       notebook: mapPage(notebook, selection.pageIndex, (els) =>
-        els.map((e) => {
+        // Tipsens mål följer med det de beskriver.
+        followTargets(els, els.map((e) => {
           if (!ids.has(e.id)) return e;
           if (e.type === "stroke") {
             return {
@@ -518,13 +584,8 @@ export const useStore = create<State>()((set, get) => ({
               bbox: { ...e.bbox, x: e.bbox.x + dx, y: e.bbox.y + dy },
             };
           }
-          if (e.type === "image") return { ...e, box: { ...e.box, x: e.box.x + dx, y: e.box.y + dy } };
-          return {
-            ...e,
-            box: { ...e.box, x: e.box.x + dx, y: e.box.y + dy },
-            target: { ...e.target, x: e.target.x + dx, y: e.target.y + dy },
-          };
-        }),
+          return { ...e, box: { ...e.box, x: e.box.x + dx, y: e.box.y + dy } };
+        })),
       ),
     });
   },
@@ -551,31 +612,11 @@ export const useStore = create<State>()((set, get) => ({
   toggleRuler(pageIndex, cy) {
     const r = get().ruler;
     if (r && r.pageIndex === pageIndex) set({ ruler: null });
-    else set({ ruler: { pageIndex, cx: PAGE_W / 2, cy, angle: 0, seg: null } });
+    else set({ ruler: { pageIndex, cx: PAGE_W / 2, cy, angle: 0 } });
   },
   moveRuler(patch) {
     const r = get().ruler;
     if (r) set({ ruler: { ...r, ...patch } });
-  },
-  rulerFullLine() {
-    const { ruler, penSize } = get();
-    if (!ruler) return;
-    const off = edgeOffset(penSize);
-    const span = clipToPage(ruler, off);
-    if (!span) return;
-    get().addStroke(ruler.pageIndex, edgeStroke(ruler, span[0], span[1], off), true);
-  },
-  rulerStartSeg() {
-    const r = get().ruler;
-    if (r) set({ ruler: { ...r, seg: r.seg ?? { a: -20 * MM, b: 20 * MM } } });
-  },
-  rulerCommitSeg() {
-    const { ruler, penSize } = get();
-    if (!ruler?.seg) return;
-    const { a, b } = ruler.seg;
-    set({ ruler: { ...ruler, seg: null } });
-    if (Math.abs(b - a) < 2) return;
-    get().addStroke(ruler.pageIndex, edgeStroke(ruler, a, b, edgeOffset(penSize)), true);
   },
   closePie: () => set({ pie: null }),
 
@@ -597,7 +638,15 @@ export const useStore = create<State>()((set, get) => ({
     };
     if (time?.times?.length === points.length) stroke.times = time.times;
     get().checkpoint();
-    set({ notebook: mapPage(notebook, pageIndex, (els) => [...els, stroke]) });
+    const nb = mapPage(notebook, pageIndex, (els) => [...els, stroke]);
+    // Med spelaren öppen hamnar det nya i steget man står på.
+    const player = usePlayer.getState();
+    if (player.page === pageIndex) {
+      const page = nb.pages[pageIndex];
+      const old = notebook.pages[pageIndex];
+      page.explain = addToStep(old, currentStep(player, resolve(old)), stroke.id);
+    }
+    set({ notebook: nb });
     return stroke.id;
   },
 
@@ -613,14 +662,14 @@ export const useStore = create<State>()((set, get) => ({
     });
   },
 
-  // Suddet tar bara bort elevens egna drag, aldrig uppgifter eller tips.
+  // Suddet tar bort penndrag och handledarens tips, aldrig uppgifter.
   eraseAt(pageIndex, x, y, r) {
     const nb = get().notebook;
     if (!nb) return;
     const els = nb.pages[pageIndex]?.elements ?? [];
     const hit = (e: El) =>
       e.type === "stroke"
-        ? e.meta.author === "student" && strokeHit(e.points, x, y, r + e.size / 2)
+        ? strokeHit(e.points, x, y, r + e.size / 2)
         : // Handledarens anteckning: suddet över texten tar bort den (inte över markeringen runt elevens arbete).
           e.type === "hint" &&
           x >= e.box.x - r &&
@@ -657,10 +706,15 @@ export const useStore = create<State>()((set, get) => ({
   },
 
   updateBox(id, box) {
-    const nb = get().notebook;
-    if (!nb) return;
+    const { notebook: nb, selection } = get();
+    const i = nb?.pages.findIndex((p) => p.elements.some((e) => e.id === id)) ?? -1;
+    if (!nb || i < 0) return;
+    const only = selection?.pageIndex === i && selection.ids.length === 1 && selection.ids[0] === id;
     set({
-      notebook: mapAllElements(nb, (e) => (e.id === id && e.type === "image" ? { ...e, box } : e)),
+      notebook: mapPage(nb, i, (els) =>
+        followTargets(els, els.map((e) => (e.id === id && e.type === "image" ? { ...e, box } : e))),
+      ),
+      ...(only ? { selection: { ...selection, areas: [boxArea(box)] } } : {}),
     });
   },
 
@@ -668,9 +722,25 @@ export const useStore = create<State>()((set, get) => ({
     const nb = get().notebook;
     if (!nb) return;
     get().checkpoint();
-    set({ notebook: mapAllElements(nb, (e) => (e.id === id ? null : e)), selectedId: null });
+    stopSpeaking();
+    const { selection } = get();
+    const ids = selection?.ids.filter((i) => i !== id) ?? [];
+    set({
+      notebook: mapAllElements(nb, (e) => (e.id === id ? null : e)),
+      selectedId: null,
+      ...(selection?.ids.includes(id) ? { selection: ids.length ? { ...selection, ids } : null } : {}),
+    });
   },
 
+  moveHint(id, x, y) {
+    const nb = get().notebook;
+    if (!nb) return;
+    set({
+      notebook: mapAllElements(nb, (e) =>
+        e.id === id && e.type === "hint" ? { ...e, box: clampHint(e.box, x, y), moved: true } : e,
+      ),
+    });
+  },
   toggleHint(id) {
     const nb = get().notebook;
     if (!nb) return;
@@ -690,6 +760,7 @@ export const useStore = create<State>()((set, get) => ({
     } catch {
       /* artefakten kan sakna localStorage: inställningen gäller tills sidan laddas om */
     }
+    preferVoice(settings.voice);
     set({ settings, settingsOpen: false });
   },
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
@@ -697,15 +768,28 @@ export const useStore = create<State>()((set, get) => ({
   openExplain: (pageIndex) => {
     const nb = get().notebook;
     if (!nb) return;
+    set({ pie: null, selection: null, selectedId: null });
     const i = Math.min(pageIndex ?? get().activePage, nb.pages.length - 1);
-    set({ explainPage: i, pie: null, selection: null, selectedId: null });
+    usePlayer.getState().open(i);
+    const page = nb.pages[i];
+    const phrases = activePhrases(page);
+    if (phrases.length && usePlayer.getState().voice) speakInClick(schedule(page, resolve(page), phrases), 0);
   },
-  closeExplain: () => set({ explainPage: null }),
+  closeExplain: () => usePlayer.getState().close(),
   setExplain(pageIndex, explain) {
     const nb = get().notebook;
     if (!nb?.pages[pageIndex]) return;
     get().checkpoint();
     set({ notebook: withPages(nb, nb.pages.map((p, j) => (j === pageIndex ? { ...p, explain } : p))) });
+  },
+  hideSteps(pageIndex, indexes) {
+    const page = get().notebook?.pages[pageIndex];
+    if (page && indexes.length) get().setExplain(pageIndex, hideSteps(page, indexes));
+    set({ selection: null });
+  },
+  showHidden(pageIndex) {
+    const page = get().notebook?.pages[pageIndex];
+    if (page) get().setExplain(pageIndex, showHidden(page));
   },
   async suggestExplain(pageIndex, comment) {
     const { notebook, settings, explainBusy } = get();
@@ -720,7 +804,10 @@ export const useStore = create<State>()((set, get) => ({
       const { askExplainOrder, describeError } = await import("./tutor/client");
       try {
         const steps = await askExplainOrder(page, { apiKey: settings.apiKey, comment, effort: settings.effort });
-        get().setExplain(pageIndex, { steps, by: comment ? "edited" : "ai", updatedAt: Date.now() });
+        const old = get().notebook?.pages[pageIndex]?.explain;
+        get().setExplain(pageIndex, { ...old, steps, by: comment ? "edited" : "ai", updatedAt: Date.now() });
+        // Visa förslaget direkt, om spelaren fortfarande är öppen på sidan.
+        if (usePlayer.getState().page === pageIndex) usePlayer.getState().play(0);
       } catch (e) {
         console.error(e);
         set({ notice: { kind: "error", message: describeError(e) } });
@@ -832,6 +919,8 @@ export const useStore = create<State>()((set, get) => ({
   async askTutor(lasso, question) {
     const { notebook, activePage, settings, tutor } = get();
     if (!notebook || tutor.kind === "thinking") return;
+    if (settings.readAloud) unlockSpeech();
+    else stopSpeaking();
     if (lasso) get().doneWithLasso();
     if (!ARTEFACT && !settings.apiKey) {
       set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
@@ -854,7 +943,7 @@ export const useStore = create<State>()((set, get) => ({
       const { reply } = await askTutor(page, {
         apiKey: settings.apiKey,
         lastAskAt: notebook.lastAskAt,
-        lasso: lasso?.points,
+        lasso,
         question,
         effort: settings.effort,
       });
@@ -877,9 +966,137 @@ export const useStore = create<State>()((set, get) => ({
         tutor: hints.length ? { kind: "idle" } : { kind: "error", message: "Handledaren hade inget att skriva den här gången." },
         hintsDimmed: false,
       });
+      if (hints.length && get().settings.readAloud) speakAloud(hints.map((hint) => hint.text).join(" "));
     } catch (e) {
       console.error(e);
       set({ lasso: null, tutor: { kind: "error", message: describeError(e) } });
+    }
+  },
+
+  async writeOnPage(lasso, instruction) {
+    const { notebook, settings, tutor } = get();
+    if (!notebook || tutor.kind === "thinking" || !instruction.trim()) return;
+    get().doneWithLasso();
+    if (!ARTEFACT && !settings.apiKey) {
+      set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
+      return;
+    }
+    const { pageIndex } = lasso;
+    const pageId = notebook.pages[pageIndex]?.id;
+    set({ tutor: { kind: "thinking", doing: "write" }, lasso });
+    let mod: typeof import("./tutor/client");
+    try {
+      mod = await import("./tutor/client");
+    } catch {
+      set({ lasso: null, tutor: { kind: "error", message: "Appen har uppdaterats. Ladda om sidan med Ctrl + Shift + R och försök igen." } });
+      return;
+    }
+    try {
+      const { text, letters, drawn } = await mod.askHandwriting(notebook.pages[pageIndex], {
+        apiKey: settings.apiKey,
+        lasso,
+        instruction,
+      });
+      // Hämta färskt läge: eleven kan ha fortsatt skriva under tiden.
+      const nb = get().notebook;
+      const i = nb?.pages.findIndex((p) => p.id === pageId) ?? -1;
+      if (!nb || nb.id !== notebook.id || i < 0) {
+        set({ lasso: null, tutor: { kind: "idle" } });
+        return;
+      }
+      const page = nb.pages[i];
+      const edge = 16;
+      const made = composeText({
+        text,
+        letters,
+        drawn,
+        pen: { color: get().penColor, size: get().penSize },
+        maxWidth: PAGE_W - 2 * edge,
+      });
+      if (made.missing.length) throw new mod.TutorError(`Några tecken gick inte att rita (${made.missing.join(" ")}). Försök igen.`);
+      if (!made.strokes.length) throw new mod.TutorError("Det blev ingen text. Försök formulera om.");
+      if (made.h > PAGE_H - 2 * edge) throw new mod.TutorError("Texten blev för lång för sidan. Be om en kortare text.");
+
+      const obstacles = [
+        ...studentRegions(page),
+        ...page.elements.flatMap((e) => (e.type === "image" ? [e.box] : e.type === "hint" ? [bubbleBox(e.box)] : [])),
+      ];
+      const target = lasso.areas.map((a) => boundsOf(a.map(([x, y]) => [x, y, 0.5]))).reduce(unionBox);
+      // Helst på raden under, som när man skriver vidare. Annars den närmaste lediga platsen.
+      const below = { x: Math.max(edge, Math.min(target.x + 8, PAGE_W - edge - made.w)), y: target.y + target.h + 10, w: made.w, h: made.h };
+      const free = below.y + below.h <= PAGE_H - edge && !obstacles.some((o) => boxesOverlap(o, below, 4));
+      const at = free ? below : placeHint({ w: made.w, h: made.h }, target, obstacles, { w: PAGE_W, h: PAGE_H }, { edge });
+      let t0 = Date.now();
+      const strokes = made.strokes.map((s): StrokeEl => {
+        const points = s.points.map(([x, y, p]) => [x + at.x, y + at.y, p] as Pt);
+        const el: StrokeEl = {
+          ...s,
+          id: uid(),
+          type: "stroke",
+          // Aldrig elevens arbete, även om det ser ut som hennes handstil.
+          meta: { author: "ai", createdAt: t0 },
+          points,
+          bbox: boundsOf(points, s.size),
+          t0,
+        };
+        if (!s.times) delete el.times;
+        t0 += (s.times?.at(-1) ?? 200) + 100;
+        return el;
+      });
+      const ids = strokes.map((s) => s.id);
+      get().checkpoint();
+      const next = mapPage(nb, i, (els) => [...els, ...strokes]);
+      const player = usePlayer.getState();
+      if (player.page === i) next.pages[i].explain = addToStep(page, currentStep(player, resolve(page)), ...ids);
+      set({ notebook: next, lasso: null, tutor: { kind: "idle" } });
+      // Markerad direkt: går att dra till rätt plats eller radera.
+      usePlayer.getState().edit();
+      get().selectIds(i, ids, true);
+    } catch (e) {
+      console.error(e);
+      set({ lasso: null, tutor: { kind: "error", message: mod.describeError(e) } });
+    }
+  },
+
+  async describeSelection(lasso, instruction) {
+    const before = get().notebook;
+    const page = before?.pages[lasso.pageIndex];
+    const phrases = await get().askDescription(lasso, { instruction });
+    const nb = get().notebook;
+    const i = nb?.pages.findIndex((p) => p.id === page?.id) ?? -1;
+    if (!phrases || !nb || nb.id !== before?.id || i < 0) return;
+    get().setExplain(i, describe(nb.pages[i], lasso.ids, phrases));
+    // Visa beskrivningen i ordningen, så att den går att läsa och ändra.
+    if (usePlayer.getState().page !== i) usePlayer.getState().open(i);
+    usePlayer.getState().review(phrases[0].ids[0]);
+  },
+
+  async askDescription(lasso, opts) {
+    const { notebook, settings, tutor } = get();
+    if (!notebook || tutor.kind === "thinking") return null;
+    get().doneWithLasso();
+    if (!ARTEFACT && !settings.apiKey) {
+      set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
+      return null;
+    }
+    const { pageIndex } = lasso;
+    const page = notebook.pages[pageIndex];
+    set({ tutor: { kind: "thinking", doing: "describe" }, lasso });
+    let mod: typeof import("./tutor/client");
+    try {
+      mod = await import("./tutor/client");
+    } catch {
+      set({ lasso: null, tutor: { kind: "error", message: "Appen har uppdaterats. Ladda om sidan med Ctrl + Shift + R och försök igen." } });
+      return null;
+    }
+    try {
+      const phrases = await mod.askDescription(page, { apiKey: settings.apiKey, lasso, ...opts, effort: settings.effort });
+      set({ lasso: null, tutor: { kind: "idle" } });
+      return phrases;
+    } catch (e) {
+      console.error(e);
+      set({ lasso: null, tutor: { kind: "error", message: mod.describeError(e) } });
+      return null;
     }
   },
 

@@ -198,14 +198,15 @@ button.icon {
   position: fixed;
   z-index: 40;
   transform: translateX(-50%);
-  max-width: 320px;
   padding: 4px 8px;
   border-radius: 6px;
   background: #1f2937;
   color: #fff;
   font-size: 13px;
-  white-space: nowrap;
   pointer-events: none;
+  width: max-content;
+  max-width: 180px;
+  text-align: center;
 }
 
 /* --- Hjälp --- */
@@ -398,34 +399,118 @@ button.icon {
 .task.interactive image {
   cursor: move;
 }
-.resize-handle {
-  fill: #2563eb;
+/* 44 px att träffa för fingret, med en mindre synlig prick i mitten. */
+.image-handle {
+  position: absolute;
+  z-index: 4;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   cursor: nwse-resize;
 }
-.image-delete circle,
-.hint-close circle {
+.image-handle.ne,
+.image-handle.sw {
+  cursor: nesw-resize;
+}
+.image-handle::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #2563eb;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.image-delete circle {
   fill: #b91c1c;
   cursor: pointer;
 }
 .hint-hit {
   fill: transparent;
 }
-.hint.interactive {
-  cursor: pointer;
+.hint-bubble {
+  animation: hint-bubble-in 240ms ease-out both;
 }
-.hint-close {
-  opacity: 0;
+.hint-markup {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: hint-markup-draw 700ms ease-out forwards;
 }
-.hint.interactive:hover .hint-close,
-.hint.interactive:focus-within .hint-close {
-  opacity: 1;
+.hint-speak-button {
+  position: absolute;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: #f0fdfa;
+  color: var(--accent);
 }
-@media (hover: none) {
-  .hint.interactive .hint-close {
+.hint-speak-button:hover:not(:disabled) {
+  background: #ccfbf1;
+}
+.hint-remove {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 1px solid #b91c1c;
+  border-radius: 50%;
+  background: #fff;
+  color: #b91c1c;
+  touch-action: manipulation;
+}
+/* Större att träffa än den ser ut, särskilt på telefon. */
+.hint-remove::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}
+.hint-remove:hover {
+  background: #fee2e2;
+}
+@keyframes hint-bubble-in {
+  from {
+    opacity: 0;
+  }
+  to {
     opacity: 1;
   }
 }
-
+@keyframes hint-markup-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hint-bubble,
+  .hint-markup {
+    animation: none;
+  }
+  .hint-markup {
+    stroke-dashoffset: 0;
+  }
+}
+.hint.interactive {
+  /* Fingret flyttar bubblan i stället för att scrolla. */
+  touch-action: none;
+  cursor: pointer;
+}
 /* --- Dialoger --- */
 .modal-backdrop {
   position: fixed;
@@ -645,6 +730,45 @@ label.radio .hint-text {
   height: 22px;
   border-radius: 50%;
 }
+/* Kvittot på valet, där menyn nyss var. */
+.pie-done {
+  position: fixed;
+  z-index: 50;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 14px 20px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.96);
+  border: 2px solid #0f766e;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.18);
+  color: #1c1917;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: pie-done-out 700ms ease-in forwards;
+}
+.pie-done-icon {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  transform: scale(1.4);
+}
+@keyframes pie-done-out {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pie-done {
+    animation: none;
+  }
+}
 .selection-move {
   cursor: move;
 }
@@ -694,6 +818,7 @@ label.radio .hint-text {
 }
 .selbar-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
 }
@@ -733,28 +858,6 @@ label.radio .hint-text {
   pointer-events: none;
   user-select: none;
 }
-.ruler-button {
-  cursor: pointer;
-}
-.ruler-button rect {
-  fill: #fff;
-  stroke: #64748b;
-}
-.ruler-button text {
-  font: 600 13px system-ui, sans-serif;
-  fill: #1e293b;
-  user-select: none;
-}
-.ruler-button.primary rect {
-  fill: #2563eb;
-  stroke: #2563eb;
-}
-.ruler-button.primary text {
-  fill: #fff;
-}
-.ruler-button:hover rect {
-  stroke-width: 2;
-}
 .ruler-close {
   cursor: pointer;
 }
@@ -779,17 +882,6 @@ label.radio .hint-text {
   stroke-linecap: round;
   pointer-events: none;
 }
-.ruler-seg-bar {
-  fill: rgb(37 99 235 / 0.25);
-  cursor: ew-resize;
-}
-.ruler-grip {
-  fill: #fff;
-  stroke: #2563eb;
-  stroke-width: 2.5;
-  cursor: ew-resize;
-}
-
 .diagnostics {
   max-height: 240px;
   overflow: auto;
@@ -814,29 +906,13 @@ label.radio .hint-text {
 }
 
 /* --- Explanogram: uppspelning över sidan --- */
-.explain-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 25;
-  display: flex;
-  flex-direction: column;
-  background: #e7e5e4;
-}
-.explain-stage {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  justify-content: center;
-  gap: 16px;
-  padding: 12px;
-}
-.explain-page {
-  height: 100%;
-  max-width: 100%;
-  aspect-ratio: 794 / 1123;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+.pages.with-player {
+  padding-bottom: 140px;
 }
 .explain-bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -892,48 +968,118 @@ label.radio .hint-text {
   font-variant-numeric: tabular-nums;
 }
 .explain-edit {
-  width: 300px;
-  flex: none;
+  position: fixed;
+  top: calc(var(--top, 56px) + 8px);
+  right: 8px;
+  bottom: 62px;
+  z-index: 18;
+  width: 310px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 10px;
   padding: 12px;
   background: #fff;
+  border: 1px solid var(--line);
   border-radius: 10px;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.15);
 }
-.explain-edit h3 {
-  margin: 0;
-  font-size: 15px;
+.pages.with-panel {
+  padding-right: 330px;
+}
+.explain-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+}
+.explain-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.explain-all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.explain-edit input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--accent);
 }
 .explain-edit ol {
   margin: 0;
-  padding-left: 22px;
+  padding: 0;
+  list-style: none;
   display: grid;
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
 }
 .explain-edit li {
+  border-radius: 8px;
+  border: 1px solid transparent;
+  padding: 2px 4px;
+}
+.explain-edit li.current {
+  background: #f0fdfa;
+}
+.explain-edit li.open {
+  border-color: var(--accent);
+}
+.explain-edit li.dragging {
+  opacity: 0.5;
+}
+.explain-edit li.drop-before {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+.explain-edit li.drop-after {
+  box-shadow: 0 2px 0 var(--accent);
+}
+.explain-row,
+.explain-tools {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.explain-edit li.current > .link-button {
-  font-weight: 700;
+.explain-tools {
+  padding: 4px 0 4px 22px;
 }
-.explain-edit li > .link-button {
+.explain-tools input {
   flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.explain-grip {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 36px;
+  flex: none;
+  color: #a8a29e;
+  cursor: grab;
+  touch-action: none;
+}
+.explain-row > .link-button {
+  flex: 1;
+  min-height: 36px;
   text-align: left;
   border: 0;
   background: none;
   padding: 4px 0;
   color: inherit;
+  text-decoration: none;
 }
-.explain-count {
-  font-size: 12px;
-  color: #78716c;
+.explain-edit li.current .link-button {
+  font-weight: 700;
 }
-.explain-edit label {
+.explain-comment {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -947,7 +1093,208 @@ label.radio .hint-text {
   user-select: text;
   -webkit-user-select: text;
 }
+.explain-bar button.explain-rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.explain-bar button.explain-rec.active {
+  color: #dc2626;
+}
+.explain-subtitle,
+.explain-recorder {
+  position: fixed;
+  left: 50%;
+  bottom: 66px;
+  transform: translateX(-50%);
+  z-index: 19;
+  width: max-content;
+  max-width: min(640px, calc(100vw - 24px));
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 18px;
+}
+.explain-subtitle {
+  background: rgb(28 25 23 / 0.85);
+  color: #fff;
+  text-align: center;
+  pointer-events: none;
+}
+.explain-recorder {
+  width: min(560px, calc(100vw - 24px));
+  background: #fff;
+  border: 1px solid var(--accent);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.2);
+}
+.explain-subtitle small {
+  display: block;
+  color: #fde68a;
+  font-size: 14px;
+}
+.explain-part {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 15px;
+}
+.explain-part button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+}
+.explain-part .spacer {
+  flex: 1;
+}
+.explain-recorder .hint-text {
+  margin-bottom: 6px;
+  line-height: 1.4;
+}
+/* Sidan får luft där rutan ligger, så att det gula alltid går att visa. */
+body:has(.explain-recorder) .pages {
+  padding-bottom: 260px;
+}
+.explain-part-title {
+  font-weight: 700;
+}
+.explain-recorder .hint-text svg {
+  vertical-align: -2px;
+}
+.explain-heard {
+  font-size: 15px;
+}
+.voice-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.explain-recorder p {
+  margin: 0;
+}
+.explain-recorder textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.rec-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #dc2626;
+}
+.explain-has {
+  flex: none;
+  color: var(--accent);
+}
+.explain-phrases {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 2px 0 6px 22px;
+}
+.explain-phrase {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.explain-phrase textarea {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+}
+.explain-add {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* Ordningen ligger till höger: undertexten centreras i det som är kvar. */
+.explain-edit ~ .explain-subtitle {
+  left: calc(50% - 160px);
+}
+/* Smal skärm: ordningen är en låda nedifrån, så att sidan syns ovanför. */
+@media (max-width: 900px) {
+  .explain-edit {
+    top: auto;
+    left: 8px;
+    width: auto;
+    max-height: 42vh;
+  }
+  .pages.with-panel {
+    padding-right: 12px;
+    padding-bottom: 50vh;
+  }
+  .explain-edit ~ .explain-subtitle {
+    left: 50%;
+    bottom: calc(42vh + 72px);
+  }
+  .explain-text {
+    display: none;
+  }
+  .explain-title {
+    width: 110px;
+  }
+}
 button.icon.small {
   width: 28px;
   height: 28px;
+}
+
+.selbar-write {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* Telefon: spelarraden får två rader, och skrivfältet ligger överst så att tangentbordet inte täcker det. */
+@media (max-width: 600px) {
+  .explain-bar {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .explain-bar > button:first-child {
+    order: -2;
+  }
+  .explain-timeline {
+    order: -1;
+    flex-basis: calc(100% - 44px);
+  }
+  .explain-title {
+    display: none;
+  }
+  .explain-bar button.explain-rec {
+    margin-right: auto;
+  }
+  .explain-edit {
+    bottom: 104px;
+  }
+  .explain-subtitle,
+  .explain-recorder {
+    bottom: 108px;
+  }
+  .explain-edit ~ .explain-subtitle {
+    bottom: calc(42vh + 114px);
+  }
+}
+@media (max-width: 900px) {
+  .explain-recorder {
+    top: calc(var(--toolbar, 92px) + 6px);
+    bottom: auto;
+  }
+}
+@media (max-width: 900px) {
+  body:has(.explain-recorder) .pages {
+    padding-top: 216px;
+    padding-bottom: 60vh;
+  }
 }
