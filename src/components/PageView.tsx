@@ -4,7 +4,7 @@ import { markupPath } from "../hints/markup";
 import { canSpeakAloud, onVoicesChanged, speakAloud } from "../speech";
 import { bubbleBox, bubbleTail, leaderLine, speakButtonCenter } from "../hints/bubble";
 import { isLoose } from "../hints/link";
-import { CORNERS, cornerOf, resizeBox, type Corner } from "../resize";
+import { CORNERS, cornerOf, resizeBox, scalableBox, type Corner } from "../resize";
 import { unionBox } from "../geometry";
 import { strokePath } from "../ink";
 import { cueAt, visiblePoints } from "../explain/order";
@@ -36,6 +36,7 @@ import {
   LASSO_COLOR,
   PAGE_H,
   PAGE_W,
+  type Area,
   type Box,
   type El,
   type HintEl,
@@ -264,11 +265,30 @@ const CORNER_NAMES: Record<Corner, string> = {
 };
 
 /**
- * Handtag i bildens hörn. HTML och inte SVG, så att de är lika stora för fingret
+ * Handtag i hörnen på en bild, eller på allt det markerade när en bild är med. HTML och inte SVG, så att de är lika stora för fingret
  * oavsett skärm och zoom.
  */
-function ImageHandles({ img, toPage }: { img: ImageEl; toPage: (e: React.PointerEvent) => [number, number] }) {
-  const drag = useRef<{ pointer: number; corner: Corner; start: [number, number]; orig: Box; moved: boolean } | null>(null);
+function ImageHandles({
+  index,
+  els,
+  box,
+  areas,
+  toPage,
+}: {
+  index: number;
+  els: El[];
+  box: Box;
+  areas: Area[] | null;
+  toPage: (e: React.PointerEvent) => [number, number];
+}) {
+  const drag = useRef<{
+    pointer: number;
+    corner: Corner;
+    start: [number, number];
+    /** Läget när man började dra: allt räknas därifrån, så att inget glider iväg. */
+    orig: { els: El[]; box: Box; areas: Area[] | null };
+    moved: boolean;
+  } | null>(null);
   const move = (e: React.PointerEvent) => {
     const d = drag.current;
     if (d?.pointer !== e.pointerId) return;
@@ -281,13 +301,13 @@ function ImageHandles({ img, toPage }: { img: ImageEl; toPage: (e: React.Pointer
       d.moved = true;
       s.checkpoint();
     }
-    s.updateBox(img.id, resizeBox(d.orig, d.corner, dx, dy));
+    s.resizeElements(index, d.orig.els, d.orig.areas, d.orig.box, resizeBox(d.orig.box, d.corner, dx, dy));
   };
   const end = (e: React.PointerEvent) => {
     if (drag.current?.pointer === e.pointerId) drag.current = null;
   };
   return CORNERS.map((c) => {
-    const [x, y] = cornerOf(img.box, c);
+    const [x, y] = cornerOf(box, c);
     return (
       <div
         key={c}
@@ -300,7 +320,7 @@ function ImageHandles({ img, toPage }: { img: ImageEl; toPage: (e: React.Pointer
           if (drag.current || (e.pointerType === "mouse" && e.button !== 0)) return;
           e.stopPropagation();
           e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = { pointer: e.pointerId, corner: c, start: toPage(e), orig: img.box, moved: false };
+          drag.current = { pointer: e.pointerId, corner: c, start: toPage(e), orig: { els, box, areas }, moved: false };
         }}
         onPointerMove={move}
         onPointerUp={end}
@@ -408,7 +428,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const liveTimes = useRef<number[]>([]);
   const livePressure = useRef(false);
   const raf = useRef(0);
-  const fingerScroll = useRef<{ id: number; x: number; y: number; t: number; moved: boolean } | null>(null);
+  const fingerScroll = useRef<{ id: number; x: number; y: number; x0: number; y0: number; t: number; moved: boolean } | null>(null);
   /** Senaste korta fingertryck (för dubbeltryck och dra = zoom). */
   const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
   /** Pågående zoom med dubbeltryck och dra. */
@@ -647,7 +667,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         return;
       }
       if (fingerScroll.current) return; // ett andra finger: låt det första scrolla
-      fingerScroll.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, moved: false };
+      fingerScroll.current = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.timeStamp, moved: false };
       startLongPress(e);
       return;
     }
@@ -782,6 +802,17 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     }
   };
 
+  /** Ett tryck med lassot på en bild markerar den, så att den går att flytta och skala. */
+  const selectImageAt = (x: number, y: number): boolean => {
+    const img = elements.findLast(
+      (i) => i.type === "image" && x >= i.box.x && x <= i.box.x + i.box.w && y >= i.box.y && y <= i.box.y + i.box.h,
+    );
+    if (!img) return false;
+    // Är bilden redan med i markeringen är den kvar som den är.
+    if (!selection?.ids.includes(img.id)) useStore.getState().selectIds(index, [img.id], true);
+    return true;
+  };
+
   // Tar även emot pointercancel: avbryter systemet ett penndrag sparas det som hann
   // skrivas (inget får kapa ett streck). Sudd och lasso görs däremot bara klart vid lyft.
   const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -802,6 +833,9 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     const fs = fingerScroll.current;
     if (fs?.id === e.pointerId) {
       fingerScroll.current = null;
+      // När pennan har använts scrollar fingret, men ett kort tryck på en bild markerar den ändå.
+      const still = Math.hypot(e.clientX - fs.x0, e.clientY - fs.y0) <= LONG_PRESS_SLOP;
+      if (tool === "lassoSelect" && still && e.type === "pointerup" && e.timeStamp - fs.t < DOUBLE_TAP_MS) selectImageAt(...toPage(e));
       // Ett kort tryck utan att röra fingret kan vara första halvan av ett dubbeltryck.
       lastTap.current =
         !fs.moved && e.type === "pointerup" && e.timeStamp - fs.t < DOUBLE_TAP_MS
@@ -844,15 +878,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       if (e.type === "pointerup") {
         // En ny inringning läggs till; ett tryck bredvid släpper markeringen.
         if (pts.length >= 3 && big) useStore.getState().selectInLasso(index, pts);
-        else {
-          // Ett tryck på en bild markerar den, så att den går att flytta och skala.
-          const [x, y] = pts[0];
-          const img = elements.findLast(
-            (i) => !big && i.type === "image" && x >= i.box.x && x <= i.box.x + i.box.w && y >= i.box.y && y <= i.box.y + i.box.h,
-          );
-          if (img) useStore.getState().selectIds(index, [img.id], true);
-          else useStore.getState().clearSelection();
-        }
+        else if (big || !selectImageAt(...pts[0])) useStore.getState().clearSelection();
       }
     }
     livePoints.current = [];
@@ -882,14 +908,15 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   // Handledarens tips hör inte till uppspelningen.
   const hints = showing ? [] : elements.filter((e): e is HintEl => e.type === "hint");
   const speakable = useCanSpeakAloud();
-  /** Den enda markerade bilden: den får handtag i hörnen. */
-  const sizing = showing
-    ? undefined
+  // Handtag när en bild är markerad. Är skriften på bilden också markerad skalas allt tillsammans.
+  const chosen = showing
+    ? []
     : tool === "select"
-      ? images.find((i) => i.id === selectedId)
-      : tool === "lassoSelect" && selection?.ids.length === 1
-        ? images.find((i) => i.id === selection.ids[0])
-        : undefined;
+      ? images.filter((i) => i.id === selectedId)
+      : tool === "lassoSelect" && selection
+        ? elements.filter((e) => selection.ids.includes(e.id))
+        : [];
+  const sizing = chosen.some((e) => e.type === "image") ? scalableBox(chosen) : null;
 
   return (
     <div className="page-wrap">
@@ -957,7 +984,9 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         {ruler && <RulerView ruler={ruler} />}
         {live && <LiveStroke points={live.points} color={penColor} size={penSize} pressure={live.pressure} />}
       </svg>
-      {sizing && <ImageHandles img={sizing} toPage={toPage} />}
+      {sizing && (
+        <ImageHandles index={index} els={chosen} box={sizing} areas={tool === "lassoSelect" ? (selection?.areas ?? null) : null} toPage={toPage} />
+      )}
       {hints.map((hint) => {
         const b = bubbleBox(hint.box);
         return (

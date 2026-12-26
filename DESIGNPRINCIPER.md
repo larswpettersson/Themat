@@ -28,6 +28,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 ## 5. Följ ritappars vanor
 - Verktyg (penna, sudd, lasso) är skilda från egenskaper (färg, tjocklek). Att byta färg byter inte verktyg.
 - Ingen nypzoom med två fingrar: den krockade med pennan och linjalen och fungerade dåligt på iPad. Zooma med lassot (Zooma), med dubbeltryck och dra med ett finger (som i kartappar), eller med Ctrl + hjul. Det finns alltid ett tryck tillbaka till 100 %, både i verktygsraden och i snabbmenyn.
+- Det som går att skala visar det: en ny bild är markerad med handtag i hörnen, och ett tryck med lassot tar fram dem igen. Penna och finger gör samma sak.
 - Ctrl+Z / Ctrl+Y, Delete och Esc gör det man väntar sig.
 
 ## 6. Snabbmenyn går att lära sig med handen

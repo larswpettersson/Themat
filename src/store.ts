@@ -6,6 +6,7 @@ import { fileName, yymmdd } from "./google/fileName";
 import { composeText } from "./handwriting/compose";
 import { bubbleBox, clampHint } from "./hints/bubble";
 import { followTargets } from "./hints/link";
+import { scaleArea, scaleEl } from "./resize";
 import { placeHint } from "./hints/placement";
 import { studentRegions } from "./tutor/context";
 import { boxArea, boxOf, inArea } from "./selection";
@@ -219,6 +220,8 @@ interface State {
   eraseAt(pageIndex: number, x: number, y: number, r: number): void;
   addImage(pageIndex: number, src: string, w: number, h: number): void;
   updateBox(id: string, box: Box): void;
+  /** Skala elementen, så som de var när man började dra (orig, areas), från rutan from till to. */
+  resizeElements(pageIndex: number, orig: El[], areas: Area[] | null, from: Box, to: Box): void;
   removeElement(id: string): void;
   toggleHint(id: string): void;
   /** Flytta en pratbubbla. Det den beskriver ligger kvar. */
@@ -703,18 +706,29 @@ export const useStore = create<State>()((set, get) => ({
     };
     get().checkpoint();
     set({ notebook: mapPage(nb, pageIndex, (els) => [img, ...els]), selectedId: null, activePage: pageIndex });
+    // Markerad direkt, så att handtagen för storleken syns.
+    usePlayer.getState().edit();
+    get().selectIds(pageIndex, [img.id], true);
   },
 
   updateBox(id, box) {
-    const { notebook: nb, selection } = get();
+    const nb = get().notebook;
     const i = nb?.pages.findIndex((p) => p.elements.some((e) => e.id === id)) ?? -1;
     if (!nb || i < 0) return;
-    const only = selection?.pageIndex === i && selection.ids.length === 1 && selection.ids[0] === id;
     set({
       notebook: mapPage(nb, i, (els) =>
         followTargets(els, els.map((e) => (e.id === id && e.type === "image" ? { ...e, box } : e))),
       ),
-      ...(only ? { selection: { ...selection, areas: [boxArea(box)] } } : {}),
+    });
+  },
+
+  resizeElements(pageIndex, orig, areas, from, to) {
+    const { notebook: nb, selection } = get();
+    if (!nb) return;
+    const scaled = new Map(orig.map((e) => [e.id, scaleEl(e, from, to)]));
+    set({
+      notebook: mapPage(nb, pageIndex, (els) => followTargets(els, els.map((e) => scaled.get(e.id) ?? e))),
+      ...(selection && areas ? { selection: { ...selection, areas: areas.map((a) => scaleArea(a, from, to)) } } : {}),
     });
   },
 
