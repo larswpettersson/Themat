@@ -25,7 +25,7 @@ import {
 import { RulerView } from "./RulerView";
 import { confirmDialog } from "../platform";
 import { anchorAt, dragZoom, pagesEl, animateZoom, zoomAnchored, type Anchor } from "../zoom";
-import { selectionBoxes } from "../selection";
+import { CARET_H, selectionBoxes } from "../selection";
 import {
   GRID,
   GRID_COLOR,
@@ -345,6 +345,23 @@ function LiveStroke({
   return <path d={strokePath(points, size, pressure, false)} fill={color} />;
 }
 
+/** Markören där text ska infogas. */
+function Caret({ at: [x, y], color }: { at: [number, number]; color: string }) {
+  const h = CARET_H / 2;
+  return (
+    <path
+      className="caret no-print"
+      data-testid="caret"
+      d={`M${x - 5} ${y - h} h10 M${x} ${y - h} v${CARET_H} M${x - 5} ${y + h} h10`}
+      fill="none"
+      stroke={color}
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      pointerEvents="none"
+    />
+  );
+}
+
 /** Lasso: streckad orange linje. Stängd och svagt fylld när frågan är skickad. */
 function LassoPath({
   points,
@@ -655,6 +672,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < DOUBLE_TAP_SLOP
       ) {
         cancelLongPress();
+        // Första trycket i dubbeltrycket öppnade menyn: stäng den, man ville zooma.
+        if (selection?.point) s.clearSelection();
         dragZoomRef.current = {
           id: e.pointerId,
           y0: e.clientY,
@@ -813,6 +832,16 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     return true;
   };
 
+  /**
+   * Ett tryck med lassot, utan att ringa in: på en bild markeras den, bredvid en
+   * markering släpps den, och annars öppnas menyn på platsen (t.ex. för att infoga text).
+   */
+  const tapWithLasso = (x: number, y: number) => {
+    if (selectImageAt(x, y)) return;
+    if (useStore.getState().selection) useStore.getState().clearSelection();
+    else useStore.getState().selectPoint(index, x, y);
+  };
+
   // Tar även emot pointercancel: avbryter systemet ett penndrag sparas det som hann
   // skrivas (inget får kapa ett streck). Sudd och lasso görs däremot bara klart vid lyft.
   const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -833,9 +862,9 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     const fs = fingerScroll.current;
     if (fs?.id === e.pointerId) {
       fingerScroll.current = null;
-      // När pennan har använts scrollar fingret, men ett kort tryck på en bild markerar den ändå.
+      // När pennan har använts scrollar fingret, men ett kort tryck gör samma sak som pennans.
       const still = Math.hypot(e.clientX - fs.x0, e.clientY - fs.y0) <= LONG_PRESS_SLOP;
-      if (tool === "lassoSelect" && still && e.type === "pointerup" && e.timeStamp - fs.t < DOUBLE_TAP_MS) selectImageAt(...toPage(e));
+      if (tool === "lassoSelect" && still && e.type === "pointerup" && e.timeStamp - fs.t < DOUBLE_TAP_MS) tapWithLasso(...toPage(e));
       // Ett kort tryck utan att röra fingret kan vara första halvan av ett dubbeltryck.
       lastTap.current =
         !fs.moved && e.type === "pointerup" && e.timeStamp - fs.t < DOUBLE_TAP_MS
@@ -876,9 +905,10 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       const ys = pts.map((p) => p[1]);
       const big = Math.max(...xs) - Math.min(...xs) >= MIN_LASSO && Math.max(...ys) - Math.min(...ys) >= MIN_LASSO;
       if (e.type === "pointerup") {
-        // En ny inringning läggs till; ett tryck bredvid släpper markeringen.
+        // En ny inringning läggs till.
         if (pts.length >= 3 && big) useStore.getState().selectInLasso(index, pts);
-        else if (big || !selectImageAt(...pts[0])) useStore.getState().clearSelection();
+        else if (big) useStore.getState().clearSelection();
+        else tapWithLasso(...pts[0]);
       }
     }
     livePoints.current = [];
@@ -977,7 +1007,12 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
             ))}
           </g>
         )}
-        {pendingLasso?.areas.map((a, i) => <LassoPath key={i} points={a} closed />)}
+        {selection?.point && !showing && <Caret at={selection.point} color="#2563eb" />}
+        {pendingLasso?.point ? (
+          <Caret at={pendingLasso.point} color={LASSO_COLOR} />
+        ) : (
+          pendingLasso?.areas.map((a, i) => <LassoPath key={i} points={a} closed />)
+        )}
         {liveLasso && (
           <LassoPath points={liveLasso} closed={false} color="#2563eb" />
         )}

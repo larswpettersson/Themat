@@ -9,7 +9,7 @@ import { followTargets } from "./hints/link";
 import { scaleArea, scaleEl } from "./resize";
 import { placeHint } from "./hints/placement";
 import { studentRegions } from "./tutor/context";
-import { boxArea, boxOf, inArea } from "./selection";
+import { areaAround, boxArea, boxOf, CARET_H, inArea } from "./selection";
 import { activePhrases, describe } from "./explain/narration";
 import type { DescribeOptions } from "./explain/describePrompt";
 import { usePlayer } from "./explain/player";
@@ -70,6 +70,8 @@ export interface Selection {
   areas: Area[];
   /** Ny för varje ny markering (inte när den flyttas eller byggs på). */
   seq: number;
+  /** Bara en plats: man tryckte med lassot utan att ringa in något. */
+  point?: [number, number];
 }
 
 let selectionSeq = 0;
@@ -203,6 +205,8 @@ interface State {
   /** Flytta markeringen (anropa checkpoint i början av draget). */
   moveSelection(dx: number, dy: number): void;
   deleteSelection(): void;
+  /** Välj en plats på sidan, för att infoga text eller fråga där. */
+  selectPoint(pageIndex: number, x: number, y: number): void;
   clearSelection(): void;
   openPie(x: number, y: number, holdBy?: number): void;
   /** Lägg fram linjalen på sidan (mitt i det som syns), eller ta bort den. */
@@ -536,7 +540,7 @@ export const useStore = create<State>()((set, get) => ({
     const page = get().notebook?.pages[pageIndex];
     if (!page) return;
     const old = get().selection;
-    const add = old?.pageIndex === pageIndex ? old : null;
+    const add = old?.pageIndex === pageIndex && !old.point ? old : null;
     const ids = page.elements.filter((e) => inArea(e, area)).map((e) => e.id);
     // Även en inringning utan drag (t.ex. runt en tryckt uppgift) går att fråga om och zooma till.
     set({
@@ -599,6 +603,11 @@ export const useStore = create<State>()((set, get) => ({
     get().checkpoint();
     const ids = new Set(selection.ids);
     set({ notebook: erasePage(notebook, selection.pageIndex, (e) => ids.has(e.id)), selection: null });
+  },
+
+  selectPoint(pageIndex, x, y) {
+    usePlayer.getState().edit();
+    set({ selection: { ...makeSelection(pageIndex, [], [areaAround([x, y])]), point: [x, y] }, activePage: pageIndex });
   },
 
   clearSelection: () => {
@@ -1025,7 +1034,8 @@ export const useStore = create<State>()((set, get) => ({
         letters,
         drawn,
         pen: { color: get().penColor, size: get().penSize },
-        maxWidth: PAGE_W - 2 * edge,
+        // Vid en vald plats ryms texten till höger om den, om det inte blir för smalt.
+        maxWidth: PAGE_W - edge - (lasso.point ? Math.max(edge, Math.min(lasso.point[0], PAGE_W - edge - 200)) : edge),
       });
       if (made.missing.length) throw new mod.TutorError(`Några tecken gick inte att rita (${made.missing.join(" ")}). Försök igen.`);
       if (!made.strokes.length) throw new mod.TutorError("Det blev ingen text. Försök formulera om.");
@@ -1039,7 +1049,14 @@ export const useStore = create<State>()((set, get) => ({
       // Helst på raden under, som när man skriver vidare. Annars den närmaste lediga platsen.
       const below = { x: Math.max(edge, Math.min(target.x + 8, PAGE_W - edge - made.w)), y: target.y + target.h + 10, w: made.w, h: made.h };
       const free = below.y + below.h <= PAGE_H - edge && !obstacles.some((o) => boxesOverlap(o, below, 4));
-      const at = free ? below : placeHint({ w: made.w, h: made.h }, target, obstacles, { w: PAGE_W, h: PAGE_H }, { edge });
+      const [px, py] = lasso.point ?? [0, 0];
+      const at = lasso.point
+        ? {
+            // Precis där man tryckte, bara inflyttad om den inte får plats på sidan.
+            x: Math.max(edge, Math.min(px, PAGE_W - edge - made.w)),
+            y: Math.max(edge, Math.min(py - Math.min(made.h, CARET_H) / 2, PAGE_H - edge - made.h)),
+          }
+        : free ? below : placeHint({ w: made.w, h: made.h }, target, obstacles, { w: PAGE_W, h: PAGE_H }, { edge });
       let t0 = Date.now();
       const strokes = made.strokes.map((s): StrokeEl => {
         const points = s.points.map(([x, y, p]) => [x + at.x, y + at.y, p] as Pt);

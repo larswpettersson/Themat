@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeBar, selectionBounds } from "./selection";
+import { areaAround, placeBar, selectionBounds, selectionBoxes } from "./selection";
 import { askInstruction } from "./tutor/prompt";
 import { dragZoom, fitZoom } from "./zoom";
 import type { El } from "./types";
@@ -43,6 +43,19 @@ describe("rutan runt det inringade", () => {
   it("använder inringningen när inget drag är markerat", () => {
     const b = selectionBounds([stroke], { ids: [], areas: [[[100, 100], [200, 100], [150, 180]]] });
     expect(b).toMatchObject({ x: 100, y: 100, w: 100, h: 80 });
+  });
+});
+
+describe("en plats i stället för en inringning (K-HAND-02)", () => {
+  it("raden ligger vid platsen, och området runt den stannar på sidan", () => {
+    const sel = { ids: [], areas: [areaAround([780, 10])], point: [780, 10] as [number, number] };
+    expect(selectionBounds([], sel)).toMatchObject({ x: 780, w: 1 });
+    expect(selectionBoxes([], sel)).toEqual([]);
+    for (const [x, y] of sel.areas[0]) {
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x).toBeLessThanOrEqual(794);
+      expect(y).toBeGreaterThanOrEqual(0);
+    }
   });
 });
 

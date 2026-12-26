@@ -1,13 +1,17 @@
 import { boundsOf, pointInPolygon, strokeInLasso, unionBox } from "./geometry";
 import type { Selection } from "./store";
-import type { Area, Box, El } from "./types";
+import { PAGE_H, PAGE_W, type Area, type Box, type El } from "./types";
 
-type Sel = Pick<Selection, "ids" | "areas">;
+type Sel = Pick<Selection, "ids" | "areas" | "point">;
+
+/** Höjden på markören där text ska infogas, ungefär en rad. */
+export const CARET_H = 30;
 
 export const boxOf = (e: El): Box => (e.type === "stroke" ? e.bbox : e.box);
 
 /** Rutan runt allt som är markerat. */
 export function selectionBounds(elements: El[], sel: Sel): Box | null {
+  if (sel.point) return { x: sel.point[0], y: sel.point[1] - CARET_H / 2, w: 1, h: CARET_H };
   const boxes = selectionBoxes(elements, sel);
   return boxes.length ? boxes.reduce(unionBox) : null;
 }
@@ -42,6 +46,13 @@ export const boxArea = (b: Box, pad = 8): Area => [
   [b.x - pad, b.y + b.h + pad],
 ];
 
+/** Det handledaren får se runt en plats man tryckt på: raderna ovanför och platsen för texten. */
+export function areaAround([x, y]: [number, number]): Area {
+  const l = Math.max(0, x - 60);
+  const t = Math.max(0, y - 120);
+  return boxArea({ x: l, y: t, w: Math.min(PAGE_W, x + 340) - l, h: Math.min(PAGE_H, y + 60) - t }, 0);
+}
+
 /** Ligger elementet i området? Drag: minst hälften. Bilder och tips: mitten. */
 export function inArea(e: El, area: Area): boolean {
   if (e.type === "stroke") return strokeInLasso(e.points, area);
@@ -50,6 +61,7 @@ export function inArea(e: El, area: Area): boolean {
 
 /** Rutorna runt det markerade: en för varje inringat område. */
 export function selectionBoxes(elements: El[], sel: Sel): Box[] {
+  if (sel.point) return []; // en plats, inget område
   const set = new Set(sel.ids);
   const picked = elements.filter((e) => set.has(e.id));
   const only = sel.areas.length === 1;
