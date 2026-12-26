@@ -1,4 +1,5 @@
 import {
+  PenLine,
   BoxSelect,
   BookOpen,
   CircleDot,
@@ -203,6 +204,14 @@ export const SELECTION = {
     icon: Keyboard,
     tip: "Skriv en fråga om det inringade",
     help: "Skriv din fråga med tangentbordet, eller skriv för hand med pennan i rutan.",
+  },
+  handwrite: {
+    label: "Skriv på sidan",
+    icon: PenLine,
+    tip: "Skriv det du ber om på sidan, i din handstil",
+    help: ARTEFACT
+      ? "Under Skriv en fråga: beskriv vad som ska stå, så skrivs det bredvid det markerade i din egen handstil. Texten är markerad när den kommer, så att du kan dra den rätt."
+      : "Under Skriv en fråga: beskriv vad som ska stå, så skrivs det bredvid det markerade i din egen handstil. Lösningar skrivs inte. Texten är markerad när den kommer, så att du kan dra den rätt.",
   },
   speak: {
     label: "Säg en fråga",

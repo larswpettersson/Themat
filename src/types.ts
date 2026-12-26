@@ -2,7 +2,8 @@
 //
 // Varje element bär `meta.author` som talar om vem som skapat det:
 //   "student" – elevens egna penndrag (sätts alltid av store.addStroke)
-//   "ai"      – handledarens anteckningar (sätts alltid av store.applyTutorNotes)
+//   "ai"      – handledarens anteckningar, och text som AI:n skrivit på sidan i
+//               elevens handstil (penndrag, sätts alltid av store.writeOnPage)
 //   "task"    – inklistrad uppgift (foto/skärmklipp), underlag men inte elevens arbete
 // Det är den här uppdelningen som gör att AI:n aldrig tar sina egna tips för elevens lösning.
 
@@ -25,7 +26,7 @@ export interface Box {
 export interface StrokeEl {
   id: string;
   type: "stroke";
-  meta: { author: "student"; createdAt: number };
+  meta: { author: "student" | "ai"; createdAt: number };
   points: Pt[];
   color: string;
   size: number;

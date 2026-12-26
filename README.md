@@ -37,6 +37,7 @@ Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DE
 | Sudd | Tar bort hela penndrag, och handledarens anteckningar när man suddar över texten. Påverkar aldrig uppgifter. Ångra tar tillbaka. |
 | Markera (under Mer) | Flytta och ändra storlek på uppgiftsbilder. Klicka på ett tips för att dämpa det, × tar bort det. |
 | Lasso | Ring in något på sidan. Under det inringade kommer en rad: **?** (fråga handledaren om det inringade), **Skriv en fråga** (tangentbord, eller handskrift med pennan i rutan), **Säg en fråga** (inte i versionen utan Google), **Zooma**, **Välj alla** (eller Ctrl+A) och **Radera** (eller Delete). Ringa in en del till, så läggs den till; tryck bredvid för att släppa markeringen. Frågan gäller bara det markerade. Dra i det inringade för att flytta det. Efteråt är pennan tillbaka; Esc avbryter. |
+| Skriv på sidan | Under **Skriv en fråga** i raden vid det markerade: beskriv vad som ska stå och tryck **Skriv på sidan**. Texten skrivs i din egen handstil bredvid det markerade, är markerad direkt så att den går att dra, och är ett enda steg att ångra. Artefakten i Claude använder Opus och får skriva allt, även lösningar. Övriga versioner använder Haiku och skriver inga lösningar. |
 | Ångra / Gör om | Ctrl+Z och Ctrl+Shift+Z (eller Ctrl+Y). |
 | Linjal | Lägger fram en linjal (cm och mm) som går ut till sidans kanter. Flytta den med ett finger, rotera med två (eller med vredet/mushjulet); den fastnar vid 0°, 45° och 90°. Börja ett drag nära kanten så blir strecket rakt längs den. Strecken är vanliga drag (Ångra och Sudd fungerar). |
 | Snabbmeny | **Håll fingret på knappen Snabbmeny** (längst till vänster): menyn syns direkt där pennspetsen är, hovrar eller senast var, och försvinner när fingret släpps. Välj med pennan medan fingret håller. Ett kort tryck (eller musklick) låter menyn stå kvar. Långt tryck med pennan (Chromebook), ett finger som hålls still (iPad) eller högerklick öppnar också en meny som står kvar. Det är en cirkelmeny med 8 fasta platser som väderstreck: pennorna svart (upp), röd (snett upp till höger) och blå (snett upp till vänster), **Ångra** till vänster, **Gör om** till höger, **Sudd** nedåt, **Lasso** snett ned till vänster och **Zoom 100 %** snett ned till höger. Pennorna väljer pennan i den färgen. Dra mot ett val och lyft pennan, eller tryck på valet. |
@@ -106,6 +107,7 @@ Varje element har `meta.author`: `"student"`, `"ai"` eller `"task"`. Elevens dra
 | `src/tutor/prompt.ts` | Systemprompten (de pedagogiska reglerna) och svarsformatet |
 | `src/tutor/client.ts` | Anropet till Claude |
 | `src/tutor/context.ts` | JSON-beskrivningen av sidan |
+| `src/handwriting/` | Text i sidans handstil: bokstavskandidater och uppbyggnad (`compose.ts`), prompt och svarsformat (`prompt.ts`), bilderna som skickas (`request.ts`) |
 | `src/tutor/snapshot.ts` | Ritar sidan, eller lasso-utsnittet, till JPEG |
 | `src/tutor/layout.ts`, `src/hints/*` | Radbrytning, placering och handritade markeringar |
 | `src/components/PageView.tsx` | A4-sidan: penna, sudd, bilder, tips |
@@ -175,6 +177,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-LASSO-01 | Lasso → ? skickar fokus och vilka regioner som är inringade, och pennan väljs igen | e2e + enhet |
 | K-LASSO-02 | Lasso → Skriv en fråga skickar frågan med; raden ligger inne på skärmen även vid högerkanten; Säg en fråga saknas utan Google | e2e + enhet |
 | K-LASSO-03 | Flera inringningar läggs ihop, Välj alla och Ctrl+A tar allt på sidan, ett tryck bredvid släpper, och frågan gäller bara det markerade | e2e + enhet |
+| K-HAND-01 | Skriv på sidan bygger texten av elevens egna bokstäver, ritar saknade tecken, skriver inget om ett tecken saknas, är ett steg att ångra, räknas inte som elevens arbete, och använder Haiku utan lösningar i webbappen (Opus i artefakten: A-HAND-01) | enhet, e2e |
 | K-ROT-01 | Rotera vrider skärmen eller visar kortkommandot | e2e |
 | K-FS-01 | Helskärm-knappen slår på och av helskärm | e2e |
 | K-EDIT-01 | Sudd och ångra fungerar | e2e |

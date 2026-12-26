@@ -95,6 +95,10 @@ function Bar() {
     listening.current?.stop();
     void s().askTutor(lasso, question.trim() || undefined);
   };
+  const write = () => {
+    listening.current?.stop();
+    void s().writeOnPage(lasso, question);
+  };
   const zoomTo = (z?: number) => {
     const { pageIndex } = selection;
     s().doneWithLasso();
@@ -182,7 +186,7 @@ function Bar() {
         >
           <textarea
             aria-label="Din fråga"
-            placeholder={canSpeak() ? "Skriv, skriv för hand eller säg din fråga" : "Skriv din fråga (med tangentbord eller penna)"}
+            placeholder="Fråga om det markerade, eller beskriv vad som ska skrivas på sidan"
             rows={2}
             autoFocus
             value={question}
@@ -207,8 +211,17 @@ function Bar() {
             <button type="button" onClick={() => setAsking(false)}>
               Avbryt
             </button>
+            <button
+              type="button"
+              className="selbar-write"
+              disabled={thinking || !question.trim()}
+              data-tip={SELECTION.handwrite.tip}
+              onClick={write}
+            >
+              <SELECTION.handwrite.icon size={18} strokeWidth={1.8} aria-hidden /> {SELECTION.handwrite.label}
+            </button>
             <button type="submit" className="primary" disabled={thinking || !question.trim()}>
-              Skicka
+              Fråga
             </button>
           </div>
         </form>

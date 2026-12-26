@@ -1041,3 +1041,9 @@ button.icon.small {
   width: 28px;
   height: 28px;
 }
+
+.selbar-write {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

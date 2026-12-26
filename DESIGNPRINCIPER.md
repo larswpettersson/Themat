@@ -49,6 +49,9 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 ## 7. Handledaren ger aldrig svaret
 - Den ställer sokratiska frågor och ger ledtrådar, en eller två korta anteckningar åt gången.
 - Elevens skrift, uppgiften och handledarens anteckningar hålls isär (`meta.author`), så att handledaren aldrig tar sina egna tips för elevens lösning.
+- **Skriv på sidan** är något annat än handledarens tips: eleven ber om en text, och den skrivs i hennes egen handstil. I artefakten får den vara vad som helst, även en lösning. I övriga versioner skrivs aldrig lösningar.
+- Text som AI:n skrivit är märkt i blocket (`meta.author: "ai"`), så att handledaren aldrig räknar den som elevens arbete, även om den ser ut som hennes skrift.
+- Texten byggs av elevens egna bokstäver. Bara tecken som saknas ritas av modellen. Saknas ett tecken helt skrivs ingenting: en text med luckor är värre än ingen.
 - Anteckningarna kan dämpas eller tas bort.
 - Handledarens markeringar ritas in och texten visas i en pratbubbla. Högtalarknappen läser upp den; av sig självt läses inget upp om man inte slår på det.
 - Bubblan går att flytta undan med fingret. Det den beskriver ligger kvar, och en linje går dit.
@@ -62,9 +65,9 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Allt ska gå med penna och fingrar, och allt ska gå med mus och tangentbord.
 
 ## 10. Integritet
-- API-nyckeln stannar i webbläsaren.
+- API-nyckeln stannar i webbläsaren. Via nyckeln används bara Haiku; den kraftigare modellen används bara i artefakten, på elevens eget Claude-konto.
 - Versionen utan Google och offlinefilen kontaktar aldrig Google.
-- Inget skickas till handledaren förrän eleven trycker Fråga.
+- Inget skickas till handledaren förrän eleven trycker Fråga, Skriv på sidan eller Föreslå ordning.
 - Röstfrågan använder webbläsarens taligenkänning, som skickar ljudet till Google (Chrome) eller Apple (iPad). Den finns därför inte i versionen utan Google.
 - Uppläsningen av handledartips använder webbläsarens talsyntes. En nätverksröst (till exempel "Google svenska" i Chrome) skickar texten till röstens tjänst, därför använder versionen utan Google bara röster som finns på enheten; finns ingen sådan läses inget upp. Automatisk uppläsning är av från början och slås på i ⚙. Texten finns alltid kvar i pratbubblan.
 
@@ -86,6 +89,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Raden ligger alltid helt inne på skärmen, även när det inringade når kanten.
 
 - Fler inringningar **läggs till**. Ett tryck bredvid släpper allt. **Välj alla** tar hela sidan.
+- Det finns **ett** textfält. Under det väljer man vad texten är: **Fråga** eller **Skriv på sidan**.
 - Det som görs gäller **exakt det markerade**, även när det ligger på flera ställen.
 
 ## 14. En vy

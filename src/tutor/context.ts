@@ -17,6 +17,8 @@ export interface CanvasContext {
   student_regions: { bbox: Box; strokes: number; new: boolean; in_focus?: boolean }[];
   task_images: { id: string; bbox: Box }[];
   ai_notes: { text: string; bbox: Box; target: Box; round: number; dimmed: boolean }[];
+  /** Text som AI:n skrivit på sidan i elevens handstil. Inte elevens arbete. */
+  ai_written?: { bbox: Box; in_focus?: boolean }[];
   /** Finns bara när eleven har ringat in ett område med lasso. */
   focus?: { bbox: Box; areas?: Box[] };
 }
@@ -49,6 +51,12 @@ export function buildContext(
     );
   // Det markerade och resten blir aldrig samma region: frågan gäller bara det markerade.
   const regions = [...regionsFor(true), ...regionsFor(false)].sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x);
+  const written = clusterBoxes(
+    page.elements.flatMap((e) =>
+      e.type === "stroke" && e.meta.author === "ai" && inView(e.bbox) ? [{ box: e.bbox, inFocus: focused.has(e.id) }] : [],
+    ),
+    18,
+  );
   const areas = lasso?.areas.map((a) => sb(boundsOf(a.map(([x, y]) => [x, y, 0.5])))) ?? [];
 
   return {
@@ -67,13 +75,21 @@ export function buildContext(
       round: h.meta.round,
       dimmed: h.dimmed,
     })),
+    ...(written.length
+      ? {
+          ai_written: written.map((r) => ({
+            bbox: sb(r.box),
+            ...(lasso ? { in_focus: r.items.some((i) => i.inFocus) } : {}),
+          })),
+        }
+      : {}),
     ...(areas.length
       ? { focus: { bbox: areas.reduce(unionBox), ...(areas.length > 1 ? { areas } : {}) } }
       : {}),
   };
 }
 
-/** Regioner av elevens skrift i sidans koordinater – används som hinder vid placering. */
+/** Regioner av skriften (elevens och AI-skriven) i sidans koordinater – används som hinder vid placering. */
 export function studentRegions(page: Page): Box[] {
   const strokes = page.elements.filter((e): e is StrokeEl => e.type === "stroke");
   return clusterBoxes(strokes.map((s) => ({ box: s.bbox })), 8).map((r) => r.box);

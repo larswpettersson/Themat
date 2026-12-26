@@ -328,6 +328,60 @@ test("K-LASSO-02: skriv en fråga om det inringade, och raden ligger på skärme
   await expect(page.getByRole("button", { name: "Penna", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
+test("K-HAND-01: Skriv på sidan ritar text i elevens handstil, med Haiku och utan lösningar", async ({ page }) => {
+  let body = "";
+  let reply: unknown = {
+    text: "1 = 7",
+    message: "",
+    letters: [{ box: 1, char: "1" }, { box: 2, char: "=" }],
+    drawn: [{ char: "7", strokes: [[0, 0, 50, 0, 50, 0, 20, 100]] }],
+  };
+  await page.route("https://api.anthropic.com/**", async (route) => {
+    body = route.request().postData() ?? "";
+    await route.fulfill({ json: { ...mockReply([]), content: [{ type: "text", text: JSON.stringify(reply) }] } });
+  });
+  // "1" och "=".
+  await draw(page, [100, 100], [102, 130]);
+  await draw(page, [130, 112], [150, 112]);
+  await draw(page, [130, 120], [150, 120]);
+  const write = async (what: string) => {
+    const bar = await lassoAround(page, [[80, 80], [180, 80], [180, 150], [80, 150], [80, 82]]);
+    await bar.getByRole("button", { name: "Skriv en fråga" }).click();
+    await bar.getByRole("textbox", { name: "Din fråga" }).fill(what);
+    await bar.getByRole("button", { name: "Skriv på sidan" }).click();
+  };
+  await write("Skriv en likadan rad");
+  const ai = page.locator('path[data-author="ai"]:not([data-testid])').and(page.locator("path[data-id]"));
+  await expect(ai).toHaveCount(4);
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(3);
+  // Bara Haiku via API-nyckeln, och regeln om lösningar.
+  const sent = JSON.parse(body);
+  expect(sent.model).toContain("haiku");
+  expect(JSON.stringify(sent.system)).toContain("Skriv aldrig lösningar");
+  expect(body).toContain("Skriv en likadan rad");
+  expect(sent.messages[0].content.filter((p: { type: string }) => p.type === "image")).toHaveLength(3);
+
+  // Texten är markerad direkt, och är ett enda steg att ångra.
+  await expect(page.getByTestId("selection").locator("rect")).toHaveCount(1);
+  await expect(page.getByTestId("selection-bar")).toBeVisible();
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(ai).toHaveCount(0);
+  await page.getByRole("button", { name: "Gör om" }).click();
+  await expect(ai).toHaveCount(4);
+
+  // Saknas ett tecken skrivs ingenting, och ett nej förklaras.
+  await page.getByRole("button", { name: "Ångra" }).click();
+  reply = { text: "19", message: "", letters: [{ box: 1, char: "1" }], drawn: [] };
+  await write("Skriv 19");
+  await expect(page.getByRole("alert")).toContainText("9");
+  await expect(ai).toHaveCount(0);
+  await page.getByRole("button", { name: "Stäng" }).click();
+  reply = { text: "", message: "Det klarar du själv! Börja med ena sidan.", letters: [], drawn: [] };
+  await write("Lös uppgiften");
+  await expect(page.getByRole("alert")).toContainText("Det klarar du själv");
+  await expect(ai).toHaveCount(0);
+});
+
 test("K-HINT-05: sudda över ett tips tar bort det, och lasso + Radera gör det också", async ({ page }) => {
   await page.route("https://api.anthropic.com/**", (route) =>
     route.fulfill({ json: mockReply([{ text: "Vad betyder x här?", target: { x: 200, y: 200, w: 100, h: 50 }, markup: "none" }]) }),

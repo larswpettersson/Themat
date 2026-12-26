@@ -56,6 +56,8 @@ function installMock() {
       json: async (prompt: string, opts: Record<string, unknown>) => {
         m.sample.push({ prompt, images: (opts.images as Blob[]).length, opts: { ...opts, images: undefined } });
         await new Promise((r) => setTimeout(r, 50));
+        if (prompt.includes("handstil, av hennes egna"))
+          return { text: "x=2", message: "", letters: [], drawn: ["x", "=", "2"].map((char) => ({ char, strokes: [[0, 40, 50, 100]] })) };
         if (prompt.includes("explanogram")) return { steps: [{ title: "Hela uträkningen", regions: ["r1"] }] };
         return {
           seen: "x + 1 = 3",
@@ -221,6 +223,23 @@ test.describe("med Claude", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].prompt).toContain("explanogram");
     expect(calls[0].images).toBe(1);
+  });
+
+  test("A-HAND-01: Skriv på sidan använder Opus och får skriva lösningar", async ({ page }) => {
+    await draw(page, [100, 120], [120, 150]);
+    await page.keyboard.press("Control+a");
+    const bar = page.getByTestId("selection-bar");
+    await bar.getByRole("button", { name: "Skriv en fråga" }).click();
+    await bar.getByRole("textbox", { name: "Din fråga" }).fill("Lös ekvationen");
+    await bar.getByRole("button", { name: "Skriv på sidan" }).click();
+    await expect(page.locator('path[data-id][data-author="ai"]')).toHaveCount(3);
+    const [call] = await page.evaluate(() => window.__mock.sample);
+    expect(call.opts.model).toContain("opus");
+    expect(call.opts.modelTier).toBe("complex");
+    expect(call.prompt).toContain("även lösningar");
+    expect(call.prompt).not.toContain("Skriv aldrig lösningar");
+    expect(call.prompt).toContain("Lös ekvationen");
+    expect(call.images).toBe(3);
   });
 
   test("A-DRIVE-01: blocket sparas som en fil i Drive, ersätts och läses in igen", async ({ page }) => {

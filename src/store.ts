@@ -1,9 +1,12 @@
 import { del, get as idbGet, set as idbSet } from "idb-keyval";
 import { create } from "zustand";
-import { boundsOf, boxesOverlap, clusterBoxes, strokeHit } from "./geometry";
+import { boundsOf, boxesOverlap, clusterBoxes, strokeHit, unionBox } from "./geometry";
 import { measureHintText } from "./measure";
 import { fileName, yymmdd } from "./google/fileName";
-import { clampHint } from "./hints/bubble";
+import { composeText } from "./handwriting/compose";
+import { bubbleBox, clampHint } from "./hints/bubble";
+import { placeHint } from "./hints/placement";
+import { studentRegions } from "./tutor/context";
 import { boxArea, boxOf, inArea } from "./selection";
 import { usePlayer } from "./explain/player";
 import { addToStep, currentStep, hideSteps, resolve, showHidden } from "./explain/order";
@@ -100,7 +103,7 @@ function loadSettings(): Settings {
   }
 }
 
-export type TutorStatus = { kind: "idle" } | { kind: "thinking" } | { kind: "error"; message: string };
+export type TutorStatus = { kind: "idle" } | { kind: "thinking"; writing?: boolean } | { kind: "error"; message: string };
 
 /** Kort meddelande högst upp (sparat, tips, fel). */
 export type Notice = {
@@ -247,6 +250,8 @@ interface State {
   importNotebook(json: string, source?: string): Promise<void>;
   /** Utan argument: hela sidan. Med lasso: bara det inringade. */
   askTutor(lasso?: Lasso, question?: string): Promise<void>;
+  /** Skriv ny text på sidan i elevens handstil. Gäller det markerade. */
+  writeOnPage(lasso: Lasso, instruction: string): Promise<void>;
 
   /** Välj en mapp där varje block sparas som en mapp och varje sida som en fil. */
   connectFolder(): Promise<void>;
@@ -655,14 +660,14 @@ export const useStore = create<State>()((set, get) => ({
     });
   },
 
-  // Suddet tar bara bort elevens egna drag, aldrig uppgifter eller tips.
+  // Suddet tar bort penndrag och handledarens tips, aldrig uppgifter.
   eraseAt(pageIndex, x, y, r) {
     const nb = get().notebook;
     if (!nb) return;
     const els = nb.pages[pageIndex]?.elements ?? [];
     const hit = (e: El) =>
       e.type === "stroke"
-        ? e.meta.author === "student" && strokeHit(e.points, x, y, r + e.size / 2)
+        ? strokeHit(e.points, x, y, r + e.size / 2)
         : // Handledarens anteckning: suddet över texten tar bort den (inte över markeringen runt elevens arbete).
           e.type === "hint" &&
           x >= e.box.x - r &&
@@ -947,6 +952,91 @@ export const useStore = create<State>()((set, get) => ({
     } catch (e) {
       console.error(e);
       set({ lasso: null, tutor: { kind: "error", message: describeError(e) } });
+    }
+  },
+
+  async writeOnPage(lasso, instruction) {
+    const { notebook, settings, tutor } = get();
+    if (!notebook || tutor.kind === "thinking" || !instruction.trim()) return;
+    get().doneWithLasso();
+    if (!ARTEFACT && !settings.apiKey) {
+      set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
+      return;
+    }
+    const { pageIndex } = lasso;
+    const pageId = notebook.pages[pageIndex]?.id;
+    set({ tutor: { kind: "thinking", writing: true }, lasso });
+    let mod: typeof import("./tutor/client");
+    try {
+      mod = await import("./tutor/client");
+    } catch {
+      set({ lasso: null, tutor: { kind: "error", message: "Appen har uppdaterats. Ladda om sidan med Ctrl + Shift + R och försök igen." } });
+      return;
+    }
+    try {
+      const { text, letters, drawn } = await mod.askHandwriting(notebook.pages[pageIndex], {
+        apiKey: settings.apiKey,
+        lasso,
+        instruction,
+      });
+      // Hämta färskt läge: eleven kan ha fortsatt skriva under tiden.
+      const nb = get().notebook;
+      const i = nb?.pages.findIndex((p) => p.id === pageId) ?? -1;
+      if (!nb || nb.id !== notebook.id || i < 0) {
+        set({ lasso: null, tutor: { kind: "idle" } });
+        return;
+      }
+      const page = nb.pages[i];
+      const edge = 16;
+      const made = composeText({
+        text,
+        letters,
+        drawn,
+        pen: { color: get().penColor, size: get().penSize },
+        maxWidth: PAGE_W - 2 * edge,
+      });
+      if (made.missing.length) throw new mod.TutorError(`Några tecken gick inte att rita (${made.missing.join(" ")}). Försök igen.`);
+      if (!made.strokes.length) throw new mod.TutorError("Det blev ingen text. Försök formulera om.");
+      if (made.h > PAGE_H - 2 * edge) throw new mod.TutorError("Texten blev för lång för sidan. Be om en kortare text.");
+
+      const obstacles = [
+        ...studentRegions(page),
+        ...page.elements.flatMap((e) => (e.type === "image" ? [e.box] : e.type === "hint" ? [bubbleBox(e.box)] : [])),
+      ];
+      const target = lasso.areas.map((a) => boundsOf(a.map(([x, y]) => [x, y, 0.5]))).reduce(unionBox);
+      // Helst på raden under, som när man skriver vidare. Annars den närmaste lediga platsen.
+      const below = { x: Math.max(edge, Math.min(target.x + 8, PAGE_W - edge - made.w)), y: target.y + target.h + 10, w: made.w, h: made.h };
+      const free = below.y + below.h <= PAGE_H - edge && !obstacles.some((o) => boxesOverlap(o, below, 4));
+      const at = free ? below : placeHint({ w: made.w, h: made.h }, target, obstacles, { w: PAGE_W, h: PAGE_H }, { edge });
+      let t0 = Date.now();
+      const strokes = made.strokes.map((s): StrokeEl => {
+        const points = s.points.map(([x, y, p]) => [x + at.x, y + at.y, p] as Pt);
+        const el: StrokeEl = {
+          ...s,
+          id: uid(),
+          type: "stroke",
+          // Aldrig elevens arbete, även om det ser ut som hennes handstil.
+          meta: { author: "ai", createdAt: t0 },
+          points,
+          bbox: boundsOf(points, s.size),
+          t0,
+        };
+        if (!s.times) delete el.times;
+        t0 += (s.times?.at(-1) ?? 200) + 100;
+        return el;
+      });
+      const ids = strokes.map((s) => s.id);
+      get().checkpoint();
+      const next = mapPage(nb, i, (els) => [...els, ...strokes]);
+      const player = usePlayer.getState();
+      if (player.page === i) next.pages[i].explain = addToStep(page, currentStep(player, resolve(page)), ...ids);
+      set({ notebook: next, lasso: null, tutor: { kind: "idle" } });
+      // Markerad direkt: går att dra till rätt plats eller radera.
+      usePlayer.getState().edit();
+      get().selectIds(i, ids, true);
+    } catch (e) {
+      console.error(e);
+      set({ lasso: null, tutor: { kind: "error", message: mod.describeError(e) } });
     }
   },
 

@@ -202,6 +202,19 @@ describe("filnamn för sparade block (K-SAVE-01)", () => {
   });
 });
 
+describe("AI-skriven text i elevens handstil", () => {
+  it("räknas aldrig som elevens arbete", () => {
+    const mk = (id: string, y: number, author: "student" | "ai") => ({
+      id, type: "stroke" as const, meta: { author, createdAt: 1 }, points: [[10, y, 0.5], [50, y, 0.5]] as [number, number, number][],
+      color: "#000", size: 2, pressure: false, bbox: { x: 9, y: y - 1, w: 42, h: 2 },
+    });
+    const ctx = buildContext({ id: "p", elements: [mk("a", 100, "student"), mk("b", 400, "ai")] }, 1, { w: 794, h: 1123 }, 0);
+    expect(ctx.student_regions).toHaveLength(1);
+    expect(ctx.student_regions[0].bbox.y).toBe(99);
+    expect(ctx.ai_written).toEqual([{ bbox: { x: 9, y: 399, w: 42, h: 2 } }]);
+  });
+});
+
 describe("lasso", () => {
   const square: [number, number][] = [[0, 0], [100, 0], [100, 100], [0, 100]];
   it("punkt i polygon", () => {

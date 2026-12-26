@@ -13,6 +13,8 @@ import { cap, errorCode } from "./claude";
 import { EXPLAIN_FORMAT, EXPLAIN_PROMPT, ExplainReplySchema, explainContext } from "../../src/explain/prompt";
 import { stepsFromRegions } from "../../src/explain/order";
 import type { ExplainStep } from "../../src/types";
+import { WRITE_FORMAT, WriteReplySchema, writePrompt } from "../../src/handwriting/prompt";
+import { readReply, writeRequest, type Handwriting } from "../../src/handwriting/request";
 
 export class TutorError extends Error {}
 
@@ -127,6 +129,36 @@ export async function askExplainOrder(
   const steps = stepsFromRegions(regions, parsed.data.steps);
   if (!steps.length) throw new TutorError("Förslaget gick inte att använda. Försök igen.");
   return steps;
+}
+
+/** Text i sidans handstil. Opus, med den kraftfullaste nivån som reserv. Här får den även skriva lösningar. */
+export async function askHandwriting(
+  page: Page,
+  opts: { apiKey?: string; lasso: Lasso; instruction: string },
+): Promise<Handwriting> {
+  const sample = await cap("sample");
+  if (!sample) throw new TutorError("Skriv på sidan finns bara när Themat är öppen i Claude (appen eller claude.ai).");
+  const limits = await sample.limits().catch(() => null);
+  if (!limits?.images) throw new TutorError("Den här vyn kan inte skicka bilder till Claude. Öppna Themat i Claude-appen eller på claude.ai.");
+  const { images, text, groups } = await writeRequest(page, opts.lasso, opts.instruction, BUDGET);
+  const prompt =
+    `${writePrompt(true)}\n\n---\n\nDu får ${images.length} bilder, i den här ordningen:\n` +
+    images.map((i, n) => `${n + 1}. ${i.label}`).join("\n") +
+    `\n\n${text}\n\n${WRITE_FORMAT}`;
+  const raw = await sample.json(prompt, {
+    images: await Promise.all(images.map(({ image }) => blobFrom(`data:${image.media};base64,${image.base64}`))),
+    model: "claude-opus-5-6",
+    modelTier: "complex",
+    effort: "medium",
+    cache: false,
+  });
+  const parsed = WriteReplySchema.safeParse(raw);
+  if (!parsed.success) {
+    console.warn("[handstil] oväntat svar", raw);
+    throw new TutorError("Svaret gick inte att läsa. Försök igen.");
+  }
+  if (!parsed.data.text.trim()) throw new TutorError(parsed.data.message.trim() || "Det blev ingen text. Försök formulera om.");
+  return readReply(parsed.data, groups);
 }
 
 /** Plattformens felkoder som begripliga meddelanden. */

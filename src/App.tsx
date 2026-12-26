@@ -67,7 +67,9 @@ function StatusBanner() {
   if (tutor.kind === "thinking") {
     return (
       <div className="status thinking no-print" role="status">
-        {lassoAsk
+        {tutor.writing
+          ? "Skriver på sidan. Det kan ta en stund…"
+          : lassoAsk
           ? "Handledaren tittar på det du ringat in…"
           : "Handledaren tittar på din sida…"}
       </div>

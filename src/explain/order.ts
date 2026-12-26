@@ -17,15 +17,15 @@ export const GAP_STEP_MS = 800;
 const MS_PER_POINT = 8;
 const MAX_STROKE_MS = 3000;
 
-export const studentStrokes = (page: Page): StrokeEl[] =>
-  page.elements.filter((e): e is StrokeEl => e.type === "stroke" && e.meta.author === "student");
+/** Allt som är skrivet på sidan, även text som AI:n skrivit åt eleven. */
+export const pageStrokes = (page: Page): StrokeEl[] => page.elements.filter((e): e is StrokeEl => e.type === "stroke");
 
 const startOf = (s: StrokeEl) => s.t0 ?? s.meta.createdAt;
 const endOf = (s: StrokeEl) => startOf(s) + (s.times?.at(-1) ?? 0);
 
 /** Skrivordningen, i steg som delas vid längre pauser eller när hon börjar på ett annat ställe. */
 export function timeOrder(page: Page): ExplainStep[] {
-  const strokes = [...studentStrokes(page)].sort((a, b) => startOf(a) - startOf(b));
+  const strokes = [...pageStrokes(page)].sort((a, b) => startOf(a) - startOf(b));
   const steps: ExplainStep[] = [];
   let box: Box | null = null;
   let prevEnd = -Infinity;
@@ -75,12 +75,12 @@ export function showHidden(page: Page): Explain {
   return { steps, by: "edited", updatedAt: Date.now() };
 }
 
-/** Lägg ett nytt drag i ett steg (när man ritar med spelaren öppen). */
-export function addToStep(page: Page, index: number, id: string): Explain {
+/** Lägg nya drag i ett steg (det som ritas med spelaren öppen). */
+export function addToStep(page: Page, index: number, ...ids: string[]): Explain {
   const steps = resolve(page).map((s) => ({ ...s, ids: [...s.ids] }));
   const st = steps[Math.min(index, steps.length - 1)];
-  if (st) st.ids.push(id);
-  else steps.push({ ids: [id] });
+  if (st) st.ids.push(...ids);
+  else steps.push({ ids });
   return { hidden: page.explain?.hidden, steps, by: page.explain?.by ?? "edited", updatedAt: Date.now() };
 }
 
@@ -91,7 +91,7 @@ export function addToStep(page: Page, index: number, id: string): Explain {
 export function resolve(page: Page): ExplainStep[] {
   const saved = page.explain;
   if (!saved) return timeOrder(page);
-  const alive = new Set(studentStrokes(page).map((s) => s.id));
+  const alive = new Set(pageStrokes(page).map((s) => s.id));
   const seen = hiddenIds(page);
   const steps = saved.steps
     .map((st) => ({ ...st, ids: st.ids.filter((id) => alive.has(id) && !seen.has(id) && seen.add(id)) }))
@@ -122,7 +122,7 @@ export interface Timeline {
 
 /** Tidslinjen: varje drag med sin egen inspelade rörelse, korta pauser emellan. */
 export function schedule(page: Page, steps: ExplainStep[]): Timeline {
-  const byId = new Map(studentStrokes(page).map((s) => [s.id, s]));
+  const byId = new Map(pageStrokes(page).map((s) => [s.id, s]));
   const items: Scheduled[] = [];
   const stepStarts: number[] = [];
   let t = 0;
@@ -176,7 +176,7 @@ export interface Region {
 export function regionsOf(page: Page): Region[] {
   const hidden = hiddenIds(page);
   return clusterBoxes(
-    studentStrokes(page).filter((s) => !hidden.has(s.id)).map((s) => ({ box: s.bbox, id: s.id, t: startOf(s) })),
+    pageStrokes(page).filter((s) => !hidden.has(s.id)).map((s) => ({ box: s.bbox, id: s.id, t: startOf(s) })),
     18,
   ).map((g, i) => ({ id: `r${i + 1}`, box: g.box, ids: g.items.sort((a, b) => a.t - b.t).map((x) => x.id) }));
 }
