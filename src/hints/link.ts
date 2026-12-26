@@ -31,6 +31,9 @@ export const isLoose = (hint: HintEl, elements: El[]): boolean =>
 
 const same = (a: Box, b: Box) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 
+const near = (a: Box, b: Box) =>
+  Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01 && Math.abs(a.w - b.w) < 0.01 && Math.abs(a.h - b.h) < 0.01;
+
 /** Samma ställe i rutan b som p hade i rutan a. */
 const mapInto = (p: Box, a: Box, b: Box): Box => {
   const kx = b.w / a.w;
@@ -42,15 +45,14 @@ function movedTarget(target: Box, before: El[], after: El[]): Box | null {
   const now = new Map(after.map((e) => [e.id, e]));
   const pairs = before.flatMap((e) => {
     const a = now.get(e.id);
-    return a ? [{ from: boxOf(e), to: boxOf(a), image: e.type === "image" }] : [];
+    return a ? [{ from: boxOf(e), to: boxOf(a) }] : [];
   });
   if (pairs.every((p) => same(p.from, p.to))) return null;
-  if (pairs.length === 1 && pairs[0].image) return mapInto(target, pairs[0].from, pairs[0].to);
-  const dx = pairs[0].to.x - pairs[0].from.x;
-  const dy = pairs[0].to.y - pairs[0].from.y;
-  const together = pairs.every((p) => Math.abs(p.to.x - p.from.x - dx) < 0.01 && Math.abs(p.to.y - p.from.y - dy) < 0.01);
-  // Bara en del flyttades: målet blir rutan runt alla delarna.
-  return together ? { ...target, x: target.x + dx, y: target.y + dy } : pairs.map((p) => p.to).reduce(unionBox);
+  const from = pairs.map((p) => p.from).reduce(unionBox);
+  const to = pairs.map((p) => p.to).reduce(unionBox);
+  const together = pairs.every((p) => near(mapInto(p.from, from, to), p.to));
+  // Flyttades eller skalades allt tillsammans gör målet likadant. Annars blir det rutan runt alla delarna.
+  return together ? mapInto(target, from, to) : to;
 }
 
 /** Låt tipsens mål följa med när element har flyttats eller skalats från before till after. */

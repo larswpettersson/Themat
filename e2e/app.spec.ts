@@ -285,6 +285,9 @@ test("K-HINT-09: länken och markeringen följer med när objektet flyttas, och 
 test("K-TASK-04: tryck på bilden med lassot och dra i ett hörn med fingret för att skala", async ({ page }) => {
   await pasteImage(page);
   const img = page.getByTestId("task-image").locator("image");
+  // Den nya bilden har handtag direkt. Med pennan är de borta, och ett tryck med lassot tar fram dem.
+  await expect(page.getByTestId("image-handle-se")).toHaveCount(1);
+  await page.getByRole("button", { name: "Penna", exact: true }).click();
   await expect(page.getByTestId("image-handle-se")).toHaveCount(0);
   await page.getByRole("button", { name: "Lasso", exact: true }).click();
   const a = await boxOf(img);
@@ -320,6 +323,78 @@ test("K-TASK-04: tryck på bilden med lassot och dra i ett hörn med fingret fö
   await undo.click();
   await undo.click();
   expect(Math.abs((await boxOf(img)).width - a.width)).toBeLessThan(1);
+});
+
+test("K-TASK-05: en bild i ett sparat block skalas med penna och finger, ensam eller med skriften på", async ({ page }) => {
+  await pasteImage(page);
+  await page.waitForTimeout(1200); // sparas
+  await page.reload();
+  const img = page.getByTestId("task-image").locator("image");
+  const se = page.getByTestId("image-handle-se");
+  const strokes = page.locator('path[data-author="student"]');
+  await expect(img).toHaveCount(1);
+  await expect(se).toHaveCount(0);
+  const cdp = await page.context().newCDPSession(page);
+  const pen = async (pts: [number, number][]) => {
+    const send = (type: "mousePressed" | "mouseMoved" | "mouseReleased", [x, y]: [number, number]) =>
+      cdp.send("Input.dispatchMouseEvent", {
+        type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, pointerType: "pen", force: 0.5,
+      });
+    await send("mousePressed", pts[0]);
+    for (const p of pts.slice(1)) await send("mouseMoved", p);
+    await send("mouseReleased", pts.at(-1)!);
+  };
+  const touch = await fingers(page);
+  const drag = async (x: number, y: number, dx: number, dy: number) => {
+    await touch("touchStart", x, y);
+    for (let i = 1; i <= 8; i++) await touch("touchMove", x + (dx * i) / 8, y + (dy * i) / 8);
+    await touch("touchEnd");
+  };
+  const lasso = page.getByRole("button", { name: "Lasso", exact: true });
+  const a = await boxOf(img);
+  const mid: [number, number] = [a.x + a.width / 2, a.y + a.height / 2];
+
+  // Skriv på bilden med pennan. Sedan scrollar fingret, men ett kort tryck markerar bilden ändå.
+  await pen([[a.x + 20, a.y + 8], [a.x + 30, a.y + 12], [a.x + 40, a.y + 20]]);
+  await expect(strokes).toHaveCount(1);
+  await lasso.click();
+  await touch("touchStart", ...mid);
+  await touch("touchEnd");
+  await expect(se).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(se).toHaveCount(0);
+  // Att dra med fingret över bilden markerar den inte.
+  await lasso.click();
+  await drag(...mid, 0, 40);
+  await expect(se).toHaveCount(0);
+
+  // Pennan trycker på bilden.
+  const now = await boxOf(img); // sidan kan ha scrollat
+  await pen([[now.x + now.width / 2, now.y + now.height / 2]]);
+  await expect(se).toHaveCount(1);
+  await page.keyboard.press("Escape");
+
+  // Ring runt bilden: skriften är med, och skalas på samma plats i bilden.
+  await lasso.click();
+  const b = await boxOf(img);
+  const m = 14;
+  const [l, t, r, d] = [b.x - m, b.y - m, b.x + b.width + m, b.y + b.height + m];
+  await pen([[l, t], [r, t], [r, d], [l, d], [l, t + 3]]);
+  await expect(se).toHaveCount(1);
+  const s0 = await boxOf(strokes);
+  const h = await boxOf(se);
+  await drag(h.x + h.width / 2, h.y + h.height / 2, 2 * b.width, 2 * b.height);
+  const c = await boxOf(img);
+  const s1 = await boxOf(strokes);
+  const k = c.width / b.width;
+  expect(k).toBeGreaterThan(2.8);
+  expect(s1.width / s0.width).toBeCloseTo(k, 0);
+  expect(Math.abs(s1.x - c.x - (s0.x - b.x) * k)).toBeLessThan(3);
+  expect(Math.abs(s1.y - c.y - (s0.y - b.y) * k)).toBeLessThan(3);
+  // Ett enda Ångra-steg för båda.
+  await page.getByRole("button", { name: "Ångra" }).click();
+  expect(Math.abs((await boxOf(img)).width - b.width)).toBeLessThan(1);
+  expect(Math.abs((await boxOf(strokes)).width - s0.width)).toBeLessThan(1);
 });
 
 test("K-EDIT-03: avbryter systemet ett penndrag finns det skrivna kvar, och nästa drag fungerar", async ({ page }) => {
@@ -564,6 +639,81 @@ test("K-HAND-01: Skriv på sidan ritar text i elevens handstil, med Haiku och ut
   await expect(ai).toHaveCount(0);
 });
 
+test("K-HAND-02: ett tryck med lassot öppnar menyn på platsen, och texten hamnar där", async ({ page }) => {
+  let body = "";
+  await page.route("https://api.anthropic.com/**", async (route) => {
+    body = route.request().postData() ?? "";
+    const reply = { text: "77", message: "", letters: [], drawn: [{ char: "7", strokes: [[0, 0, 50, 0, 50, 0, 20, 100]] }] };
+    await route.fulfill({ json: { ...mockReply([]), content: [{ type: "text", text: JSON.stringify(reply) }] } });
+  });
+  const svg = await boxOf(page.getByTestId("page").first());
+  const k = svg.width / 794;
+  const at = (x: number, y: number): [number, number] => [svg.x + x * k, svg.y + y * k];
+  const bar = page.getByTestId("selection-bar");
+  const caret = page.getByTestId("caret");
+  const lasso = page.getByRole("button", { name: "Lasso", exact: true });
+  const ai = page.locator('path[data-author="ai"][data-id]');
+  await lasso.click();
+  // Tryck öppnar, tryck bredvid stänger.
+  await page.mouse.click(...at(300, 300));
+  await expect(bar).toBeVisible();
+  await expect(caret).toHaveCount(1);
+  await expect(bar.getByRole("button", { name: "Radera" })).toBeDisabled();
+  await page.mouse.click(...at(500, 600));
+  await expect(bar).toHaveCount(0);
+
+  // En inringning efter ett tryck markerar bara det inringade.
+  await page.mouse.click(...at(300, 300));
+  await expect(caret).toHaveCount(1);
+  await lassoAround(page, [[80, 80], [180, 80], [180, 150], [80, 150], [80, 82]]);
+  await expect(caret).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await lasso.click();
+  await page.mouse.click(...at(400, 420));
+  await bar.getByRole("button", { name: "Skriv text här" }).click();
+  await bar.getByRole("textbox", { name: "Text på sidan" }).fill("Skriv 77");
+  await page.keyboard.press("Enter");
+  await expect(ai).toHaveCount(2);
+  expect(body).toContain("platsen där texten ska stå");
+  const first = await boxOf(ai.first());
+  expect(Math.abs(first.x - at(400, 420)[0])).toBeLessThan(12);
+  expect(first.y).toBeLessThan(at(400, 420)[1]);
+  expect(first.y + first.height).toBeGreaterThan(at(400, 420)[1]);
+  // Markerad direkt, och ett steg att ångra.
+  await expect(bar).toBeVisible();
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(ai).toHaveCount(0);
+});
+
+test("K-HAND-02: fingret öppnar menyn på platsen även när pennan har använts, men dubbeltryck zoomar", async ({ page }) => {
+  const svg = await boxOf(page.getByTestId("page").first());
+  const cdp = await page.context().newCDPSession(page);
+  for (const [type, dx] of [["mousePressed", 0], ["mouseMoved", 30], ["mouseReleased", 30]] as const)
+    await cdp.send("Input.dispatchMouseEvent", {
+      type, x: svg.x + 100 + dx, y: svg.y + 100, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, pointerType: "pen", force: 0.5,
+    });
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
+  await page.getByRole("button", { name: "Lasso", exact: true }).click();
+  const touch = await fingers(page);
+  const bar = page.getByTestId("selection-bar");
+  const [x, y] = [svg.x + 300, svg.y + 300];
+  await touch("touchStart", x, y);
+  await touch("touchEnd");
+  await expect(bar).toBeVisible();
+  await page.waitForTimeout(400);
+  await touch("touchStart", x, y);
+  await touch("touchEnd");
+  await expect(bar).toHaveCount(0);
+  await page.waitForTimeout(400);
+  await touch("touchStart", x, y);
+  await touch("touchEnd");
+  await touch("touchStart", x, y);
+  await touch("touchEnd");
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Zoom", exact: true })).toHaveText("200 %");
+});
+
 test("K-HINT-05: sudda över ett tips tar bort det, och lasso + Radera gör det också", async ({ page }) => {
   await page.route("https://api.anthropic.com/**", (route) =>
     route.fulfill({ json: mockReply([{ text: "Vad betyder x här?", target: { x: 200, y: 200, w: 100, h: 50 }, markup: "none" }]) }),
@@ -649,6 +799,7 @@ test("K-TASK-01: inklistrad bild blir en låst uppgift med author=task", async (
   }, TINY_PNG);
   await expect(page.getByRole("dialog", { name: "Beskär uppgiften" })).toBeVisible();
   await page.getByRole("button", { name: "Använd hela" }).click();
+  await page.getByRole("button", { name: "Penna", exact: true }).click();
   const task = page.getByTestId("task-image");
   await expect(task).toHaveAttribute("data-author", "task");
 

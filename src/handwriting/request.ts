@@ -57,11 +57,12 @@ export async function writeRequest(
   const { main, overview } = await snapshot(page, lasso.areas, budget);
   const strokes = page.elements.filter((e): e is StrokeEl => e.type === "stroke");
   const groups = glyphGroups(strokes, new Set(lasso.ids));
-  const images = [{ image: main, label: "Utsnitt runt det eleven markerat." }];
+  const images = [{ image: main, label: lasso.point ? "Utsnitt runt platsen där texten ska stå." : "Utsnitt runt det eleven markerat." }];
   if (overview) images.unshift({ image: overview, label: "Hela sidan, liten, bara för sammanhanget." });
   if (groups.length) images.push({ image: letterSheet(groups), label: `Arket med elevens skrift, ruta 1–${groups.length}.` });
   const text =
     writeInstruction(instruction) +
+    (lasso.point ? "\n\nEleven har inte markerat någon skrift, utan tryckt på platsen där texten ska stå. Den orange linjen visar bara området runt platsen." : "") +
     (groups.length ? "" : '\n\nDet finns ingen skrift att utgå från. Lämna "letters" tom och rita alla tecken i "drawn", i en enkel, prydlig handstil.');
   return { images, text, groups };
 }

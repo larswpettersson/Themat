@@ -154,6 +154,8 @@ export interface Lasso {
   pageIndex: number;
   areas: Area[];
   ids: string[];
+  /** Platsen man tryckte på, när inget är markerat. areas är då sammanhanget runt den. */
+  point?: [number, number];
 }
 
 export const LASSO_COLOR = "#ea580c";
