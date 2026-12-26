@@ -77,7 +77,12 @@ export interface Tts {
   languages?(): Promise<string[]>;
 }
 
+interface Permissions {
+  state(name: string): Promise<string> | string;
+}
+
 interface CapabilityMap {
+  permissions: Permissions;
   dictation: Dictation;
   tts: Tts;
   sample: Sample;

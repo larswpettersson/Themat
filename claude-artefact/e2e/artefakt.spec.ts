@@ -263,39 +263,69 @@ test.describe("med Claude", () => {
     await expect(page.getByTestId("page")).toHaveCount(1);
   }
 
-  test("A-VOICE-01: Spela in använder Claudes diktering och uppspelningen Claudes röst, på svenska", async ({ page }) => {
+  test("A-VOICE-01: Berätta använder Claudes diktering och uppspelningen Claudes röst, på svenska och i ord", async ({ page }) => {
     await withVoice(page);
-    await draw(page, [100, 120], [300, 130]);
+    await draw(page, [100, 220], [300, 230]);
     await page.getByRole("button", { name: "Spela upp" }).click();
-    const player = page.getByRole("region", { name: "Spela upp" });
-    await page.keyboard.press("Control+a");
-    await player.getByRole("button", { name: "Spela in" }).click();
-    await expect(page.getByTestId("explain-page").locator("path")).toHaveCount(1);
-    await page.waitForTimeout(700);
-    await page.evaluate(() => (window as unknown as { hear: (t: string) => void }).hear("Här är linjen"));
-    await player.getByRole("button", { name: "Klar med inspelningen" }).click();
-    await expect(page.getByRole("complementary", { name: "Ordningen" }).getByRole("textbox", { name: "Beskrivning" })).toHaveValue("Här är linjen");
-    await player.getByRole("button", { name: "Spela", exact: true }).click();
-    await expect(page.getByTestId("explain-subtitle")).toHaveText("Här är linjen");
+    await page.getByRole("button", { name: "Berätta" }).click();
+    const box = page.getByTestId("recorder");
+    await box.getByRole("button", { name: "Tala in" }).click();
+    await page.evaluate(() => (window as unknown as { hear: (t: string) => void }).hear("Här är x = 5"));
+    await expect(box.getByRole("textbox", { name: "Beskrivning" })).toHaveValue("Här är x = 5");
+    await box.getByRole("button", { name: "Klar och lyssna" }).click();
+    await expect(page.getByTestId("explain-subtitle")).toHaveText("Här är x = 5");
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { said: unknown[] }).said))
-      .toEqual([["Här är linjen", { language: "sv", rate: 1 }]]);
+      .toEqual([["Här är x är lika med 5", { language: "sv", rate: 1 }]]);
     expect(await page.evaluate(() => (window as unknown as { language: string }).language)).toBe("sv");
   });
 
   test("A-VOICE-02: finns inte svensk diktering går det att skriva i stället", async ({ page }) => {
     await withVoice(page, true);
-    await draw(page, [100, 120], [300, 130]);
+    await draw(page, [100, 220], [300, 230]);
     await page.getByRole("button", { name: "Spela upp" }).click();
-    const player = page.getByRole("region", { name: "Spela upp" });
-    await page.keyboard.press("Control+a");
-    await player.getByRole("button", { name: "Spela in" }).click();
+    await page.getByRole("button", { name: "Berätta" }).click();
     const box = page.getByTestId("recorder");
+    await box.getByRole("button", { name: "Tala in" }).click();
     await expect(box).toContainText("Diktering på svenska finns inte här");
     await box.getByRole("textbox", { name: "Beskrivning" }).fill("Skrivet i stället");
-    await player.getByRole("button", { name: "Klar med inspelningen" }).click();
-    await expect(page.getByRole("complementary", { name: "Ordningen" }).getByRole("textbox", { name: "Beskrivning" })).toHaveValue("Skrivet i stället");
-    await expect(player.getByRole("button", { name: "Berätta" })).toBeVisible();
+    await box.getByRole("button", { name: "Klar och lyssna" }).click();
+    await expect(page.getByTestId("explain-subtitle")).toHaveText("Skrivet i stället");
+  });
+
+  test("A-VOICE-03: i Safari används webbläsarens taligenkänning, i Claude-appen bara tangentbordets", async ({ page }) => {
+    await page.addInitScript(() => {
+      class Fake {
+        onerror?: (e: unknown) => void;
+        onend?: () => void;
+        start() {
+          setTimeout(() => {
+            this.onerror?.({ error: "not-allowed" });
+            this.onend?.();
+          }, 20);
+        }
+        stop() {}
+      }
+      Object.assign(window, { SpeechRecognition: Fake });
+      if (localStorage.getItem("i-appen")) Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (iPhone) Claude/1.0" });
+    });
+    await page.reload();
+    await draw(page, [100, 220], [300, 230]);
+    await page.getByRole("button", { name: "Spela upp" }).click();
+    await page.getByRole("button", { name: "Berätta" }).click();
+    const box = page.getByTestId("recorder");
+    // Nekas mikrofonen försvinner knappen, men texten går att skriva.
+    await box.getByRole("button", { name: "Tala in" }).click();
+    await expect(box).toContainText("Mikrofonen är inte tillåten här");
+    await expect(box.getByRole("button", { name: "Tala in" })).toHaveCount(0);
+
+    await page.evaluate(() => localStorage.setItem("i-appen", "ja"));
+    await page.reload();
+    await expect(page.getByTestId("page")).toHaveCount(1);
+    await page.getByRole("button", { name: "Spela upp" }).click();
+    await page.getByRole("button", { name: "Berätta" }).click();
+    await expect(box).toBeVisible();
+    await expect(box.getByRole("button", { name: "Tala in" })).toHaveCount(0);
   });
 
   test("A-HAND-01: Skriv på sidan använder Opus och får skriva lösningar", async ({ page }) => {

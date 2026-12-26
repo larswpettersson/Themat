@@ -1020,7 +1020,13 @@ label.radio .hint-text {
   user-select: text;
   -webkit-user-select: text;
 }
-.explain-rec {
+.explain-bar button.explain-rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.explain-bar button.explain-rec.active {
   color: #dc2626;
 }
 .explain-subtitle,
@@ -1046,7 +1052,7 @@ label.radio .hint-text {
 .explain-recorder {
   width: min(560px, calc(100vw - 24px));
   background: #fff;
-  border: 1px solid #dc2626;
+  border: 1px solid var(--accent);
   box-shadow: 0 1px 6px rgb(0 0 0 / 0.2);
 }
 .explain-subtitle small {
@@ -1057,13 +1063,35 @@ label.radio .hint-text {
 .explain-part {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+  gap: 6px;
   margin-top: 6px;
   font-size: 15px;
 }
-.explain-part span {
-  margin-right: auto;
+.explain-part button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+}
+.explain-part .spacer {
+  flex: 1;
+}
+.explain-recorder .hint-text {
+  margin-bottom: 6px;
+  line-height: 1.4;
+}
+/* Sidan får luft där rutan ligger, så att det gula alltid går att visa. */
+body:has(.explain-recorder) .pages {
+  padding-bottom: 260px;
+}
+.explain-part-title {
+  font-weight: 700;
+}
+.explain-recorder .hint-text svg {
+  vertical-align: -2px;
+}
+.explain-heard {
+  font-size: 15px;
 }
 .voice-row {
   display: flex;
@@ -1169,9 +1197,10 @@ button.icon.small {
     flex-basis: calc(100% - 44px);
   }
   .explain-title {
-    flex: 1;
-    width: 60px;
-    font-size: 14px;
+    display: none;
+  }
+  .explain-bar button.explain-rec {
+    margin-right: auto;
   }
   .explain-edit {
     bottom: 104px;
@@ -1185,8 +1214,14 @@ button.icon.small {
   }
 }
 @media (max-width: 900px) {
-  .explain-recorder.typing {
+  .explain-recorder {
     top: calc(var(--toolbar, 92px) + 6px);
     bottom: auto;
+  }
+}
+@media (max-width: 900px) {
+  body:has(.explain-recorder) .pages {
+    padding-top: 216px;
+    padding-bottom: 60vh;
   }
 }

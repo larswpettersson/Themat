@@ -1,4 +1,5 @@
 import { GOOGLE } from "./platform";
+import { spokenText } from "./spoken";
 
 // Röstfråga med webbläsarens taligenkänning. Ljudet skickas till webbläsarens
 // tjänst (Google i Chrome, Apple på iPad), därför finns den inte i versionen
@@ -144,7 +145,7 @@ export function speakAloud(
   text: string,
   opts: { rate?: number; voice?: string; onStart?: () => void; onEnd?: (r: SpeechResult) => void } = {},
 ): Spoken | null {
-  const message = text.trim();
+  const message = spokenText(text);
   const s = synthesis();
   if (!message || !s) return null;
   try {

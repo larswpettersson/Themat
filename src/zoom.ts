@@ -96,7 +96,10 @@ export function viewRect() {
     left: Math.max(mr?.left ?? 0, 0),
     right: Math.min(mr?.right ?? window.innerWidth, panel && !drawer ? panel.left : window.innerWidth),
     top: Math.max(mr?.top ?? 0, bar?.bottom ?? 0, recTop ? rec.bottom : 0, 0),
-    bottom: (rec && !recTop ? rec : drawer ? panel : player)?.top ?? window.innerHeight,
+    // Ligger rutan överst tar tangentbordet den nedre delen av skärmen.
+    bottom: recTop
+      ? Math.max(rec.bottom + 80, window.innerHeight * 0.6)
+      : ((rec ?? (drawer ? panel : player))?.top ?? window.innerHeight),
   };
 }
 

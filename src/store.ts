@@ -20,6 +20,7 @@ import { ARTEFACT } from "./platform";
 import { decodeNotebook, encodeNotebook, type StoredNotebook } from "./notebookFormat";
 import type { Ruler } from "./ruler";
 import {
+  type Phrase,
   type Area,
   PAGE_H,
   PAGE_W,
@@ -261,6 +262,8 @@ interface State {
   writeOnPage(lasso: Lasso, instruction: string): Promise<void>;
   /** Skriv en beskrivning av det markerade till explanogrammet. */
   describeSelection(lasso: Lasso, instruction?: string): Promise<void>;
+  /** Be AI:n om en beskrivning av det markerade. null: det gick inte, och felet visas. */
+  askDescription(lasso: Lasso, instruction?: string): Promise<Phrase[] | null>;
 
   /** Välj en mapp där varje block sparas som en mapp och varje sida som en fil. */
   connectFolder(): Promise<void>;
@@ -1055,12 +1058,25 @@ export const useStore = create<State>()((set, get) => ({
   },
 
   async describeSelection(lasso, instruction) {
+    const before = get().notebook;
+    const page = before?.pages[lasso.pageIndex];
+    const phrases = await get().askDescription(lasso, instruction);
+    const nb = get().notebook;
+    const i = nb?.pages.findIndex((p) => p.id === page?.id) ?? -1;
+    if (!phrases || !nb || nb.id !== before?.id || i < 0) return;
+    get().setExplain(i, describe(nb.pages[i], lasso.ids, phrases));
+    // Visa beskrivningen i ordningen, så att den går att läsa och ändra.
+    if (usePlayer.getState().page !== i) usePlayer.getState().open(i);
+    usePlayer.getState().review(phrases[0].ids[0]);
+  },
+
+  async askDescription(lasso, instruction) {
     const { notebook, settings, tutor } = get();
-    if (!notebook || tutor.kind === "thinking") return;
+    if (!notebook || tutor.kind === "thinking") return null;
     get().doneWithLasso();
     if (!ARTEFACT && !settings.apiKey) {
       set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
-      return;
+      return null;
     }
     const { pageIndex } = lasso;
     const page = notebook.pages[pageIndex];
@@ -1070,21 +1086,16 @@ export const useStore = create<State>()((set, get) => ({
       mod = await import("./tutor/client");
     } catch {
       set({ lasso: null, tutor: { kind: "error", message: "Appen har uppdaterats. Ladda om sidan med Ctrl + Shift + R och försök igen." } });
-      return;
+      return null;
     }
     try {
       const phrases = await mod.askDescription(page, { apiKey: settings.apiKey, lasso, instruction, effort: settings.effort });
       set({ lasso: null, tutor: { kind: "idle" } });
-      const nb = get().notebook;
-      const i = nb?.pages.findIndex((p) => p.id === page.id) ?? -1;
-      if (!nb || nb.id !== notebook.id || i < 0) return;
-      get().setExplain(i, describe(nb.pages[i], lasso.ids, phrases));
-      // Visa beskrivningen i ordningen, så att den går att läsa och ändra.
-      if (usePlayer.getState().page !== i) usePlayer.getState().open(i);
-      usePlayer.getState().review(phrases[0].ids[0]);
+      return phrases;
     } catch (e) {
       console.error(e);
       set({ lasso: null, tutor: { kind: "error", message: mod.describeError(e) } });
+      return null;
     }
   },
 

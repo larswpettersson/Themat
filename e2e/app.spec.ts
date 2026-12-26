@@ -1589,59 +1589,65 @@ test("K-EXPL-04: uppspelningen sker på sidan, och pennan pausar den och ritar v
   await expect(player).toHaveCount(0);
 });
 
-test("K-EXPL-05: berätta om det markerade en rad i taget, i egen takt, och hör det med undertext", async ({ page }) => {
+test("K-EXPL-05: berätta en del i taget utan att markera något, och hör det direkt med undertext", async ({ page }) => {
   await fakeVoice(page, "iphone");
-  await draw(page, [100, 100], [300, 100]);
-  await draw(page, [100, 350], [300, 350]);
+  await draw(page, [100, 200], [300, 200]);
+  await draw(page, [100, 450], [300, 450]);
   await page.getByRole("button", { name: "Spela upp" }).click();
   const player = page.getByRole("region", { name: "Spela upp" });
   await expect(player.getByRole("button", { name: "Stäng av rösten" })).toBeDisabled();
   // Dubbel hastighet gäller bara när man lyssnar.
   await player.getByRole("button", { name: "Hastighet" }).click();
-  await page.keyboard.press("Control+a");
-  await player.getByRole("button", { name: "Spela in" }).click();
-  // Första raden ritas, och sedan väntar uppspelningen.
+  await player.getByRole("button", { name: "Berätta" }).click();
+  // Första delen ritas, blir gul och väntar.
   const box = page.getByTestId("recorder");
+  const field = box.getByRole("textbox", { name: "Beskrivning" });
   const shown = page.getByTestId("explain-page").locator("path");
   await expect(box).toContainText("Del 1 av 2");
+  await expect(field).toBeFocused();
   await expect(shown).toHaveCount(1);
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(1200);
   await expect(shown).toHaveCount(1);
-  await expect(page.getByTestId("explain-about")).toBeAttached();
-  await hear(page, "Först drar jag", false);
-  await expect(box).toContainText("Först drar jag");
-  await hear(page, "Först drar jag ett streck");
-  await hear(page, "Det är rakt");
-  await page.waitForTimeout(700); // rösten känns igen med en halv sekunds fördröjning
-  // Frasen börjar i del 2, och trycket på Klar kommer mitt i den.
+  await expect(page.getByTestId("explain-about")).toBeVisible();
+  await field.fill("Det här är 3x + 5 = 20. Det är rakt.");
   await box.getByRole("button", { name: "Nästa" }).click();
   await expect(box).toContainText("Del 2 av 2");
   await expect(shown).toHaveCount(2);
-  await page.waitForTimeout(700);
-  await hear(page, "Sedan ett till", false);
-  await box.getByRole("button", { name: "Klar" }).click();
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+  await field.fill("Sedan ett till.");
+  // Tillbaka för att ändra: texten är kvar.
+  await box.getByRole("button", { name: "Förra" }).click();
+  await expect(field).toHaveValue("Det här är 3x + 5 = 20. Det är rakt.");
+  await box.getByRole("button", { name: "Nästa" }).click();
+  await expect(field).toHaveValue("Sedan ett till.");
+  await box.getByRole("button", { name: "Klar och lyssna" }).click();
 
-  // Fraserna hamnar i ordningen, vid sina steg, och kopplingen bekräftas.
-  await expect(page.getByText("Beskrivningen är kopplad till det markerade")).toBeVisible();
+  // Allt spelas upp direkt: undertexten som skriven, rösten i ord (K-EXPL-11).
+  const subtitle = page.getByTestId("explain-subtitle");
+  await expect(subtitle).toHaveText("Det här är 3x + 5 = 20.");
+  await expect(page.getByTestId("explain-about")).toBeVisible();
+  await expect(subtitle).toHaveText("Sedan ett till.");
+  const all = ["Det här är 3 x plus 5 är lika med 20.", "Det är rakt.", "Sedan ett till."];
+  await expect.poll(() => said(page)).toEqual(all);
+  await expect(player).toHaveAttribute("data-ended", "true");
+  // Texterna finns vid sina steg i ordningen.
+  await player.getByRole("button", { name: "Ordningen" }).click();
   const panel = page.getByRole("complementary", { name: "Ordningen" });
-  const phrases = panel.getByRole("textbox", { name: "Beskrivning" });
-  await expect(phrases).toHaveCount(2);
-  await expect(phrases.nth(0)).toHaveValue("Först drar jag ett streck");
-  await expect(phrases.nth(1)).toHaveValue("Det är rakt");
   await panel.getByRole("button", { name: "Steg 2" }).click();
-  await expect(phrases).toHaveValue("Sedan ett till");
+  await expect(panel.getByRole("textbox", { name: "Beskrivning" })).toHaveValue("Sedan ett till.");
+  // Berätta börjar vid det valda steget, med texten som finns.
+  await player.getByRole("button", { name: "Berätta" }).click();
+  await expect(box).toContainText("Del 2 av 2");
+  await expect(field).toHaveValue("Sedan ett till.");
+  await player.getByRole("button", { name: "Klar med berättandet" }).click();
 
-  // Uppspelning: allt läses upp i ordning, med undertext, även efter omladdning.
+  // Kvar efter omladdning, utan att något läses dubbelt.
   await page.waitForTimeout(1200);
   await page.reload();
   await page.getByRole("button", { name: "Spela upp" }).click();
-  await expect(page.getByTestId("explain-subtitle")).toHaveText("Först drar jag ett streck");
-  await expect(page.getByTestId("explain-about")).toBeAttached();
-  await expect(page.getByTestId("explain-subtitle")).toHaveText("Sedan ett till");
-  const all = ["Först drar jag ett streck", "Det är rakt", "Sedan ett till"];
   await expect.poll(() => said(page)).toEqual(all);
   await expect(player).toHaveAttribute("data-ended", "true");
-  // En gång till med Spela, utan att något läses dubbelt.
   await player.getByRole("button", { name: "Spela", exact: true }).click();
   await expect.poll(() => said(page)).toEqual([...all, ...all]);
   await expect(player).toHaveAttribute("data-ended", "true");
@@ -1649,8 +1655,51 @@ test("K-EXPL-05: berätta om det markerade en rad i taget, i egen takt, och hör
   // Utan röst: bara undertext.
   await player.getByRole("button", { name: "Stäng av rösten" }).click();
   await player.getByRole("button", { name: "Spela", exact: true }).click();
-  await expect(page.getByTestId("explain-subtitle")).toHaveText("Sedan ett till");
+  await expect(subtitle).toHaveText("Sedan ett till.");
   expect(await said(page)).toHaveLength(6);
+});
+
+test("K-EXPL-08: egen mikrofonknapp i webbappen; det som sägs hör till delen där det började", async ({ page }) => {
+  await fakeVoice(page);
+  for (const y of [200, 450, 700]) await draw(page, [100, y], [300, y]);
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  // Bara de två sista är markerade.
+  await lassoAround(page, [[80, 420], [330, 420], [330, 730], [80, 730], [80, 422]]);
+  await page.getByRole("button", { name: "Berätta" }).click();
+  const box = page.getByTestId("recorder");
+  const field = box.getByRole("textbox", { name: "Beskrivning" });
+  await expect(box).toContainText("Del 1 av 2");
+  await box.getByRole("button", { name: "Tala in" }).click();
+  await hear(page, "Den mittersta", false);
+  await expect(box.getByRole("status")).toContainText("Den mittersta");
+  // Nästa mitt i frasen: den hör ändå till del 1.
+  await box.getByRole("button", { name: "Nästa" }).click();
+  await hear(page, "Den mittersta linjen");
+  await expect(field).toHaveValue("");
+  await page.waitForTimeout(700);
+  await hear(page, "Den nedersta");
+  await expect(field).toHaveValue("Den nedersta");
+  await hear(page, "är sist", false);
+  // Klar innan sista ordet hunnit bli färdigt.
+  await box.getByRole("button", { name: "Klar och lyssna" }).click();
+  await expect.poll(() => said(page)).toEqual(["Den mittersta linjen", "Den nedersta är sist"]);
+});
+
+test("K-EXPL-07: förslag på text i rutan, med Haiku, som går att ändra", async ({ page }) => {
+  let body = "";
+  await page.route("https://api.anthropic.com/**", async (route) => {
+    body = route.request().postData() ?? "";
+    const phrases = [{ text: "Jag börjar med ett streck.", regions: ["r1"] }];
+    await route.fulfill({ json: { ...mockReply([]), content: [{ type: "text", text: JSON.stringify({ phrases }) }] } });
+  });
+  await draw(page, [100, 200], [300, 200]);
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  await page.getByRole("button", { name: "Berätta" }).click();
+  const box = page.getByTestId("recorder");
+  await box.getByRole("button", { name: "Förslag" }).click();
+  await expect(box.getByRole("textbox", { name: "Beskrivning" })).toHaveValue("Jag börjar med ett streck.");
+  await expect(box.getByRole("button", { name: "Förslag" })).toBeDisabled();
+  expect(JSON.parse(body).model).toContain("haiku");
 });
 
 test("K-EXPL-09: hörs ingen röst får man veta det, och kan försöka igen", async ({ page }) => {
@@ -1658,11 +1707,10 @@ test("K-EXPL-09: hörs ingen röst får man veta det, och kan försöka igen", a
   await draw(page, [100, 100], [300, 100]);
   await page.getByRole("button", { name: "Spela upp" }).click();
   const player = page.getByRole("region", { name: "Spela upp" });
-  // Inget markerat och inget ritat: beskrivningen hör till steget som visades.
-  await player.getByRole("button", { name: "Spela in" }).click();
-  await hear(page, "Ett långt streck som jag ritade alldeles nyss");
-  await page.getByTestId("recorder").getByRole("button", { name: "Klar" }).click();
-  await expect(page.getByText("kopplad till steget som visades")).toBeVisible();
+  await player.getByRole("button", { name: "Berätta" }).click();
+  await page.getByTestId("recorder").getByRole("textbox", { name: "Beskrivning" }).fill("Ett långt streck som jag ritade alldeles nyss");
+  await player.getByRole("button", { name: "Klar med berättandet" }).click();
+  await expect(page.getByText("Beskrivningen är sparad")).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Ordningen" }).getByRole("textbox", { name: "Beskrivning" })).toHaveValue(
     "Ett långt streck som jag ritade alldeles nyss",
   );
@@ -1687,17 +1735,34 @@ test("K-EXPL-10: välj röst i inställningarna och prova den", async ({ page })
   await expect(dialog.getByRole("radio", { name: "Alma" })).toBeChecked();
 });
 
+test("K-EXPL-06: på en tom sida ritar och berättar man samtidigt", async ({ page }) => {
+  await fakeVoice(page);
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  await page.getByRole("button", { name: "Berätta" }).click();
+  const box = page.getByTestId("recorder");
+  await expect(box).toContainText("Rita och berätta");
+  await box.getByRole("textbox", { name: "Beskrivning" }).fill("Ett streck");
+  await box.getByRole("button", { name: "Klar och lyssna" }).click();
+  await expect(box.getByRole("alert")).toContainText("Rita något också");
+  await draw(page, [100, 450], [300, 450]);
+  await box.getByRole("button", { name: "Klar och lyssna" }).click();
+  await expect.poll(() => said(page)).toEqual(["Ett streck"]);
+});
+
 test("K-EXPL-06: berätta medan man ritar, och ändra, koppla om och ta bort fraser", async ({ page }) => {
   await fakeVoice(page);
   await draw(page, [100, 100], [300, 100]);
   await page.getByRole("button", { name: "Spela upp" }).click();
   const player = page.getByRole("region", { name: "Spela upp" });
-  await player.getByRole("button", { name: "Spela in" }).click();
-  await draw(page, [100, 350], [300, 350]);
-  await page.waitForTimeout(600);
-  await hear(page, "Nu ritar jag", false);
-  await hear(page, "Nu ritar jag en linje");
-  await player.getByRole("button", { name: "Klar med inspelningen" }).click();
+  await player.getByRole("button", { name: "Berätta" }).click();
+  // Det man ritar under tiden blir en ny del, och flera drag i följd hör ihop.
+  const box = page.getByTestId("recorder");
+  await expect(box).toContainText("Del 1 av 1");
+  await draw(page, [100, 450], [300, 450]);
+  await draw(page, [100, 470], [300, 470]);
+  await expect(box).toContainText("Del 2 av 2");
+  await box.getByRole("textbox", { name: "Beskrivning" }).fill("Nu ritar jag en linje");
+  await player.getByRole("button", { name: "Klar med berättandet" }).click();
   const panel = page.getByRole("complementary", { name: "Ordningen" });
   const rows = panel.getByTestId("explain-step");
   await expect(rows).toHaveCount(2);

@@ -340,7 +340,7 @@ export function Toolbar() {
       </button>
       <IconButton
         t={TOOLS.play}
-        disabled={!playing && !nb?.pages[s.activePage]?.elements.some((e) => e.type === "stroke")}
+        disabled={!nb}
         active={playing}
         onClick={() => (playing ? s.closeExplain() : s.openExplain())}
       />

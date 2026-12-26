@@ -1,11 +1,14 @@
 // Rösten i artefakten: Claudes diktering (dictation) och röst (tts) där de finns,
-// alltså i Chrome och skrivbordsappen. I Claude-appen på iPad finns ingen av dem:
-// då skriver man eller använder tangentbordets diktering, och webbläsarens röst läser.
+// alltså i Chrome och skrivbordsappen, annars webbläsarens (Safari). I Claude-appen
+// på iPad och iPhone finns ingen mikrofon för artefakter: då används tangentbordets.
 
 import type { DictationHandlers } from "../../src/voice";
+import { spokenText } from "../../src/spoken";
 import {
   browserVoices,
+  canSpeak,
   canSpeakAloud,
+  listenOn,
   onVoicesChanged,
   preferredVoice,
   speakAloud,
@@ -38,7 +41,18 @@ void cap("tts").then(async (t) => {
   }
 });
 
-export const dictationMode = (): "speech" | "type" => (dictation ? "speech" : "type");
+/** I Safari och andra webbläsare får sidan använda webbläsarens taligenkänning, i Claude-apparna aldrig. */
+let browserMic = true;
+void cap("permissions").then(async (p) => {
+  const state = await Promise.resolve(p?.state("speech")).catch(() => undefined);
+  if (state === "unavailable") {
+    browserMic = false;
+    changed();
+  }
+});
+const inApp = (): boolean => /\bClaude\b/i.test(navigator.userAgent);
+
+export const dictationMode = (): "speech" | "type" => (dictation || (browserMic && !inApp() && canSpeak()) ? "speech" : "type");
 
 const ERRORS: Record<string, string> = {
   not_granted: "Mikrofonen är inte tillåten här. Skriv i stället.",
@@ -50,7 +64,15 @@ const FINE = new Set(["stopped", "viewer_stopped", "time_limit"]);
 
 export function startDictation(h: DictationHandlers): Listening | null {
   const d = dictation;
-  if (!d) return null;
+  if (!d)
+    return listenOn({
+      ...h,
+      onEnd: (error) => {
+        // Säger man ja första gången laddas sidan om. Annars finns tangentbordets mikrofon kvar.
+        changed();
+        h.onEnd(error);
+      },
+    });
   let over = false;
   const end = (code?: string) => {
     if (over) return;
@@ -92,7 +114,7 @@ export async function say(text: string, rate: number, onStart?: () => void, voic
   const claude = withClaude(voice ?? preferredVoice());
   if (claude) {
     try {
-      await claude.speak(text.slice(0, 2000), { language: "sv", rate: Math.min(1.5, rate) });
+      await claude.speak(spokenText(text).slice(0, 2000), { language: "sv", rate: Math.min(1.5, rate) });
       onStart?.();
       return "ok";
     } catch (e) {

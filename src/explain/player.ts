@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { ExplainStep } from "../types";
 import type { Timeline } from "./order";
 
 /*
@@ -19,7 +20,7 @@ interface PlayerState {
   /** Steget som är valt i ordningen, som id på dess första drag. */
   selected: string | null;
   /** Inspelning av det markerade: delarna som ritas en i taget. Uppspelningen väntar efter varje del. */
-  parts: string[][] | null;
+  parts: ExplainStep[] | null;
   part: number;
   /** Beskrivningen läses upp. */
   voice: boolean;

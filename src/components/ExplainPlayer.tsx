@@ -1,10 +1,10 @@
 import {
   ArrowDown,
   ArrowUp,
-  Circle,
   GripVertical,
   Link2,
   ListOrdered,
+  Mic,
   MessageSquareText,
   Pause,
   Play,
@@ -23,12 +23,12 @@ import { Narrator } from "../explain/narrator";
 import { narrate, rateOf, silence, speakInClick } from "../explain/speaker";
 import { cueAt, currentStep, resolve, schedule } from "../explain/order";
 import { playUntil, usePlayer } from "../explain/player";
-import { useRecorder } from "../explain/recorder";
+import { hasMic, useRecorder } from "../explain/recorder";
 import { unionBox } from "../geometry";
 import { boxOf } from "../selection";
 import { useStore } from "../store";
 import type { ExplainStep, Page, Phrase } from "../types";
-import { canNarrate, dictationMode, onVoiceChange } from "../voice";
+import { canNarrate, onVoiceChange } from "../voice";
 import { showBox } from "../zoom";
 
 /**
@@ -54,7 +54,7 @@ function Player({ index, page }: { index: number; page: Page }) {
   const busy = useStore((s) => s.explainBusy);
   const suggest = useStore((s) => s.suggestExplain);
   const steps = useMemo(() => {
-    return parts ? parts.map((ids): ExplainStep => ({ ids })) : resolve(page);
+    return parts ?? resolve(page);
   }, [page, parts]);
   // Under inspelningen är det hon som talar: då läses och visas inget annat.
   const phrases = useMemo(() => (parts ? [] : activePhrases(page)), [page, parts]);
@@ -182,18 +182,13 @@ function Player({ index, page }: { index: number; page: Page }) {
           {parts ? `Del ${part + 1} av ${parts.length}` : steps.length ? (steps[step]?.title ?? `Steg ${step + 1} av ${steps.length}`) : "Inget att spela"}
         </span>
         <button
-          className={`icon explain-rec${recording ? " active" : ""}`}
-          aria-label={recording ? "Klar med inspelningen" : dictationMode() === "speech" ? "Spela in" : "Berätta"}
-          data-tip={
-            recording
-              ? "Klar: spara beskrivningen"
-              : dictationMode() === "speech"
-                ? "Berätta om det markerade"
-                : "Beskriv det markerade"
-          }
+          className={`explain-rec${recording ? " active" : ""}`}
+          aria-label={recording ? "Klar med berättandet" : "Berätta"}
+          data-tip={recording ? "Spara det du har berättat" : "Berätta om en del i taget"}
           onClick={() => (recording ? useRecorder.getState().stop() : useRecorder.getState().start(index))}
         >
-          {recording ? <Square size={18} fill="currentColor" aria-hidden /> : <Circle size={18} fill="currentColor" aria-hidden />}
+          {recording ? <Square size={16} fill="currentColor" aria-hidden /> : <MessageSquareText size={18} aria-hidden />}
+          {recording ? "Klar" : "Berätta"}
         </button>
         <button
           className="icon"
@@ -516,56 +511,89 @@ function PhraseEditor({
   );
 }
 
-/** Det som hörs, eller ett fält att skriva i där det inte finns någon mikrofon. */
+/** Finns ett tangentbord på skärmen, med egen mikrofon? */
+const touch = (): boolean => window.matchMedia("(pointer: coarse)").matches;
+
+/** Rutan för delen som visas: skriv, diktera eller be om ett förslag. */
 function RecorderBox() {
-  const { mode, text, count, message, type, next } = useRecorder();
+  const { text, partial, listening, message, type, go, toggleMic, suggest, stop } = useRecorder();
   const { parts, part, playing } = usePlayer();
-  const hint = parts ? "Berätta om det som ritas, i din egen takt." : "Rita och berätta samtidigt.";
+  const busy = useStore((s) => s.tutor.kind === "thinking");
   const box = useRef<HTMLDivElement>(null);
-  // Smal skärm: skrivfältet ligger under verktygsraden, som kan ha flera rader.
+  // Smal skärm: rutan ligger under verktygsraden, som kan ha flera rader.
   useLayoutEffect(() => {
     const bottom = document.querySelector(".toolbar")?.getBoundingClientRect().bottom ?? 0;
     box.current?.style.setProperty("--toolbar", `${Math.max(0, bottom)}px`);
-  }, [mode]);
-  const last = !parts || part >= parts.length - 1;
-  // Fältet behåller markören (och tangentbordet) när man trycker på en knapp.
-  const keep = (e: React.PointerEvent | React.MouseEvent) => e.preventDefault();
+  }, []);
+  if (!parts) return null;
+  const now = parts[part];
+  const empty = !now?.ids.length;
+  const mic = hasMic();
   return (
-    <div ref={box} className={`explain-recorder no-print${mode === "type" ? " typing" : ""}`} role="status" data-testid="recorder">
-      {message && <p className="selbar-error">{message}</p>}
-      {mode === "speech" ? (
-        <p>
-          <span className="rec-dot" aria-hidden /> {text || (count ? `${count} ${count === 1 ? "fras" : "fraser"} hittills. Fortsätt berätta.` : `Lyssnar… ${hint}`)}
+    <div ref={box} className="explain-recorder no-print" role="group" aria-label="Berätta" data-testid="recorder">
+      <p className="explain-part-title">
+        {empty ? "Rita och berätta" : `Del ${part + 1} av ${parts.length}${now.title ? `: ${now.title}` : ""}`}
+      </p>
+      <p className="hint-text">
+        {mic || touch() ? (
+          <>
+            Tryck på <Mic size={15} aria-label="mikrofonen" /> {mic ? "" : "på tangentbordet "}och berätta om {empty ? "det du ritar" : "det gula"}.
+          </>
+        ) : (
+          `Skriv vad som händer i ${empty ? "det du ritar" : "det gula"}.`
+        )}
+      </p>
+      {message && (
+        <p className="selbar-error" role="alert">
+          {message}
         </p>
-      ) : (
-        <textarea
-          aria-label="Beskrivning"
-          rows={2}
-          autoFocus={!!parts}
-          value={text}
-          placeholder={`${hint} Skriv här, eller använd mikrofonen på tangentbordet.`}
-          onChange={(e) => type(e.target.value)}
-          onKeyDown={(e) => e.stopPropagation()}
-        />
+      )}
+      {/* key: ett nytt fält för varje del, så att pågående diktering inte följer med till nästa. */}
+      <textarea
+        key={part}
+        aria-label="Beskrivning"
+        rows={3}
+        autoFocus={!empty}
+        value={text}
+        onChange={(e) => type(e.target.value)}
+        onKeyDown={(e) => e.stopPropagation()}
+      />
+      {listening && (
+        <p className="explain-heard" role="status">
+          <span className="rec-dot" aria-hidden /> {partial || "Lyssnar…"}
+        </p>
       )}
       <div className="explain-part">
-        {parts && (
-          <>
-            <span>
-              Del {part + 1} av {parts.length}
-            </span>
-            <button type="button" disabled={playing} onPointerDown={keep} onMouseDown={keep} onClick={() => usePlayer.getState().playPart(part)}>
-              Rita om
-            </button>
-          </>
+        {mic && (
+          <button
+            type="button"
+            className={`icon${listening ? " active" : ""}`}
+            aria-label={listening ? "Stäng av mikrofonen" : "Tala in"}
+            aria-pressed={listening}
+            onClick={toggleMic}
+          >
+            <Mic size={18} aria-hidden />
+          </button>
         )}
-        {last ? (
-          <button type="button" className="primary" onPointerDown={keep} onMouseDown={keep} onClick={() => useRecorder.getState().stop()}>
-            Klar
+        <button type="button" disabled={busy || empty || !!text.trim()} onClick={() => void suggest()} title="AI:n skriver ett förslag som du kan ändra">
+          <Sparkles size={16} aria-hidden /> {busy ? "Tänker…" : "Förslag"}
+        </button>
+        <button type="button" className="icon" aria-label="Rita om" title="Rita delen en gång till" disabled={playing || empty} onClick={() => usePlayer.getState().playPart(part)}>
+          <RotateCcw size={18} aria-hidden />
+        </button>
+        <span className="spacer" />
+        {part > 0 && (
+          <button type="button" onClick={() => go(-1)}>
+            Förra
+          </button>
+        )}
+        {part < parts.length - 1 ? (
+          <button type="button" className="primary" onClick={() => go(1)}>
+            Nästa
           </button>
         ) : (
-          <button type="button" className="primary" onPointerDown={keep} onMouseDown={keep} onClick={next}>
-            Nästa
+          <button type="button" className="primary" onClick={() => stop(true)}>
+            Klar och lyssna
           </button>
         )}
       </div>

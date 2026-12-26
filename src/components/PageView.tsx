@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Volume2 } from "lucide-react";
 import { markupPath } from "../hints/markup";
 import { canSpeakAloud, onVoicesChanged, speakAloud } from "../speech";
@@ -67,23 +67,35 @@ const StrokeLayer = memo(function StrokeLayer({ elements }: { elements: El[] }) 
 function PlaybackLayer() {
   const tl = usePlayer((s) => s.tl);
   const t = usePlayer((s) => s.t);
-  const about = usePlayer((s) => s.parts?.[s.part]) ?? cueAt(tl, t)?.ids;
-  // Det som beskrivningen handlar om just nu.
-  const box = useMemo(() => {
-    const ids = new Set(about);
-    const boxes = tl.items.flatMap((it) => (ids.has(it.stroke.id) ? [it.stroke.bbox] : []));
-    return boxes.length ? boxes.reduce(unionBox) : null;
-  }, [tl, about]);
+  const about = usePlayer((s) => (s.parts ? undefined : cueAt(s.tl, s.t)?.ids));
   return (
     <g data-testid="explain-page">
-      {box && (
-        <rect data-testid="explain-about" x={box.x - 10} y={box.y - 10} width={box.w + 20} height={box.h + 20} rx={10} fill="rgb(250 204 21 / 0.18)" />
-      )}
+      {about && <About strokes={tl.items.map((it) => it.stroke)} ids={about} />}
       {tl.items.map((it) => {
         const n = visiblePoints(it, t);
         return n === 0 ? null : <PlayedStroke key={it.stroke.id} stroke={it.stroke} n={Math.min(n, it.stroke.points.length)} />;
       })}
     </g>
+  );
+}
+
+/** Det som beskrivningen handlar om just nu. */
+function About({ strokes, ids }: { strokes: El[]; ids: string[] }) {
+  const set = new Set(ids);
+  const boxes = strokes.flatMap((e) => (e.type === "stroke" && set.has(e.id) ? [e.bbox] : []));
+  if (!boxes.length) return null;
+  const box = boxes.reduce(unionBox);
+  return (
+    <rect
+      data-testid="explain-about"
+      x={box.x - 10}
+      y={box.y - 10}
+      width={box.w + 20}
+      height={box.h + 20}
+      rx={10}
+      fill="rgb(250 204 21 / 0.18)"
+      pointerEvents="none"
+    />
   );
 }
 
@@ -353,6 +365,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const selection = useStore((s) => (s.selection?.pageIndex === index ? s.selection : null));
   /** Sidan spelas upp just nu: då visas den som vid den tidpunkten. */
   const showing = usePlayer((s) => s.showing && s.page === index);
+  // Delen man berättar om, även när hela sidan visas för att rita.
+  const telling = usePlayer((s) => (s.page === index ? s.parts?.[s.part]?.ids : undefined));
   const moveDrag = useRef<{ x: number; y: number } | null>(null);
   /** En pratbubbla som flyttas med fingret (eller musen i Markera). */
   const hintDrag = useRef<{ pointer: number; id: string; x: number; y: number; box: Box; moved: boolean } | null>(null);
@@ -842,6 +856,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         {hints.map((h) => (
           <HintBubble key={`bubble-${h.id}`} hint={h} dimAll={hintsDimmed} />
         ))}
+        {telling && <About strokes={elements} ids={telling} />}
         {showing ? <PlaybackLayer /> : <StrokeLayer elements={elements} />}
         {hints.map((h) => (
           <HintView key={h.id} hint={h} dimAll={hintsDimmed} interactive={tool === "select"} />

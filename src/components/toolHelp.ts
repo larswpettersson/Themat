@@ -119,7 +119,7 @@ export const TOOLS = {
     label: "Spela upp",
     icon: Play,
     tip: "Spela upp sidan som ett explanogram",
-    help: "Spelar upp sidan steg för steg, som en förklaring i din egen handstil. Det suddade kommer inte med. Sidan spelas där den ligger, och du kan när som helst ta pennan och rita vidare. ● spelar in en beskrivning: det markerade ritas en rad i taget och väntar medan du berättar, tryck Nästa för nästa rad. Utan markering berättar du medan du ritar. Den sparas som text och läses upp nästa gång. Föreslå ordning låter handledaren ordna stegen logiskt. I Ordningen flyttar du steg, byter rubrik, tar bort steg eller ber om ett nytt förslag.",
+    help: "Spelar upp sidan steg för steg, som en förklaring i din egen handstil. Det suddade kommer inte med. Sidan spelas där den ligger, och du kan när som helst ta pennan och rita vidare. Berätta går igenom en del i taget: skriv eller tala in vad som händer i det gula och tryck Nästa. Klar och lyssna spelar upp allt med röst. Föreslå ordning låter handledaren ordna stegen logiskt. I Ordningen flyttar du steg, byter rubrik, tar bort steg eller ber om ett nytt förslag.",
   },
   help: { label: "Hjälp", icon: CircleHelp, tip: "Hjälp", help: "Visar den här rutan." },
   more: { label: "Mer", icon: Ellipsis, tip: "Mer", help: "Det som används mer sällan." },

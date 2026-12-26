@@ -1,4 +1,5 @@
 import { boxesOverlap, clusterBoxes } from "../geometry";
+import { spokenText } from "../spoken";
 import type { Box, Explain, ExplainStep, Page, Phrase, StrokeEl } from "../types";
 
 /*
@@ -132,7 +133,7 @@ export interface Timeline {
 }
 
 /** Ungefär hur lång tid en fras tar att läsa upp. */
-export const phraseMs = (text: string): number => 500 + 65 * text.length;
+export const phraseMs = (text: string): number => 500 + 65 * spokenText(text).length;
 const GAP_PHRASE_MS = 300;
 
 /**
