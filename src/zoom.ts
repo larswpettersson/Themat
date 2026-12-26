@@ -88,12 +88,15 @@ export function viewRect() {
   // Spelaren: raden längst ned, och ordningen till höger eller (smal skärm) som en låda ovanför raden.
   const player = document.querySelector(".explain-bar")?.getBoundingClientRect();
   const panel = document.querySelector(".explain-edit")?.getBoundingClientRect();
+  // Skrivfältet under en inspelning ligger överst på smala skärmar, annars ovanför raden.
+  const rec = document.querySelector(".explain-recorder")?.getBoundingClientRect();
+  const recTop = !!rec && rec.top < window.innerHeight / 2;
   const drawer = !!panel && panel.width > window.innerWidth / 2;
   return {
     left: Math.max(mr?.left ?? 0, 0),
     right: Math.min(mr?.right ?? window.innerWidth, panel && !drawer ? panel.left : window.innerWidth),
-    top: Math.max(mr?.top ?? 0, bar?.bottom ?? 0, 0),
-    bottom: (drawer ? panel : player)?.top ?? window.innerHeight,
+    top: Math.max(mr?.top ?? 0, bar?.bottom ?? 0, recTop ? rec.bottom : 0, 0),
+    bottom: (rec && !recTop ? rec : drawer ? panel : player)?.top ?? window.innerHeight,
   };
 }
 

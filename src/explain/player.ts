@@ -18,14 +18,21 @@ interface PlayerState {
   panel: boolean;
   /** Steget som är valt i ordningen, som id på dess första drag. */
   selected: string | null;
-  /** Bara de här dragen spelas (när man spelar in en beskrivning av dem). */
-  only: string[] | null;
+  /** Inspelning av det markerade: delarna som ritas en i taget. Uppspelningen väntar efter varje del. */
+  parts: string[][] | null;
+  part: number;
   /** Beskrivningen läses upp. */
   voice: boolean;
+  /** Rösten kom inte igång. */
+  voiceFailed: boolean;
+  /** Räknas upp när samma fras ska läsas en gång till. */
+  attempt: number;
   open(page: number): void;
   close(): void;
   play(from?: number): void;
   pause(): void;
+  /** Rita en del och stanna sedan. */
+  playPart(i: number): void;
   /** Pausa och visa hela sidan, så att det går att rita, sudda och markera. */
   edit(): void;
   seek(t: number): void;
@@ -45,11 +52,15 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
   speed: 1,
   panel: false,
   selected: null,
-  only: null,
+  parts: null,
+  part: 0,
   voice: true,
-  open: (page) => set({ page, t: 0, playing: true, showing: true, panel: false, selected: null, tl: EMPTY_TIMELINE }),
-  close: () => set({ page: null, only: null, playing: false, showing: false, selected: null, tl: EMPTY_TIMELINE }),
+  voiceFailed: false,
+  attempt: 0,
+  open: (page) => set({ page, t: 0, playing: true, showing: true, panel: false, selected: null, speed: 1, voiceFailed: false, tl: EMPTY_TIMELINE }),
+  close: () => set({ page: null, parts: null, playing: false, showing: false, selected: null, tl: EMPTY_TIMELINE }),
   play: (from) => set((s) => ({ t: from ?? s.t, playing: true, showing: true, selected: null })),
+  playPart: (part) => set((s) => ({ part, t: s.tl.stepStarts[part] ?? 0, playing: true, showing: true })),
   pause: () => set({ playing: false }),
   edit: () => {
     if (get().showing) set({ playing: false, showing: false });
@@ -58,3 +69,9 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
   select: (selected) => set({ selected, playing: false, showing: false }),
   review: (selected) => set({ selected, panel: true, playing: false, showing: false }),
 }));
+
+/** Hit spelas det: till slutet, eller till slutet av delen som spelas in. */
+export function playUntil(s: Pick<PlayerState, "tl" | "parts" | "part">): number {
+  const next = s.parts ? s.tl.stepStarts[s.part + 1] : undefined;
+  return next === undefined ? s.tl.total : next - 1;
+}

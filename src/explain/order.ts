@@ -118,6 +118,8 @@ export interface Cue {
   text: string;
   start: number;
   end: number;
+  /** Dragen frasen hör till. */
+  ids: string[];
 }
 
 export interface Timeline {
@@ -157,7 +159,7 @@ export function schedule(page: Page, steps: ExplainStep[], phrases: Phrase[] = [
     const start = Math.max(at, voiceFree);
     const end = start + phraseMs(phrases[i].text);
     started.add(i);
-    cues.push({ text: phrases[i].text, start, end });
+    cues.push({ text: phrases[i].text, start, end, ids: phrases[i].ids });
     voiceFree = end + GAP_PHRASE_MS;
     return start;
   };

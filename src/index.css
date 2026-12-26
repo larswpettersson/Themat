@@ -198,14 +198,15 @@ button.icon {
   position: fixed;
   z-index: 40;
   transform: translateX(-50%);
-  max-width: 320px;
   padding: 4px 8px;
   border-radius: 6px;
   background: #1f2937;
   color: #fff;
   font-size: 13px;
-  white-space: nowrap;
   pointer-events: none;
+  width: max-content;
+  max-width: 180px;
+  text-align: center;
 }
 
 /* --- Hjälp --- */
@@ -1048,6 +1049,28 @@ label.radio .hint-text {
   border: 1px solid #dc2626;
   box-shadow: 0 1px 6px rgb(0 0 0 / 0.2);
 }
+.explain-subtitle small {
+  display: block;
+  color: #fde68a;
+  font-size: 14px;
+}
+.explain-part {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 15px;
+}
+.explain-part span {
+  margin-right: auto;
+}
+.voice-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .explain-recorder p {
   margin: 0;
 }
@@ -1131,4 +1154,39 @@ button.icon.small {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+/* Telefon: spelarraden får två rader, och skrivfältet ligger överst så att tangentbordet inte täcker det. */
+@media (max-width: 600px) {
+  .explain-bar {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .explain-bar > button:first-child {
+    order: -2;
+  }
+  .explain-timeline {
+    order: -1;
+    flex-basis: calc(100% - 44px);
+  }
+  .explain-title {
+    flex: 1;
+    width: 60px;
+    font-size: 14px;
+  }
+  .explain-edit {
+    bottom: 104px;
+  }
+  .explain-subtitle,
+  .explain-recorder {
+    bottom: 108px;
+  }
+  .explain-edit ~ .explain-subtitle {
+    bottom: calc(42vh + 114px);
+  }
+}
+@media (max-width: 900px) {
+  .explain-recorder.typing {
+    top: calc(var(--toolbar, 92px) + 6px);
+    bottom: auto;
+  }
 }

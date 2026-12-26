@@ -85,7 +85,10 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - **Beskrivningen** är fraser som hör till dragen, inte till stegen. Den följer med när ordningen ändras och försvinner med det den beskriver.
 - Varje fras läses upp medan dess drag ritas, och nästa väntar tills både rösten och pennan är klara. Texten syns alltid som undertext, och rösten går att stänga av.
 - Beskrivningen kommer till på tre sätt som ger samma resultat: berätta (●), be om den (Förklara) eller skriv den själv. Den går alltid att rätta i Ordningen.
-- **Peka genom att markera, eller genom att rita.** Är något markerat spelas det upp medan man berättar. Annars hör orden till det som ritas samtidigt.
+- **Den som berättar bestämmer takten.** Det markerade ritas en rad i taget, alltid i vanlig hastighet, och väntar tills man trycker Nästa. Allt som sägs före Nästa hör till raden som visas.
+- **Peka genom att markera, eller genom att rita.** Är inget markerat hör orden till det som ritas samtidigt, eller annars till steget som visas. Det man har berättat slängs aldrig bort.
+- **Kopplingen syns.** Det som beskrivningen handlar om är svagt gulmarkerat, både när man berättar och när man lyssnar.
+- **Rösten börjar i själva trycket**, eftersom iPhone och iPad annars kan tysta den. Hörs den inte säger appen det, och undertexten går vidare.
 - En enda ordning per sida och en knapp (▶), inget val mellan "verklig" och "AI".
 
 ## 13. Markera först, välj sedan

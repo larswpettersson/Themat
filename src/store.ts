@@ -8,12 +8,12 @@ import { bubbleBox, clampHint } from "./hints/bubble";
 import { placeHint } from "./hints/placement";
 import { studentRegions } from "./tutor/context";
 import { boxArea, boxOf, inArea } from "./selection";
-import { describe } from "./explain/narration";
+import { activePhrases, describe } from "./explain/narration";
 import { usePlayer } from "./explain/player";
-import { addToStep, currentStep, hideSteps, resolve, showHidden } from "./explain/order";
+import { addToStep, currentStep, hideSteps, resolve, schedule, showHidden } from "./explain/order";
 import { layoutNotes } from "./tutor/layout";
-import { prepareVoice } from "./voice";
-import { speakAloud, stopSpeaking, unlockSpeech } from "./speech";
+import { speakInClick } from "./explain/speaker";
+import { preferVoice, speakAloud, stopSpeaking, unlockSpeech } from "./speech";
 import type { Effort } from "./tutor/prompt";
 import * as folder from "./folder";
 import { ARTEFACT } from "./platform";
@@ -93,17 +93,22 @@ export interface Settings {
   googleClientId: string;
   /** Läs upp nya handledartips direkt. Högtalarknappen i bubblan fungerar alltid. */
   readAloud: boolean;
+  /** Rösten som läser upp, "" = automatiskt. */
+  voice: string;
 }
 
 function loadSettings(): Settings {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
     const effort: Effort = ["low", "medium", "high"].includes(s.effort) ? s.effort : "low";
-    return { apiKey: s.apiKey ?? "", effort, googleClientId: s.googleClientId ?? "", readAloud: s.readAloud === true };
+    return { apiKey: s.apiKey ?? "", effort, googleClientId: s.googleClientId ?? "", readAloud: s.readAloud === true, voice: typeof s.voice === "string" ? s.voice : "" };
   } catch {
-    return { apiKey: "", effort: "low", googleClientId: "", readAloud: false };
+    return { apiKey: "", effort: "low", googleClientId: "", readAloud: false, voice: "" };
   }
 }
+
+const initialSettings = loadSettings();
+preferVoice(initialSettings.voice);
 
 export type TutorStatus = { kind: "idle" } | { kind: "thinking"; doing?: "write" | "describe" } | { kind: "error"; message: string };
 
@@ -326,7 +331,7 @@ export const useStore = create<State>()((set, get) => ({
   selectedId: null,
   activePage: 0,
   tutor: { kind: "idle" },
-  settings: loadSettings(),
+  settings: initialSettings,
   settingsOpen: false,
   helpOpen: false,
   explainBusy: false,
@@ -751,6 +756,7 @@ export const useStore = create<State>()((set, get) => ({
     } catch {
       /* artefakten kan sakna localStorage: inställningen gäller tills sidan laddas om */
     }
+    preferVoice(settings.voice);
     set({ settings, settingsOpen: false });
   },
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
@@ -759,8 +765,11 @@ export const useStore = create<State>()((set, get) => ({
     const nb = get().notebook;
     if (!nb) return;
     set({ pie: null, selection: null, selectedId: null });
-    prepareVoice();
-    usePlayer.getState().open(Math.min(pageIndex ?? get().activePage, nb.pages.length - 1));
+    const i = Math.min(pageIndex ?? get().activePage, nb.pages.length - 1);
+    usePlayer.getState().open(i);
+    const page = nb.pages[i];
+    const phrases = activePhrases(page);
+    if (phrases.length && usePlayer.getState().voice) speakInClick(schedule(page, resolve(page), phrases), 0);
   },
   closeExplain: () => usePlayer.getState().close(),
   setExplain(pageIndex, explain) {

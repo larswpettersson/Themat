@@ -109,10 +109,11 @@ export const spoken = (page: Page) => page.evaluate(() => (window as unknown as 
 
 /**
  * Låtsas-mikrofon och låtsas-röst. window.hear(text, klar) är det som sägs;
- * det som läses upp hamnar i window.said och tar 150 ms.
+ * det som läses upp hamnar i window.said och tar 150 ms. iphone: bara tal som
+ * börjar i ett tryck hörs. silent: rösten kommer aldrig igång.
  */
-export async function fakeVoice(page: Page) {
-  await page.addInitScript(() => {
+export async function fakeVoice(page: Page, kind: "normal" | "iphone" | "silent" = "normal") {
+  await page.addInitScript((kind) => {
     const w = window as unknown as Record<string, unknown>;
     let current: { finals: string[]; onresult?: (e: unknown) => void; onend?: () => void } | null = null;
     const listenTo = (r: typeof current) => (current = r);
@@ -138,27 +139,45 @@ export async function fakeVoice(page: Page) {
     w.said = said;
     w.SpeechSynthesisUtterance = class {
       text: string;
+      onstart?: () => void;
       onend?: () => void;
       constructor(text: string) {
         this.text = text;
       }
     };
     let timer = 0;
+    let unlocked = false;
+    let cancelled = -1000;
     Object.defineProperty(window, "speechSynthesis", {
       configurable: true,
       value: {
-        cancel: () => clearTimeout(timer),
-        speak: (u: { text: string; onend?: () => void }) => {
-          if (!u.text) return;
+        speaking: false,
+        cancel() {
+          clearTimeout(timer);
+          this.speaking = false;
+          cancelled = performance.now();
+        },
+        speak(u: { text: string; onstart?: () => void; onend?: () => void }) {
+          if (!u.text || kind === "silent") return;
+          // iPhone: det första talet måste börja i ett tryck, och inget hörs direkt efter cancel().
+          if (kind === "iphone") {
+            if (window.event?.type === "click") unlocked = performance.now() - cancelled > 50;
+            if (!unlocked || performance.now() - cancelled < 50) return;
+          }
           said.push(u.text);
-          timer = window.setTimeout(() => u.onend?.(), 150);
+          this.speaking = true;
+          u.onstart?.();
+          timer = window.setTimeout(() => {
+            this.speaking = false;
+            u.onend?.();
+          }, 150);
         },
         getVoices: () => [{ lang: "sv-SE", localService: true, default: true, name: "Alma", voiceURI: "a" }],
         addEventListener: () => undefined,
         removeEventListener: () => undefined,
       },
     });
-  });
+  }, kind);
   await page.reload();
   await expect(page.getByTestId("page")).not.toHaveCount(0);
 }

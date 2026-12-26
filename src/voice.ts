@@ -1,4 +1,16 @@
-import { canSpeak, canSpeakAloud, listenOn, onVoicesChanged, speakAloud, stopSpeaking, unlockSpeech, type Listening } from "./speech";
+import {
+  browserVoices,
+  canSpeak,
+  canSpeakAloud,
+  listenOn,
+  onVoicesChanged,
+  speakAloud,
+  stopSpeaking,
+  unlockSpeech,
+  type Listening,
+  type SpeechResult,
+  type VoiceChoice,
+} from "./speech";
 
 /*
  * Rösten i explanogrammet: diktering in och uppläsning ut. Här används
@@ -21,12 +33,15 @@ export const startDictation = (h: DictationHandlers): Listening | null => listen
 
 export const canNarrate = (): boolean => canSpeakAloud();
 
-/** Läs upp. true = klart, false = gick inte. */
-export function say(text: string, rate: number): Promise<boolean> {
+/** Läs upp. onStart: när rösten hörs. voice: en annan röst än den valda. Börja i ett klick, se speaker.ts. */
+export function say(text: string, rate: number, onStart?: () => void, voice?: string): Promise<SpeechResult> {
   return new Promise((resolve) => {
-    if (!speakAloud(text, { rate, onEnd: resolve })) resolve(false);
+    if (!speakAloud(text, { rate, voice, onStart, onEnd: resolve })) resolve("failed");
   });
 }
+
+/** Rösterna som går att välja i inställningarna. */
+export const voiceChoices = (): VoiceChoice[] => browserVoices();
 
 export const hush = stopSpeaking;
 /** Anropas direkt i ett klick, så att uppläsningen får starta senare. */

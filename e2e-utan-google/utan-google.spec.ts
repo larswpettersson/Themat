@@ -4,11 +4,11 @@ import { checkCalmToolbar, checkHelpCoversAll, fakeSpeech, menuItem, moreItems, 
 // Webbappen utan Google: inga Google-knappar eller -inställningar, och blocken
 // sparas i en egen databas i webbläsaren.
 
-async function draw(page: Page) {
+async function draw(page: Page, dy = 0) {
   const box = (await page.getByTestId("page").first().boundingBox())!;
-  await page.mouse.move(box.x + 100, box.y + 120);
+  await page.mouse.move(box.x + 100, box.y + 120 + dy);
   await page.mouse.down();
-  for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + 100 + i * 25, box.y + 120 + i * 2);
+  for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + 100 + i * 25, box.y + 120 + dy + i * 2);
   await page.mouse.up();
 }
 
@@ -125,16 +125,28 @@ test("K-EXPL-08: ingen mikrofon, men beskrivningen går att skriva medan det mar
   await page.reload();
   await expect(page.getByTestId("page")).toHaveCount(1);
   await draw(page);
+  await draw(page, 250);
   await page.getByRole("button", { name: "Spela upp" }).click();
   const player = page.getByRole("region", { name: "Spela upp" });
   await expect(player.getByRole("button", { name: "Spela in" })).toHaveCount(0);
   await page.keyboard.press("Control+a");
   await player.getByRole("button", { name: "Berätta" }).click();
-  await page.getByTestId("recorder").getByRole("textbox", { name: "Beskrivning" }).fill("Det här är linjen. Den lutar nedåt.");
-  await player.getByRole("button", { name: "Klar med inspelningen" }).click();
-  const phrases = page.getByRole("complementary", { name: "Ordningen" }).getByRole("textbox", { name: "Beskrivning" });
+  const box = page.getByTestId("recorder");
+  const field = box.getByRole("textbox", { name: "Beskrivning" });
+  await field.fill("Det här är linjen. Den lutar nedåt.");
+  // Andra raden: fältet töms men behåller markören.
+  await box.getByRole("button", { name: "Nästa" }).click();
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+  await field.fill("Här är nästa linje.");
+  await box.getByRole("button", { name: "Klar" }).click();
+  const panel = page.getByRole("complementary", { name: "Ordningen" });
+  const phrases = panel.getByRole("textbox", { name: "Beskrivning" });
   await expect(phrases).toHaveCount(2);
   await expect(phrases.nth(0)).toHaveValue("Det här är linjen.");
+  await panel.getByRole("button", { name: "Steg 2" }).click();
+  await expect(phrases).toHaveValue("Här är nästa linje.");
+  await panel.getByRole("button", { name: "Steg 1" }).click();
   // Frågerutan i ordningen heter något annat; undertexten syns i uppspelningen.
   await player.getByRole("button", { name: "Spela", exact: true }).click();
   await expect(page.getByTestId("explain-subtitle")).toHaveText("Det här är linjen.");

@@ -1,7 +1,7 @@
 import { describe as suite, expect, it } from "vitest";
 import type { Page, StrokeEl } from "../types";
 import { phrasesFromReply } from "./describePrompt";
-import { activePhrases, describe, linkPhrases, timedSentences, withoutOrder } from "./narration";
+import { activePhrases, describe, linkPhrases, partAt, rowsOf, timedSentences, withoutOrder } from "./narration";
 import { Narrator } from "./narrator";
 import { cueAt, hideSteps, phraseMs, resolve, schedule } from "./order";
 
@@ -62,6 +62,32 @@ suite("beskrivning: fraser och drag (K-EXPL-05, K-EXPL-06)", () => {
       { text: "Ett", ids: ["a", "b"] },
       { text: "Två", ids: ["b"] },
     ]);
+  });
+});
+
+suite("inspelning en rad i taget (K-EXPL-05, K-EXPL-08)", () => {
+  const box = (id: string, x: number, y: number, w: number, h: number): StrokeEl => ({ ...s(id, y, x + y * 100), bbox: { x, y, w, h } });
+
+  it("raderna: ringar, prickar och nederslingor hör till sin rad", () => {
+    // Tre rader med 38 px mellan, 26 px höga tecken.
+    const row = (n: number) => [
+      box(`stor${n}`, 100, 100 + n * 38, 15, 26),
+      box(`g${n}`, 120, 111 + n * 38, 12, 24),
+      box(`a${n}`, 140, 111 + n * 38, 12, 15),
+      box(`ring${n}`, 143, 100 + n * 38, 5, 5),
+      box(`punkt${n}`, 160, 124 + n * 38, 2, 2),
+      box(`minus${n}`, 170, 113 + n * 38, 12, 1),
+    ];
+    const elements = [row(0), row(1), row(2)].flat();
+    const rows = rowsOf({ id: "p", elements }, elements.map((e) => e.id));
+    expect(rows.map((r) => [...r].sort())).toEqual([0, 1, 2].map((n) => row(n).map((e) => e.id).sort()));
+    expect(rowsOf({ id: "p", elements }, ["g1", "ring1"])).toHaveLength(1);
+    expect(rowsOf({ id: "p", elements }, [])).toEqual([]);
+  });
+
+  it("en fras hör till delen där den började, även om Nästa trycks mitt i den", () => {
+    const starts = [{ part: 0, at: 1000 }, { part: 1, at: 5000 }];
+    expect([500, 1500, 4900, 5100].map((at) => partAt(starts, at))).toEqual([0, 0, 0, 1]);
   });
 });
 

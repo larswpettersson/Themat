@@ -3,7 +3,18 @@
 // då skriver man eller använder tangentbordets diktering, och webbläsarens röst läser.
 
 import type { DictationHandlers } from "../../src/voice";
-import { canSpeakAloud, onVoicesChanged, speakAloud, stopSpeaking, unlockSpeech, type Listening } from "../../src/speech";
+import {
+  browserVoices,
+  canSpeakAloud,
+  onVoicesChanged,
+  preferredVoice,
+  speakAloud,
+  stopSpeaking,
+  unlockSpeech,
+  type Listening,
+  type SpeechResult,
+  type VoiceChoice,
+} from "../../src/speech";
 import { cap, errorCode, type Dictation, type Tts } from "./claude";
 
 let dictation: Dictation | null = null;
@@ -70,21 +81,30 @@ export function startDictation(h: DictationHandlers): Listening | null {
 
 export const canNarrate = (): boolean => !muted && (tts !== null || canSpeakAloud());
 
-export async function say(text: string, rate: number): Promise<boolean> {
-  if (muted) return false;
-  if (tts) {
+const CLAUDE = "claude";
+/** Claudes röst, om den finns och ingen annan är vald. */
+const withClaude = (id: string): Tts | null => (id === "" || id === CLAUDE ? tts : null);
+
+export const voiceChoices = (): VoiceChoice[] => [...(tts ? [{ id: CLAUDE, name: "Claudes röst" }] : []), ...browserVoices()];
+
+export async function say(text: string, rate: number, onStart?: () => void, voice?: string): Promise<SpeechResult> {
+  if (muted) return "stopped";
+  const claude = withClaude(voice ?? preferredVoice());
+  if (claude) {
     try {
-      await tts.speak(text.slice(0, 2000), { language: "sv", rate: Math.min(1.5, rate) });
-      return true;
+      await claude.speak(text.slice(0, 2000), { language: "sv", rate: Math.min(1.5, rate) });
+      onStart?.();
+      return "ok";
     } catch (e) {
       const code = errorCode(e);
       if (code === "not_granted") muted = true;
-      if (code !== "unavailable" && code !== "upstream_error") return false;
+      if (code !== "unavailable" && code !== "upstream_error") return "stopped";
       tts = null;
+      changed();
     }
   }
   return new Promise((resolve) => {
-    if (!speakAloud(text, { rate, onEnd: resolve })) resolve(false);
+    if (!speakAloud(text, { rate, voice, onStart, onEnd: resolve })) resolve("failed");
   });
 }
 
@@ -94,7 +114,7 @@ export function hush(): void {
 }
 
 export const prepareVoice = (): void => {
-  if (!tts) unlockSpeech();
+  if (!withClaude(preferredVoice())) unlockSpeech();
 };
 
 export function onVoiceChange(f: () => void): () => void {

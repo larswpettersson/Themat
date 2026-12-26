@@ -15,6 +15,11 @@ export class Narrator {
     this.say = say;
   }
 
+  /** Något läses upp just nu. */
+  get speaking(): boolean {
+    return this.state === "speaking";
+  }
+
   /** Efter paus eller hopp: frasen som pågår läses om från början. */
   reset() {
     this.cue = -1;

@@ -1,4 +1,4 @@
-import type { Explain, ExplainStep, Page, Phrase } from "../types";
+import type { Explain, ExplainStep, Page, Phrase, StrokeEl } from "../types";
 import { hiddenIds, pageStrokes, resolve, timeOrder } from "./order";
 
 /*
@@ -79,4 +79,37 @@ export function timedSentences(text: string, samples: { len: number; at: number 
     if (sentence) out.push({ text: sentence, from: when(m.index + 1), to: when(m.index + m[0].trimEnd().length) });
   }
   return out;
+}
+
+/** Delen som visades vid en viss tid. starts: när varje del började visas, sorterad. */
+export const partAt = (starts: { part: number; at: number }[], at: number): number =>
+  (starts.findLast((s) => s.at <= at) ?? starts[0])?.part ?? 0;
+
+/**
+ * Dela det markerade i handskrivna rader, i den ordning de spelas upp. De höga
+ * tecknen bildar raderna. Små drag (prickar, ringar, streck) hör till närmaste rad.
+ */
+export function rowsOf(page: Page, ids: string[]): string[][] {
+  const picked = new Set(ids);
+  const order = resolve(page).flatMap((s) => s.ids).filter((id) => picked.has(id));
+  const place = new Map(order.map((id, i) => [id, i]));
+  const strokes = pageStrokes(page).filter((s) => place.has(s.id));
+  if (!strokes.length) return [];
+  const heights = strokes.map((s) => s.bbox.h).sort((a, b) => a - b);
+  const tall = 0.6 * heights[Math.floor(heights.length * 0.75)];
+  const mid = (s: StrokeEl) => s.bbox.y + s.bbox.h / 2;
+  // Raden går från sitt översta tecken: en nederslinga (g, y) drar inte ned den till nästa rad.
+  const rows: { top: number; bottom: number; ids: string[] }[] = [];
+  for (const s of strokes.filter((x) => x.bbox.h >= tall).sort((a, b) => mid(a) - mid(b))) {
+    const row = rows.at(-1);
+    if (row && mid(s) <= row.bottom) row.ids.push(s.id);
+    else rows.push({ top: s.bbox.y, bottom: s.bbox.y + s.bbox.h, ids: [s.id] });
+  }
+  const gap = (r: { top: number; bottom: number }, s: StrokeEl) => Math.max(r.top - mid(s), mid(s) - r.bottom, 0);
+  for (const s of strokes.filter((x) => x.bbox.h < tall)) {
+    rows.reduce((a, b) => (gap(b, s) < gap(a, s) ? b : a)).ids.push(s.id);
+  }
+  return rows
+    .map((r) => r.ids.sort((a, b) => place.get(a)! - place.get(b)!))
+    .sort((a, b) => place.get(a[0])! - place.get(b[0])!);
 }

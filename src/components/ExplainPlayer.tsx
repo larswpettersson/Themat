@@ -20,14 +20,15 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { activePhrases, stepOfPhrase, withNarration, withoutOrder } from "../explain/narration";
 import { Narrator } from "../explain/narrator";
+import { narrate, rateOf, silence, speakInClick } from "../explain/speaker";
 import { cueAt, currentStep, resolve, schedule } from "../explain/order";
-import { usePlayer } from "../explain/player";
+import { playUntil, usePlayer } from "../explain/player";
 import { useRecorder } from "../explain/recorder";
 import { unionBox } from "../geometry";
 import { boxOf } from "../selection";
 import { useStore } from "../store";
 import type { ExplainStep, Page, Phrase } from "../types";
-import { canNarrate, dictationMode, hush, onVoiceChange, prepareVoice, say } from "../voice";
+import { canNarrate, dictationMode, onVoiceChange } from "../voice";
 import { showBox } from "../zoom";
 
 /**
@@ -45,7 +46,7 @@ export function ExplainPlayer() {
 
 function Player({ index, page }: { index: number; page: Page }) {
   const { close, play, pause, seek } = usePlayer.getState();
-  const { t, playing, showing, speed, panel, selected, only, voice } = usePlayer();
+  const { t, playing, showing, speed, panel, selected, parts, part, voice, voiceFailed, attempt } = usePlayer();
   const recording = useRecorder((s) => s.on);
   const [, refresh] = useState(0);
   // Mikrofonen och rösterna kan dyka upp en stund efter start.
@@ -53,13 +54,10 @@ function Player({ index, page }: { index: number; page: Page }) {
   const busy = useStore((s) => s.explainBusy);
   const suggest = useStore((s) => s.suggestExplain);
   const steps = useMemo(() => {
-    const all = resolve(page);
-    if (!only) return all;
-    const picked = new Set(only);
-    return all.map((st) => ({ ...st, ids: st.ids.filter((id) => picked.has(id)) })).filter((st) => st.ids.length);
-  }, [page, only]);
+    return parts ? parts.map((ids): ExplainStep => ({ ids })) : resolve(page);
+  }, [page, parts]);
   // Under inspelningen är det hon som talar: då läses och visas inget annat.
-  const phrases = useMemo(() => (only ? [] : activePhrases(page)), [page, only]);
+  const phrases = useMemo(() => (parts ? [] : activePhrases(page)), [page, parts]);
   const tl = useMemo(() => schedule(page, steps, phrases), [page, steps, phrases]);
   const narrated = phrases.length > 0;
 
@@ -69,19 +67,20 @@ function Player({ index, page }: { index: number; page: Page }) {
 
   useEffect(() => {
     if (!playing) return;
-    const narrator = new Narrator(say);
+    const narrator = new Narrator(narrate);
     let last = performance.now();
     let raf = 0;
     const tick = (now: number) => {
       const s = usePlayer.getState();
-      const next = narrator.step(s.tl, s.t, (now - last) * s.speed, {
-        voice: s.voice && !useRecorder.getState().on && canNarrate(),
-        rate: s.speed === 1 ? 1 : 1.5,
+      const next = narrator.step(s.tl, s.t, (now - last) * (s.parts ? 1 : s.speed), {
+        voice: s.voice && !s.voiceFailed && !useRecorder.getState().on && canNarrate(),
+        rate: rateOf(s.speed),
         now,
       });
       last = now;
-      if (next >= s.tl.total) {
-        usePlayer.setState({ t: next, playing: false });
+      const until = playUntil(s);
+      if (next >= until) {
+        usePlayer.setState({ t: until, playing: false });
         return;
       }
       usePlayer.setState({ t: next });
@@ -90,10 +89,10 @@ function Player({ index, page }: { index: number; page: Page }) {
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
-      if (narrated) hush();
+      if (narrator.speaking) silence();
     };
     // Rösten av eller på: börja om med frasen som pågår.
-  }, [playing, voice, narrated]);
+  }, [playing, voice, attempt]);
 
   // Stängs spelaren mitt i en inspelning sparas det som hann sägas.
   useEffect(() => () => useRecorder.getState().stop(), []);
@@ -122,11 +121,27 @@ function Player({ index, page }: { index: number; page: Page }) {
   const cue = showing && narrated ? cueAt(tl, t) : undefined;
   const togglePlay = () => {
     if (playing) return pause();
-    if (narrated && voice) prepareVoice();
-    useStore.getState().clearSelection();
-    if (selected !== null) play(tl.stepStarts[step] ?? 0);
-    else play(t >= tl.total ? 0 : t);
+    const store = useStore.getState();
+    store.clearSelection();
+    if (store.notice?.kind === "info") store.setNotice(null);
+    // Telefon: ordningen täcker nästan hela sidan, så den stängs när man lyssnar.
+    if (window.innerWidth <= 600) usePlayer.setState({ panel: false });
+    const from = selected !== null ? (tl.stepStarts[step] ?? 0) : t >= tl.total ? 0 : t;
+    if (narrated && voice) speakInClick(tl, from);
+    play(from);
   };
+
+  const toggleVoice = () => {
+    if (voice && !voiceFailed) return usePlayer.setState({ voice: false });
+    // Försök igen från början av frasen, direkt i trycket.
+    if (voiceFailed || playing) {
+      const from = cueAt(tl, t)?.start ?? t;
+      speakInClick(tl, from);
+      usePlayer.setState({ t: from, playing: true, showing: true, selected: null, attempt: attempt + 1 });
+    }
+    usePlayer.setState({ voice: true });
+  };
+  const voiceLabel = voiceFailed ? "Försök med rösten igen" : voice ? "Stäng av rösten" : "Sätt på rösten";
 
   return (
     <>
@@ -135,16 +150,20 @@ function Player({ index, page }: { index: number; page: Page }) {
       {cue && !recording && (
         <p className="explain-subtitle no-print" data-testid="explain-subtitle">
           {cue.text}
+          {voiceFailed && (
+            <small role="alert">Rösten hörs inte. Kontrollera ljudlöst läge och volymen, och tryck på högtalaren.</small>
+          )}
         </p>
       )}
       <div className="explain-bar no-print" role="region" aria-label="Spela upp" data-ended={atEnd}>
-        <button className="icon" aria-label={playing ? "Pausa" : "Spela"} onClick={togglePlay}>
+        <button className="icon" aria-label={playing ? "Pausa" : "Spela"} disabled={recording} onClick={togglePlay}>
           {playing ? <Pause size={20} aria-hidden /> : atEnd ? <RotateCcw size={20} aria-hidden /> : <Play size={20} aria-hidden />}
         </button>
         <div className="explain-timeline">
           <input
             type="range"
             aria-label="Tidslinje"
+            disabled={recording}
             min={0}
             max={Math.max(1, Math.round(tl.total))}
             value={Math.round(t)}
@@ -160,7 +179,7 @@ function Player({ index, page }: { index: number; page: Page }) {
           </div>
         </div>
         <span className="explain-title" data-testid="explain-title">
-          {steps.length ? (steps[step]?.title ?? `Steg ${step + 1} av ${steps.length}`) : "Inget att spela"}
+          {parts ? `Del ${part + 1} av ${parts.length}` : steps.length ? (steps[step]?.title ?? `Steg ${step + 1} av ${steps.length}`) : "Inget att spela"}
         </span>
         <button
           className={`icon explain-rec${recording ? " active" : ""}`}
@@ -169,8 +188,8 @@ function Player({ index, page }: { index: number; page: Page }) {
             recording
               ? "Klar: spara beskrivningen"
               : dictationMode() === "speech"
-                ? "Berätta om det markerade, eller medan du ritar"
-                : "Skriv en beskrivning av det markerade, eller medan du ritar"
+                ? "Berätta om det markerade"
+                : "Beskriv det markerade"
           }
           onClick={() => (recording ? useRecorder.getState().stop() : useRecorder.getState().start(index))}
         >
@@ -178,20 +197,18 @@ function Player({ index, page }: { index: number; page: Page }) {
         </button>
         <button
           className="icon"
-          aria-label={voice ? "Stäng av rösten" : "Sätt på rösten"}
-          data-tip={voice ? "Stäng av rösten" : "Läs upp beskrivningen"}
-          disabled={!narrated || !canNarrate()}
-          onClick={() => {
-            if (!voice) prepareVoice();
-            usePlayer.setState({ voice: !voice });
-          }}
+          aria-label={voiceLabel}
+          data-tip={voiceLabel}
+          disabled={recording || !narrated || !canNarrate()}
+          onClick={toggleVoice}
         >
-          {voice ? <Volume2 size={20} aria-hidden /> : <VolumeX size={20} aria-hidden />}
+          {voice && !voiceFailed ? <Volume2 size={20} aria-hidden /> : <VolumeX size={20} aria-hidden />}
         </button>
         <button
           className="explain-speed"
           aria-label="Hastighet"
           data-tip="Hastighet"
+          disabled={recording}
           onClick={() => usePlayer.setState({ speed: speed === 1 ? 2 : 1 })}
         >
           {speed}×
@@ -501,27 +518,57 @@ function PhraseEditor({
 
 /** Det som hörs, eller ett fält att skriva i där det inte finns någon mikrofon. */
 function RecorderBox() {
-  const { mode, text, count, message, type } = useRecorder();
-  const only = usePlayer((s) => s.only);
-  const hint = only ? "Berätta om det som spelas upp." : "Rita och berätta samtidigt.";
+  const { mode, text, count, message, type, next } = useRecorder();
+  const { parts, part, playing } = usePlayer();
+  const hint = parts ? "Berätta om det som ritas, i din egen takt." : "Rita och berätta samtidigt.";
+  const box = useRef<HTMLDivElement>(null);
+  // Smal skärm: skrivfältet ligger under verktygsraden, som kan ha flera rader.
+  useLayoutEffect(() => {
+    const bottom = document.querySelector(".toolbar")?.getBoundingClientRect().bottom ?? 0;
+    box.current?.style.setProperty("--toolbar", `${Math.max(0, bottom)}px`);
+  }, [mode]);
+  const last = !parts || part >= parts.length - 1;
+  // Fältet behåller markören (och tangentbordet) när man trycker på en knapp.
+  const keep = (e: React.PointerEvent | React.MouseEvent) => e.preventDefault();
   return (
-    <div className="explain-recorder no-print" role="status" data-testid="recorder">
+    <div ref={box} className={`explain-recorder no-print${mode === "type" ? " typing" : ""}`} role="status" data-testid="recorder">
       {message && <p className="selbar-error">{message}</p>}
       {mode === "speech" ? (
         <p>
-          <span className="rec-dot" aria-hidden /> {text || (count ? `${count} ${count === 1 ? "fras" : "fraser"}. Fortsätt, eller tryck på ■.` : `Lyssnar… ${hint}`)}
+          <span className="rec-dot" aria-hidden /> {text || (count ? `${count} ${count === 1 ? "fras" : "fraser"} hittills. Fortsätt berätta.` : `Lyssnar… ${hint}`)}
         </p>
       ) : (
         <textarea
           aria-label="Beskrivning"
           rows={2}
-          autoFocus={!!only}
+          autoFocus={!!parts}
           value={text}
           placeholder={`${hint} Skriv här, eller använd mikrofonen på tangentbordet.`}
           onChange={(e) => type(e.target.value)}
           onKeyDown={(e) => e.stopPropagation()}
         />
       )}
+      <div className="explain-part">
+        {parts && (
+          <>
+            <span>
+              Del {part + 1} av {parts.length}
+            </span>
+            <button type="button" disabled={playing} onPointerDown={keep} onMouseDown={keep} onClick={() => usePlayer.getState().playPart(part)}>
+              Rita om
+            </button>
+          </>
+        )}
+        {last ? (
+          <button type="button" className="primary" onPointerDown={keep} onMouseDown={keep} onClick={() => useRecorder.getState().stop()}>
+            Klar
+          </button>
+        ) : (
+          <button type="button" className="primary" onPointerDown={keep} onMouseDown={keep} onClick={next}>
+            Nästa
+          </button>
+        )}
+      </div>
     </div>
   );
 }

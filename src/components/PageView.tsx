@@ -1,10 +1,11 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Volume2 } from "lucide-react";
 import { markupPath } from "../hints/markup";
 import { canSpeakAloud, onVoicesChanged, speakAloud } from "../speech";
 import { bubbleBox, bubbleTail, leaderLine, speakButtonCenter } from "../hints/bubble";
+import { unionBox } from "../geometry";
 import { strokePath } from "../ink";
-import { visiblePoints } from "../explain/order";
+import { cueAt, visiblePoints } from "../explain/order";
 import { usePlayer } from "../explain/player";
 import { useStore } from "../store";
 import {
@@ -66,8 +67,18 @@ const StrokeLayer = memo(function StrokeLayer({ elements }: { elements: El[] }) 
 function PlaybackLayer() {
   const tl = usePlayer((s) => s.tl);
   const t = usePlayer((s) => s.t);
+  const about = usePlayer((s) => s.parts?.[s.part]) ?? cueAt(tl, t)?.ids;
+  // Det som beskrivningen handlar om just nu.
+  const box = useMemo(() => {
+    const ids = new Set(about);
+    const boxes = tl.items.flatMap((it) => (ids.has(it.stroke.id) ? [it.stroke.bbox] : []));
+    return boxes.length ? boxes.reduce(unionBox) : null;
+  }, [tl, about]);
   return (
     <g data-testid="explain-page">
+      {box && (
+        <rect data-testid="explain-about" x={box.x - 10} y={box.y - 10} width={box.w + 20} height={box.h + 20} rx={10} fill="rgb(250 204 21 / 0.18)" />
+      )}
       {tl.items.map((it) => {
         const n = visiblePoints(it, t);
         return n === 0 ? null : <PlayedStroke key={it.stroke.id} stroke={it.stroke} n={Math.min(n, it.stroke.points.length)} />;

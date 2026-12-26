@@ -2,14 +2,16 @@ import { create } from "zustand";
 import { useStore } from "../store";
 import type { Listening } from "../speech";
 import { dictationMode, hush, startDictation } from "../voice";
-import { describe, linkPhrases, timedSentences, type TimedPhrase } from "./narration";
-import { pageStrokes, resolve, schedule } from "./order";
+import type { Phrase } from "../types";
+import { describe, linkPhrases, partAt, rowsOf, timedSentences, type TimedPhrase } from "./narration";
+import { currentStep, pageStrokes, resolve, schedule } from "./order";
 import { usePlayer } from "./player";
 
 /*
- * Inspelning av en beskrivning. Med något markerat spelas det upp som stöd, och
- * fraserna kopplas till dragen som visas. Utan markering kopplas de till det som
- * ritas under tiden. Bara texten sparas, aldrig ljudet.
+ * Inspelning av en beskrivning. Med något markerat ritas det en rad i taget, och
+ * uppspelningen väntar tills man går vidare: allt som sägs hör till raden som
+ * visas. Utan markering kopplas orden till det som ritas under tiden, eller
+ * annars till steget som visades. Bara texten sparas, aldrig ljudet.
  */
 
 interface RecorderState {
@@ -23,6 +25,8 @@ interface RecorderState {
   /** Anropas direkt i klicket. */
   start(pageIndex: number): void;
   type(text: string): void;
+  /** Nästa del av det markerade. */
+  next(): void;
   stop(): void;
 }
 
@@ -33,15 +37,19 @@ interface Session {
   pageIndex: number;
   pageId: string;
   startedAt: number;
-  /** Det markerade, eller null när man ritar under tiden. */
-  only: string[] | null;
-  shown: { id: string; at: number }[];
+  /** Raderna i det markerade, eller null när man ritar under tiden. */
+  parts: string[][] | null;
+  /** När varje del började visas. */
+  starts: { part: number; at: number }[];
+  /** Det som skrivits om varje del. */
+  typed: string[];
+  /** Steget som visades när inspelningen började. */
+  fallback: string[];
   phrases: TimedPhrase[];
   samples: { len: number; at: number }[];
   from: number | null;
   lastHeard: number;
   listening: Listening | null;
-  off: () => void;
 }
 let session: Session | null = null;
 
@@ -50,35 +58,42 @@ export const useRecorder = create<RecorderState>()((set, get) => {
     const s = session;
     if (!s) return;
     session = null;
-    s.off();
     const typed = get().text;
-    const phrases =
-      get().mode === "type"
-        ? timedSentences(typed, s.samples)
-        : typed.trim()
+    const byHand = get().mode === "type";
+    const phrases = byHand
+      ? timedSentences(typed, s.samples)
+      : typed.trim()
           ? [...s.phrases, { text: typed, from: s.from ?? s.lastHeard, to: s.lastHeard }] // sista frasen hann inte bli klar
           : s.phrases;
     set({ on: false, text: "", count: 0, message: null });
-    usePlayer.setState({ only: null });
+    usePlayer.setState({ parts: null });
     usePlayer.getState().edit();
 
     const store = useStore.getState();
     const page = store.notebook?.pages[s.pageIndex];
     if (!page || page.id !== s.pageId) return;
     const strokes = pageStrokes(page);
-    const alive = new Set(strokes.map((e) => e.id));
     const drawn = strokes.filter((e) => e.meta.author === "student" && (e.t0 ?? e.meta.createdAt) >= s.startedAt);
-    const shown = [...s.shown.filter((x) => alive.has(x.id)), ...drawn.map((e) => ({ id: e.id, at: e.t0 ?? e.meta.createdAt }))];
-    if (!phrases.length) return;
-    if (!shown.length) {
-      useStore.setState({
-        notice: { kind: "error", message: "Beskrivningen har inget att höra ihop med. Markera något först, eller rita medan du berättar." },
+    let linked: Phrase[];
+    if (s.parts) {
+      const alive = new Set(strokes.map((e) => e.id));
+      if (byHand) s.typed[partAt(s.starts, Date.now())] = typed;
+      const said = byHand
+        ? s.typed.flatMap((text, part) => timedSentences(text ?? "", []).map((x) => ({ text: x.text, part })))
+        : phrases.map((x) => ({ text: x.text.trim(), part: partAt(s.starts, x.from) }));
+      linked = said.flatMap((x) => {
+        const ids = s.parts![x.part].filter((id) => alive.has(id));
+        return ids.length ? [{ text: x.text, ids }] : [];
       });
+    } else if (drawn.length) linked = linkPhrases(phrases, drawn.map((e) => ({ id: e.id, at: e.t0 ?? e.meta.createdAt })));
+    else linked = s.fallback.length ? phrases.map((x) => ({ text: x.text.trim(), ids: s.fallback })) : [];
+    if (!linked.length) {
+      if (phrases.length)
+        useStore.setState({ notice: { kind: "error", message: "Det finns inget på sidan att beskriva än. Skriv något först." } });
       return;
     }
-    const linked = linkPhrases(phrases, shown);
-    const explain = describe(page, s.only ?? shown.map((x) => x.id), linked);
-    if (!s.only) {
+    const explain = describe(page, linked.flatMap((x) => x.ids), linked);
+    if (!s.parts && drawn.length) {
       // Det som ritades under inspelningen blir ett eget steg.
       const fresh = new Set(drawn.map((e) => e.id));
       explain.steps = [
@@ -88,6 +103,8 @@ export const useRecorder = create<RecorderState>()((set, get) => {
     }
     store.setExplain(s.pageIndex, explain);
     usePlayer.getState().review(linked[0].ids[0]);
+    const what = s.parts ? "det markerade" : drawn.length ? "det du ritade" : "steget som visades";
+    useStore.setState({ notice: { kind: "info", message: `Beskrivningen är kopplad till ${what}. Tryck på ▶ för att lyssna.` } });
   };
 
   return {
@@ -103,20 +120,23 @@ export const useRecorder = create<RecorderState>()((set, get) => {
       if (session || !page) return;
       const alive = new Set(pageStrokes(page).map((e) => e.id));
       const picked = store.selection?.pageIndex === pageIndex ? store.selection.ids.filter((id) => alive.has(id)) : [];
-      const only = picked.length ? picked : null;
+      const parts = picked.length ? rowsOf(page, picked) : null;
+      const p = usePlayer.getState();
+      const steps = resolve(page);
       hush();
       const s: Session = {
         pageIndex,
         pageId: page.id,
         startedAt: Date.now(),
-        only,
-        shown: [],
+        parts,
+        starts: [{ part: 0, at: Date.now() }],
+        typed: [],
+        fallback: steps[currentStep(p, steps)]?.ids ?? [],
         phrases: [],
         samples: [],
         from: null,
         lastHeard: 0,
         listening: null,
-        off: () => undefined,
       };
       session = s;
       const mode = dictationMode();
@@ -148,26 +168,26 @@ export const useRecorder = create<RecorderState>()((set, get) => {
         if (!s.listening) set({ mode: "type" });
       }
 
-      if (only) {
-        const set_ = new Set(only);
-        const steps = resolve(page)
-          .map((st) => ({ ...st, ids: st.ids.filter((id) => set_.has(id)) }))
-          .filter((st) => st.ids.length);
-        const tl = schedule(page, steps);
-        const log = () => {
-          const p = usePlayer.getState();
-          if (!p.showing) return;
-          for (let i = s.shown.length; i < tl.items.length && tl.items[i].start <= p.t; i++) {
-            s.shown.push({ id: tl.items[i].stroke.id, at: Date.now() });
-          }
-        };
-        s.off = usePlayer.subscribe(log);
-        usePlayer.setState({ only, tl, t: 0, playing: true, showing: true, selected: null, panel: false });
+      if (parts) {
+        const tl = schedule(page, parts.map((ids) => ({ ids })));
+        usePlayer.setState({ parts, part: 0, tl, t: 0, playing: true, showing: true, selected: null, panel: false });
       } else {
         usePlayer.setState({ panel: false, selected: null });
         usePlayer.getState().edit();
         if (store.tool !== "pen") store.setTool("pen");
       }
+    },
+
+    next() {
+      const s = session;
+      const { parts, part } = usePlayer.getState();
+      if (!s || !parts || part + 1 >= parts.length) return;
+      if (get().mode === "type") {
+        s.typed[part] = get().text;
+        set({ text: s.typed[part + 1] ?? "" });
+      }
+      s.starts.push({ part: part + 1, at: Date.now() });
+      usePlayer.getState().playPart(part + 1);
     },
 
     type(text) {
