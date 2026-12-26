@@ -13,7 +13,7 @@ import { cap, errorCode } from "./claude";
 import { EXPLAIN_FORMAT, EXPLAIN_PROMPT, ExplainReplySchema, explainContext } from "../../src/explain/prompt";
 import { stepsFromRegions } from "../../src/explain/order";
 import type { ExplainStep, Phrase } from "../../src/types";
-import { DESCRIBE_FORMAT, DescribeReplySchema, describeContext, describePrompt, phrasesFromReply } from "../../src/explain/describePrompt";
+import { DESCRIBE_FORMAT, DescribeReplySchema, describeContext, describePrompt, phrasesFromReply, type DescribeOptions } from "../../src/explain/describePrompt";
 import { WRITE_FORMAT, WriteReplySchema, writePrompt } from "../../src/handwriting/prompt";
 import { readReply, writeRequest, type Handwriting } from "../../src/handwriting/request";
 
@@ -165,16 +165,16 @@ export async function askHandwriting(
 /** En beskrivning av det markerade till explanogrammet. Här får den även förklara lösningen. */
 export async function askDescription(
   page: Page,
-  opts: { apiKey?: string; lasso: Lasso; instruction?: string; effort?: Effort },
+  opts: { apiKey?: string; lasso: Lasso; effort?: Effort } & DescribeOptions,
 ): Promise<Phrase[]> {
   const sample = await cap("sample");
   if (!sample) throw new TutorError("Förklara finns bara när Themat är öppen i Claude (appen eller claude.ai).");
-  const { main, overview, scale, offset } = await snapshot(page, opts.lasso.areas, BUDGET);
-  const { regions, text } = describeContext(page, opts.lasso, { scale, offset, w: main.w, h: main.h }, opts.instruction);
+  const { main, overview, scale, offset } = await snapshot(page, opts.lasso.areas, BUDGET, opts.lasso.ids);
+  const { regions, text } = describeContext(page, opts.lasso, { scale, offset, w: main.w, h: main.h }, opts);
   if (!regions.length) throw new TutorError("Det finns inget skrivet i det markerade.");
   const pics = overview ? [main, overview] : [main];
   const prompt =
-    `${describePrompt(true)}\n\n---\n\nBild 1 är utsnittet runt det markerade (koordinaterna gäller den).` +
+    `${describePrompt(true)}\n\n---\n\nBild 1 är det markerade, ensamt (koordinaterna gäller den).` +
     `${overview ? " Bild 2 är hela sidan, liten, bara för sammanhanget." : ""}\n\n${text}\n\n${DESCRIBE_FORMAT}`;
   const raw = await sample.json(prompt, {
     images: await Promise.all(pics.map((i) => blobFrom(`data:${i.media};base64,${i.base64}`))),

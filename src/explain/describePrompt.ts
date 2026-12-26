@@ -8,6 +8,11 @@ export function describePrompt(solutions: boolean): string {
 
 Eleven har markerat en del av sidan (orange streckad linje). Regionerna i JSON:en är det markerade, med rutor i bildens pixlar. Skriv fraser som förklarar vad som händer, och ange vilka regioner som ritas medan varje fras läses.
 
+Beskriv bara det markerade:
+- Bilden av det markerade visar det ensamt, utan resten av sidan. Bara det som syns där får beskrivas. Översikten är till för att du ska förstå sammanhanget, inte för att återges.
+- Återberätta inte rader före eller runt om, läs inte upp dem och gå inte händelserna i förväg. En kort koppling är tillåten när den behövs för att förstå, till exempel "nu delar jag båda sidor med tre".
+- Står det under "Redan sagt" vad som berättats om andra delar: upprepa inget av det.
+
 Regler:
 - En till två korta meningar per fras, högst 200 tecken. En fras för varje naturligt steg, och tillsammans ska fraserna täcka alla regioner. Använd varje region i högst en fras.
 - Texten läses upp: skriv matematik med ord ("x i kvadrat", "tre fjärdedelar", "är lika med"). Inga symboler, ingen LaTeX och ingen markdown.
@@ -35,11 +40,19 @@ export type DescribeReply = z.infer<typeof DescribeReplySchema>;
 export const DESCRIBE_FORMAT = `Svara med enbart ett JSON-objekt, utan annan text, i exakt den här formen:
 {"phrases": [{"text": "det som läses upp", "regions": ["r1"]}]}`;
 
+export interface DescribeOptions {
+  instruction?: string;
+  /** Det som redan berättats om andra delar. */
+  told?: string[];
+  /** En enda del: en fras på en till två meningar. */
+  brief?: boolean;
+}
+
 export function describeContext(
   page: Page,
   lasso: Lasso,
   snap: { scale: number; offset: { x: number; y: number }; w: number; h: number },
-  instruction?: string,
+  opts: DescribeOptions = {},
 ): { regions: Region[]; text: string } {
   const regions = regionsOf(page, new Set(lasso.ids));
   const ctx = {
@@ -54,10 +67,13 @@ export function describeContext(
       },
     })),
   };
-  const wish = instruction?.trim();
+  const wish = opts.instruction?.trim();
+  const told = (opts.told ?? []).map((t) => t.trim()).filter(Boolean).join("\n");
   return {
     regions,
-    text: `Det markerade:\n${JSON.stringify(ctx)}${wish ? `\n\nEleven skriver: """${wish.slice(0, 1000)}"""` : ""}`,
+    text: `Det markerade:\n${JSON.stringify(ctx)}${told ? `\n\nRedan sagt om andra delar, upprepa inte: """${told.slice(-2000)}"""` : ""}${
+      opts.brief ? "\n\nDet markerade är en enda del. Svara med en enda fras på en till två korta meningar som täcker alla regioner." : ""
+    }${wish ? `\n\nEleven skriver: """${wish.slice(0, 1000)}"""` : ""}`,
   };
 }
 

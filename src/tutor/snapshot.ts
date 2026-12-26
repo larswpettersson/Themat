@@ -135,6 +135,12 @@ async function render(page: Page, w: number, h: number, scale: number, areas?: A
   return toJpeg(await renderPageCanvas(page, { w, h, scale, grid: false, areas, offset }));
 }
 
+/** Sidan utan annan skrift och utan tips. Uppgiftsbilder är kvar, de kan ligga under det markerade. */
+export function onlyStrokes(page: Page, ids: string[]): Page {
+  const keep = new Set(ids);
+  return { ...page, elements: page.elements.filter((e) => e.type === "image" || keep.has(e.id)) };
+}
+
 /**
  * Hela sidan: en bild i en storlek som API:et inte skalar om, så att
  * koordinaterna stämmer. Med lasso: ett skarpt utsnitt runt det inringade
@@ -146,6 +152,8 @@ export async function snapshot(
   areas?: Area[],
   /** Högsta antal bildtokens. Artefakten använder mindre bilder (Claude-appen skalar ner till ~1,2 MP). */
   budget: { page: number; crop: number } = { page: PAGE_TOKENS, crop: CROP_TOKENS },
+  /** Bara de här dragen ritas i utsnittet, så att raderna runt om inte tas för det markerade. */
+  only?: string[],
 ): Promise<Snapshot> {
   if (!areas?.length) {
     const [w, h] = resizedSize(PAGE_W * 4, PAGE_H * 4, MAX_EDGE, budget.page);
@@ -165,7 +173,7 @@ export async function snapshot(
   const offset = { x: x0, y: y0 };
   const [ow, oh] = resizedSize(PAGE_W, PAGE_H, MAX_EDGE, OVERVIEW_TOKENS);
   const [main, overview] = await Promise.all([
-    render(page, w, h, scale, areas, offset),
+    render(only ? onlyStrokes(page, only) : page, w, h, scale, areas, offset),
     render(page, ow, oh, ow / PAGE_W, areas),
   ]);
   return { main, overview, scale, offset };

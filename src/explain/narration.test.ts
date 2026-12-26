@@ -1,5 +1,6 @@
 import { describe as suite, expect, it } from "vitest";
 import type { Page, StrokeEl } from "../types";
+import { onlyStrokes } from "../tutor/snapshot";
 import { phrasesFromReply } from "./describePrompt";
 import { activePhrases, describe, partAt, tell, withoutOrder } from "./narration";
 import { Narrator } from "./narrator";
@@ -94,5 +95,11 @@ suite("rösten och pennan följs åt (K-EXPL-05)", () => {
       throw new Error("ska inte anropas");
     });
     expect(await run(silent, 0, 200, false)).toBe(tl.total);
+  });
+});
+
+suite("förslag om bara det markerade (K-EXPL-07)", () => {
+  it("utsnittet innehåller inget annat som är skrivet", () => {
+    expect(onlyStrokes(page(), ["b"]).elements.map((e) => e.id)).toEqual(["b"]);
   });
 });

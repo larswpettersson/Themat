@@ -176,7 +176,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-EXPL-04 | Uppspelningen sker på sidan; penna, sudd, lasso och snabbmeny fungerar, och nya drag hamnar i steget man står på | enhet, e2e |
 | K-EXPL-05 | Berätta går igenom stegen ett i taget utan att något behöver markeras: delen ritas i vanlig hastighet, markeras och väntar. Text, Förra och Nästa hör ihop med delen. Klar och lyssna spelar upp allt med undertext och väntar in rösten; rösten går att stänga av | enhet, e2e |
 | K-EXPL-06 | Det som ritas medan man berättar blir en ny del och ett eget steg, även på en tom sida. Fraser går att ändra, koppla om och ta bort, och följer med när ordningen ändras | enhet, e2e |
-| K-EXPL-07 | Förklara ger en beskrivning av det markerade; lösningar bara i artefakten | e2e |
+| K-EXPL-07 | Förklara ger en beskrivning av det markerade; lösningar bara i artefakten. AI:n ser det markerade ensamt, upprepar inte det som redan sagts om andra delar, och Förslag ger en kort text om bara den del som visas | e2e |
 | K-EXPL-08 | Med mikrofon hör det som sägs till delen där frasen började. Utan (utan Google, offline, Claude-appen) hänvisar rutan till tangentbordets mikrofon | enhet, e2e |
 | K-EXPL-09 | Rösten börjar i själva trycket. Kommer den inte igång visas ett besked, undertexten fortsätter och det går att försöka igen | e2e |
 | K-EXPL-10 | Under Inställningar går det att välja bland enhetens svenska röster och lyssna på dem | e2e |

@@ -1693,11 +1693,19 @@ test("K-EXPL-07: förslag på text i rutan, med Haiku, som går att ändra", asy
     await route.fulfill({ json: { ...mockReply([]), content: [{ type: "text", text: JSON.stringify({ phrases }) }] } });
   });
   await draw(page, [100, 200], [300, 200]);
+  await draw(page, [100, 450], [300, 450]);
   await page.getByRole("button", { name: "Spela upp" }).click();
   await page.getByRole("button", { name: "Berätta" }).click();
   const box = page.getByTestId("recorder");
+  await box.getByRole("textbox", { name: "Beskrivning" }).fill("Det här är första raden.");
+  await box.getByRole("button", { name: "Nästa" }).click();
   await box.getByRole("button", { name: "Förslag" }).click();
   await expect(box.getByRole("textbox", { name: "Beskrivning" })).toHaveValue("Jag börjar med ett streck.");
+  // Bara delen som visas är med, och det som redan sagts ska inte upprepas.
+  expect(body).not.toContain('\\"r2\\"');
+  expect(body).toContain("Redan sagt om andra delar");
+  expect(body).toContain("Det här är första raden.");
+  expect(body).toContain("en enda fras");
   await expect(box.getByRole("button", { name: "Förslag" })).toBeDisabled();
   expect(JSON.parse(body).model).toContain("haiku");
 });

@@ -260,7 +260,10 @@ export const useRecorder = create<RecorderState>()((set, get) => {
       const strokes = pageStrokes(page).filter((e) => ids.has(e.id));
       if (!strokes.length) return;
       const area = boxArea(strokes.map((e) => e.bbox).reduce(unionBox));
-      const phrases = await useStore.getState().askDescription({ pageIndex: s.pageIndex, areas: [area], ids: [...ids] });
+      const phrases = await useStore.getState().askDescription(
+        { pageIndex: s.pageIndex, areas: [area], ids: [...ids] },
+        { brief: true, told: s.texts.filter((_, i) => i !== part) },
+      );
       // Hann hon skriva något själv får det stå kvar.
       if (session === s && phrases && !(s.texts[part] ?? "").trim()) add(s, part, phrases.map((p) => p.text).join(" "));
     },

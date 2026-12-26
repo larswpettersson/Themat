@@ -7,7 +7,7 @@ import { snapshot } from "./snapshot";
 import { EXPLAIN_PROMPT, ExplainReplySchema, explainContext } from "../explain/prompt";
 import { stepsFromRegions } from "../explain/order";
 import type { ExplainStep, Phrase } from "../types";
-import { DescribeReplySchema, describeContext, describePrompt, phrasesFromReply } from "../explain/describePrompt";
+import { DescribeReplySchema, describeContext, describePrompt, phrasesFromReply, type DescribeOptions } from "../explain/describePrompt";
 import { WriteReplySchema, writePrompt } from "../handwriting/prompt";
 import { readReply, writeRequest, type Handwriting } from "../handwriting/request";
 
@@ -164,11 +164,11 @@ export async function askHandwriting(
 /** En beskrivning av det markerade till explanogrammet. Beskriver bara det som redan står på sidan. */
 export async function askDescription(
   page: Page,
-  opts: { apiKey?: string; lasso: Lasso; instruction?: string; effort?: Effort },
+  opts: { apiKey?: string; lasso: Lasso; effort?: Effort } & DescribeOptions,
 ): Promise<Phrase[]> {
   if (!opts.lasso.ids.length) throw new TutorError("Det finns inget skrivet i det markerade.");
-  const { main, overview, scale, offset } = await snapshot(page, opts.lasso.areas);
-  const { regions, text } = describeContext(page, opts.lasso, { scale, offset, w: main.w, h: main.h }, opts.instruction);
+  const { main, overview, scale, offset } = await snapshot(page, opts.lasso.areas, undefined, opts.lasso.ids);
+  const { regions, text } = describeContext(page, opts.lasso, { scale, offset, w: main.w, h: main.h }, opts);
   if (!regions.length) throw new TutorError("Det finns inget skrivet i det markerade.");
   const image = (i: typeof main): Anthropic.ContentBlockParam => ({
     type: "image",
@@ -185,7 +185,7 @@ export async function askDescription(
         role: "user",
         content: [
           ...(overview ? [{ type: "text" as const, text: "Hela sidan, liten, bara för sammanhanget:" }, image(overview)] : []),
-          { type: "text", text: "Utsnitt runt det markerade (koordinaterna gäller den här bilden):" },
+          { type: "text", text: "Det markerade, ensamt (koordinaterna gäller den här bilden):" },
           image(main),
           { type: "text", text },
         ],

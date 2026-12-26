@@ -9,6 +9,7 @@ import { placeHint } from "./hints/placement";
 import { studentRegions } from "./tutor/context";
 import { boxArea, boxOf, inArea } from "./selection";
 import { activePhrases, describe } from "./explain/narration";
+import type { DescribeOptions } from "./explain/describePrompt";
 import { usePlayer } from "./explain/player";
 import { addToStep, currentStep, hideSteps, resolve, schedule, showHidden } from "./explain/order";
 import { layoutNotes } from "./tutor/layout";
@@ -263,7 +264,7 @@ interface State {
   /** Skriv en beskrivning av det markerade till explanogrammet. */
   describeSelection(lasso: Lasso, instruction?: string): Promise<void>;
   /** Be AI:n om en beskrivning av det markerade. null: det gick inte, och felet visas. */
-  askDescription(lasso: Lasso, instruction?: string): Promise<Phrase[] | null>;
+  askDescription(lasso: Lasso, opts?: DescribeOptions): Promise<Phrase[] | null>;
 
   /** Välj en mapp där varje block sparas som en mapp och varje sida som en fil. */
   connectFolder(): Promise<void>;
@@ -1060,7 +1061,7 @@ export const useStore = create<State>()((set, get) => ({
   async describeSelection(lasso, instruction) {
     const before = get().notebook;
     const page = before?.pages[lasso.pageIndex];
-    const phrases = await get().askDescription(lasso, instruction);
+    const phrases = await get().askDescription(lasso, { instruction });
     const nb = get().notebook;
     const i = nb?.pages.findIndex((p) => p.id === page?.id) ?? -1;
     if (!phrases || !nb || nb.id !== before?.id || i < 0) return;
@@ -1070,7 +1071,7 @@ export const useStore = create<State>()((set, get) => ({
     usePlayer.getState().review(phrases[0].ids[0]);
   },
 
-  async askDescription(lasso, instruction) {
+  async askDescription(lasso, opts) {
     const { notebook, settings, tutor } = get();
     if (!notebook || tutor.kind === "thinking") return null;
     get().doneWithLasso();
@@ -1089,7 +1090,7 @@ export const useStore = create<State>()((set, get) => ({
       return null;
     }
     try {
-      const phrases = await mod.askDescription(page, { apiKey: settings.apiKey, lasso, instruction, effort: settings.effort });
+      const phrases = await mod.askDescription(page, { apiKey: settings.apiKey, lasso, ...opts, effort: settings.effort });
       set({ lasso: null, tutor: { kind: "idle" } });
       return phrases;
     } catch (e) {
