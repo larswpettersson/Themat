@@ -262,6 +262,44 @@ test("K-LASSO-01: ring in och tryck ? så skickas bara det inringade som fokus, 
   await expect(page.getByRole("button", { name: "Färg: Svart" })).toBeVisible();
 });
 
+test("K-LASSO-03: flera inringningar läggs ihop, Välj alla tar allt, och frågan gäller bara det markerade", async ({ page }) => {
+  let body = "";
+  await page.route("https://api.anthropic.com/**", async (route) => {
+    body = route.request().postData() ?? "";
+    await route.fulfill({ json: mockReply([{ text: "Jämför raderna.", target: { x: 200, y: 200, w: 100, h: 50 }, markup: "none" }]) });
+  });
+  await draw(page, [100, 100], [300, 110]);
+  await draw(page, [100, 200], [300, 210]);
+  await draw(page, [100, 300], [300, 310]);
+  const rects = page.getByTestId("selection").locator("rect");
+  await lassoAround(page, [[80, 80], [330, 80], [330, 130], [80, 130], [80, 82]]);
+  await expect(rects).toHaveCount(1);
+  const bar = await lassoAround(page, [[80, 280], [330, 280], [330, 330], [80, 330], [80, 282]]);
+  await expect(rects).toHaveCount(2);
+
+  // Rad två ligger mellan rutorna och är inte markerad.
+  await bar.getByRole("button", { name: "Fråga om det inringade" }).click();
+  await expect(page.getByTestId("hint")).toHaveCount(1);
+  const parsed = JSON.parse(body) as { messages: { content: { text?: string }[] }[] };
+  const text = parsed.messages[0].content.find((p) => p.text?.includes("student_regions"))!.text!;
+  const ctx = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  expect(ctx.student_regions.map((r: { in_focus: boolean }) => r.in_focus)).toEqual([true, false, true]);
+  expect(ctx.focus.areas).toHaveLength(2);
+
+  // Välj alla, och ett tryck bredvid släpper markeringen.
+  await lassoAround(page, [[80, 80], [330, 80], [330, 130], [80, 130], [80, 82]]);
+  await page.getByTestId("selection-bar").getByRole("button", { name: "Välj alla" }).click();
+  await expect(rects).toHaveCount(1);
+  expect((await boxOf(rects.first())).height).toBeGreaterThan(200);
+  const box = await boxOf(page.getByTestId("page").first());
+  await page.mouse.click(box.x + 700, box.y + 700);
+  await expect(rects).toHaveCount(0);
+  await page.keyboard.press("Control+a");
+  await expect(rects).toHaveCount(1);
+  await page.keyboard.press("Delete");
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(0);
+});
+
 test("K-LASSO-02: skriv en fråga om det inringade, och raden ligger på skärmen även vid högerkanten", async ({ page }) => {
   let body = "";
   await page.route("https://api.anthropic.com/**", async (route) => {
@@ -1309,11 +1347,11 @@ test("K-PIE-06: en svajp som passerar ett val och släpps utanför menyn väljer
 
 /** Uppspelningen spelas klart i den väntade ordningen (dragens id), och alla drag är färdigritade. */
 async function expectPlayback(page: Page, expected: string[]) {
-  const player = page.getByRole("dialog", { name: "Spela upp" });
+  const player = page.getByRole("region", { name: "Spela upp" });
   await expect(player).toBeVisible();
   const speed = player.getByRole("button", { name: "Hastighet" });
   if ((await speed.innerText()).trim() === "1×") await speed.click();
-  const paths = player.getByTestId("explain-page").locator("path[data-id]");
+  const paths = page.getByTestId("explain-page").locator("path[data-id]");
   await expect
     .poll(
       async () =>
@@ -1338,7 +1376,7 @@ test("K-EXPL-01: Spela upp visar bara det som står kvar, i skrivordning", async
   await page.getByRole("button", { name: "Spela upp" }).click();
   await expectPlayback(page, written.slice(0, 2));
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Spela upp" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Spela upp" })).toHaveCount(0);
 });
 
 test("K-EXPL-02: handledaren föreslår en logisk ordning, som går att ändra och sparas", async ({ page }) => {
@@ -1356,7 +1394,7 @@ test("K-EXPL-02: handledaren föreslår en logisk ordning, som går att ändra o
   const written = await page.locator('path[data-author="student"]').evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")!));
 
   await page.getByRole("button", { name: "Spela upp" }).click();
-  const player = page.getByRole("dialog", { name: "Spela upp" });
+  const player = page.getByRole("region", { name: "Spela upp" });
   await player.getByRole("button", { name: "Föreslå ordning" }).click();
   await expect.poll(() => bodies.length).toBe(1);
   expect(bodies[0]).toContain("explanogram");
@@ -1369,16 +1407,125 @@ test("K-EXPL-02: handledaren föreslår en logisk ordning, som går att ändra o
   await page.getByRole("button", { name: "Spela upp" }).click();
   await expectPlayback(page, [written[1], written[0]]);
 
-  // Ändra: en kommentar går med till nästa förslag.
-  await player.getByRole("button", { name: "Ändra" }).click();
-  await player.getByRole("textbox", { name: "Kommentar till förslaget" }).fill("Uppgiften först");
-  await player.getByRole("button", { name: "Nytt förslag" }).click();
+  // Ordningen: en kommentar går med till nästa förslag.
+  await player.getByRole("button", { name: "Ordningen" }).click();
+  const panel = page.getByRole("complementary", { name: "Ordningen" });
+  await panel.getByRole("textbox", { name: "Kommentar till förslaget" }).fill("Uppgiften först");
+  await panel.getByRole("button", { name: "Nytt förslag" }).click();
   await expect.poll(() => bodies.length).toBe(2);
   expect(bodies[1]).toContain("Uppgiften först");
   expect(bodies[1]).toContain("current_order");
   await expectPlayback(page, written);
 
-  // Flytta ett steg för hand.
-  await player.getByRole("button", { name: "Flytta steg 1 ned" }).click();
+  // Välj ett steg: det markeras på sidan, och går att flytta och döpa om.
+  const rows = panel.getByTestId("explain-step");
+  await panel.getByRole("button", { name: "Uppgiften" }).click();
+  await expect(page.getByTestId("selection").locator("rect")).toHaveCount(1);
+  await panel.getByRole("textbox", { name: "Rubrik" }).fill("Frågan");
+  await panel.getByRole("textbox", { name: "Rubrik" }).press("Enter");
+  await panel.getByRole("button", { name: "Flytta ned" }).click();
+  await expect(rows.nth(0)).toContainText("Svaret");
+  await expect(rows.nth(1)).toContainText("Frågan");
+  await player.getByRole("slider", { name: "Tidslinje" }).fill("0");
+  await player.getByRole("button", { name: "Spela", exact: true }).click();
   await expectPlayback(page, [written[1], written[0]]);
+
+  // Dra steget i handtaget: tillbaka överst.
+  const grip = await boxOf(rows.nth(1).locator(".explain-grip"));
+  const top = await boxOf(rows.nth(0));
+  await page.mouse.move(grip.x + 8, grip.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 8, top.y + 5, { steps: 5 });
+  await page.mouse.up();
+  await expect(rows.nth(0)).toContainText("Frågan");
+
+  // Ta bort förslaget: skrivordningen utan rubriker. Ångra tar tillbaka det.
+  await panel.getByRole("button", { name: "Ta bort förslaget" }).click();
+  await expect(panel).not.toContainText("Frågan");
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(rows.nth(0)).toContainText("Frågan");
+});
+
+test("K-EXPL-03: steg som tas bort döljs bara i uppspelningen och går att visa igen", async ({ page }) => {
+  // Tre ställen långt från varandra: tre steg.
+  await draw(page, [100, 100], [300, 100]);
+  await draw(page, [100, 350], [300, 350]);
+  await draw(page, [100, 600], [300, 600]);
+  const strokes = page.locator('path[data-author="student"]');
+  const ids = await strokes.evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")!));
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  const player = page.getByRole("region", { name: "Spela upp" });
+  await player.getByRole("button", { name: "Ordningen" }).click();
+  const panel = page.getByRole("complementary", { name: "Ordningen" });
+  const rows = panel.getByTestId("explain-step");
+  await expect(rows).toHaveCount(3);
+
+  // Kryssa för två steg: båda markeras på sidan, med samma rad som lassot ger.
+  await panel.getByRole("checkbox", { name: "Markera Steg 1" }).check();
+  await panel.getByRole("checkbox", { name: "Markera Steg 2" }).check();
+  await expect(page.getByTestId("selection").locator("rect")).toHaveCount(2);
+  await expect(page.getByTestId("selection-bar")).toBeVisible();
+  await panel.getByRole("checkbox", { name: "Välj alla" }).check();
+  await expect(page.getByTestId("selection").locator("rect")).toHaveCount(3);
+  await panel.getByRole("checkbox", { name: "Markera Steg 3" }).uncheck();
+  // Raden ligger bredvid ordningen, eller ovanför den på smal skärm. Aldrig över den.
+  for (const size of [{ width: 1366, height: 768 }, { width: 820, height: 1180 }]) {
+    await page.setViewportSize(size);
+    await expect
+      .poll(async () => {
+        const b = await boxOf(page.getByTestId("selection-bar"));
+        const p = await boxOf(panel);
+        return b.x + b.width <= p.x || b.y + b.height <= p.y;
+      })
+      .toBe(true);
+  }
+
+  await panel.getByRole("button", { name: "Ta bort 2 steg" }).click();
+  await expect(rows).toHaveCount(1);
+  // Skriften finns kvar på sidan.
+  await expect(strokes).toHaveCount(3);
+  await player.getByRole("slider", { name: "Tidslinje" }).fill("0");
+  await player.getByRole("button", { name: "Spela", exact: true }).click();
+  await expectPlayback(page, [ids[2]]);
+
+  await panel.getByRole("button", { name: /Borttagna steg \(2\)/ }).click();
+  await expect(rows).toHaveCount(3);
+  await player.getByRole("slider", { name: "Tidslinje" }).fill("0");
+  await player.getByRole("button", { name: "Spela", exact: true }).click();
+  await expectPlayback(page, ids);
+});
+
+test("K-EXPL-04: uppspelningen sker på sidan, och pennan pausar den och ritar vidare i steget", async ({ page }) => {
+  await draw(page, [100, 100], [300, 100]);
+  await draw(page, [100, 500], [300, 500]);
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  const player = page.getByRole("region", { name: "Spela upp" });
+  await player.getByRole("slider", { name: "Tidslinje" }).fill("0");
+  await expect(page.getByTestId("explain-page")).toHaveCount(1);
+  // Första steget: allt är inte ritat än.
+  await expect(page.getByTestId("explain-page").locator("path")).toHaveCount(1);
+
+  // Snabbmenyn fungerar som vanligt. Blå penna: hela sidan visas och går att rita på.
+  const box = await boxOf(page.getByTestId("page").first());
+  await page.mouse.click(box.x + 400, box.y + 300, { button: "right" });
+  await page.getByRole("menu", { name: "Snabbmeny" }).getByRole("menuitem", { name: "Penna Blå" }).click();
+  const strokes = page.locator('path[data-author="student"]');
+  await expect(strokes).toHaveCount(2);
+  await draw(page, [350, 100], [500, 100]);
+  await expect(strokes).toHaveCount(3);
+  await expect(player).toBeVisible();
+
+  // Det nya draget spelas i steget man stod på (det första), före det andra steget.
+  const ids = await strokes.evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")!));
+  await player.getByRole("slider", { name: "Tidslinje" }).fill("0");
+  await player.getByRole("button", { name: "Spela", exact: true }).click();
+  await expectPlayback(page, [ids[0], ids[2], ids[1]]);
+
+  // Att börja skriva direkt på sidan pausar också.
+  await player.getByRole("button", { name: "Spela", exact: true }).click();
+  await draw(page, [350, 300], [500, 300]);
+  await expect(page.getByTestId("explain-page")).toHaveCount(0);
+  await expect(strokes).toHaveCount(4);
+  await page.keyboard.press("Escape");
+  await expect(player).toHaveCount(0);
 });

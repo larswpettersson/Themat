@@ -4,6 +4,8 @@ import { markupPath } from "../hints/markup";
 import { canSpeakAloud, onVoicesChanged, speakAloud } from "../speech";
 import { bubbleBox, bubbleTail, leaderLine, speakButtonCenter } from "../hints/bubble";
 import { strokePath } from "../ink";
+import { visiblePoints } from "../explain/order";
+import { usePlayer } from "../explain/player";
 import { useStore } from "../store";
 import {
   clampCenter,
@@ -20,7 +22,7 @@ import {
 import { RulerView } from "./RulerView";
 import { confirmDialog } from "../platform";
 import { anchorAt, dragZoom, pagesEl, animateZoom, zoomAnchored, type Anchor } from "../zoom";
-import { selectionBounds } from "../selection";
+import { selectionBoxes } from "../selection";
 import {
   GRID,
   GRID_COLOR,
@@ -57,6 +59,33 @@ const StrokeLayer = memo(function StrokeLayer({ elements }: { elements: El[] }) 
           />
         ))}
     </g>
+  );
+});
+
+/** Sidan mitt i uppspelningen: dragen så långt de har hunnit ritas. */
+function PlaybackLayer() {
+  const tl = usePlayer((s) => s.tl);
+  const t = usePlayer((s) => s.t);
+  return (
+    <g data-testid="explain-page">
+      {tl.items.map((it) => {
+        const n = visiblePoints(it, t);
+        return n === 0 ? null : <PlayedStroke key={it.stroke.id} stroke={it.stroke} n={Math.min(n, it.stroke.points.length)} />;
+      })}
+    </g>
+  );
+}
+
+/** Memoiserad: färdiga drag ritas inte om vid varje bildruta. */
+const PlayedStroke = memo(function PlayedStroke({ stroke: s, n }: { stroke: StrokeEl; n: number }) {
+  const done = n >= s.points.length;
+  return (
+    <path
+      data-id={s.id}
+      data-done={done}
+      d={strokePath(done ? s.points : s.points.slice(0, n), s.size, s.pressure, done)}
+      fill={s.color}
+    />
   );
 });
 
@@ -311,6 +340,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const [liveLasso, setLiveLasso] = useState<[number, number][] | null>(null);
   const lassoPoints = useRef<[number, number][]>([]);
   const selection = useStore((s) => (s.selection?.pageIndex === index ? s.selection : null));
+  /** Sidan spelas upp just nu: då visas den som vid den tidpunkten. */
+  const showing = usePlayer((s) => s.showing && s.page === index);
   const moveDrag = useRef<{ x: number; y: number } | null>(null);
   /** En pratbubbla som flyttas med fingret (eller musen i Markera). */
   const hintDrag = useRef<{ pointer: number; id: string; x: number; y: number; box: Box; moved: boolean } | null>(null);
@@ -565,6 +596,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       return;
     }
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    // Att börja skriva mitt i uppspelningen pausar den och visar hela sidan.
+    usePlayer.getState().edit();
     s.setActivePage(index);
     if (tool === "select") {
       s.select(null);
@@ -574,13 +607,12 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     activePointer.current = e.pointerId;
     const [x, y] = toPage(e);
     if (tool === "lassoSelect") {
-      const box = selection && selection.ids.length ? selectionBounds(elements, selection) : null;
-      if (box && x >= box.x - 6 && x <= box.x + box.w + 6 && y >= box.y - 6 && y <= box.y + box.h + 6) {
+      const boxes = selection?.ids.length ? selectionBoxes(elements, selection) : [];
+      if (boxes.some((b) => x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6)) {
         s.checkpoint();
         moveDrag.current = { x, y };
         return;
       }
-      s.clearSelection();
     }
     if (tool === "pen" || tool === "lassoSelect") startLongPress(e);
     if (tool === "lassoSelect") {
@@ -729,7 +761,11 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       const xs = pts.map((p) => p[0]);
       const ys = pts.map((p) => p[1]);
       const big = Math.max(...xs) - Math.min(...xs) >= MIN_LASSO && Math.max(...ys) - Math.min(...ys) >= MIN_LASSO;
-      if (e.type === "pointerup" && pts.length >= 3 && big) useStore.getState().selectInLasso(index, pts);
+      if (e.type === "pointerup") {
+        // En ny inringning läggs till; ett tryck bredvid släpper markeringen.
+        if (pts.length >= 3 && big) useStore.getState().selectInLasso(index, pts);
+        else useStore.getState().clearSelection();
+      }
     }
     livePoints.current = [];
     cancelAnimationFrame(raf.current);
@@ -753,9 +789,10 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     abortGesture();
     useStore.getState().openPie(e.clientX, e.clientY);
   };
-  const selBox = selection ? selectionBounds(elements, selection) : null;
+  const selBoxes = selection && !showing ? selectionBoxes(elements, selection) : [];
   const images = elements.filter((e): e is ImageEl => e.type === "image");
-  const hints = elements.filter((e): e is HintEl => e.type === "hint");
+  // Handledarens tips hör inte till uppspelningen.
+  const hints = showing ? [] : elements.filter((e): e is HintEl => e.type === "hint");
   const speakable = useCanSpeakAloud();
 
   return (
@@ -794,26 +831,29 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         {hints.map((h) => (
           <HintBubble key={`bubble-${h.id}`} hint={h} dimAll={hintsDimmed} />
         ))}
-        <StrokeLayer elements={elements} />
+        {showing ? <PlaybackLayer /> : <StrokeLayer elements={elements} />}
         {hints.map((h) => (
           <HintView key={h.id} hint={h} dimAll={hintsDimmed} interactive={tool === "select"} />
         ))}
-        {selBox && (
+        {selBoxes.length > 0 && (
           <g className="no-print" data-testid="selection">
+            {selBoxes.map((b, i) => (
             <rect
-              x={selBox.x - 6}
-              y={selBox.y - 6}
-              width={selBox.w + 12}
-              height={selBox.h + 12}
+              key={i}
+              x={b.x - 6}
+              y={b.y - 6}
+              width={b.w + 12}
+              height={b.h + 12}
               fill="rgb(37 99 235 / 0.05)"
               stroke="#2563eb"
               strokeDasharray="6 4"
               className={tool === "lassoSelect" && selection?.ids.length ? "selection-move" : undefined}
               pointerEvents="none"
             />
+            ))}
           </g>
         )}
-        {pendingLasso && <LassoPath points={pendingLasso.points} closed />}
+        {pendingLasso?.areas.map((a, i) => <LassoPath key={i} points={a} closed />)}
         {liveLasso && (
           <LassoPath points={liveLasso} closed={false} color="#2563eb" />
         )}

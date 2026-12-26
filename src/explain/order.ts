@@ -48,6 +48,42 @@ function union(a: Box, b: Box): Box {
   return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
 }
 
+/** Drag som är borttagna ur uppspelningen men finns kvar på sidan. */
+export const hiddenIds = (page: Page): Set<string> => new Set(page.explain?.hidden?.flatMap((h) => h.ids));
+
+/** Ta bort steg ur uppspelningen. */
+export function hideSteps(page: Page, indexes: number[]): Explain {
+  const steps = resolve(page);
+  const gone = new Set(indexes);
+  // at är platsen när stegen före redan är borta, som om de togs bort ett i taget uppifrån.
+  const removed = steps.flatMap((s, i) => (gone.has(i) ? [{ s, i }] : [])).map(({ s, i }, n) => ({ ...s, at: i - n }));
+  return {
+    steps: steps.filter((_, i) => !gone.has(i)),
+    hidden: [...(page.explain?.hidden ?? []), ...removed],
+    by: "edited",
+    updatedAt: Date.now(),
+  };
+}
+
+/** Ta tillbaka alla borttagna steg, på platserna de hade. */
+export function showHidden(page: Page): Explain {
+  const steps: ExplainStep[] = resolve(page);
+  // Baklänges: det som togs bort sist läggs tillbaka först.
+  for (const { at, ...st } of [...(page.explain?.hidden ?? [])].reverse()) {
+    steps.splice(Math.min(at, steps.length), 0, st);
+  }
+  return { steps, by: "edited", updatedAt: Date.now() };
+}
+
+/** Lägg ett nytt drag i ett steg (när man ritar med spelaren öppen). */
+export function addToStep(page: Page, index: number, id: string): Explain {
+  const steps = resolve(page).map((s) => ({ ...s, ids: [...s.ids] }));
+  const st = steps[Math.min(index, steps.length - 1)];
+  if (st) st.ids.push(id);
+  else steps.push({ ids: [id] });
+  return { hidden: page.explain?.hidden, steps, by: page.explain?.by ?? "edited", updatedAt: Date.now() };
+}
+
 /**
  * Ordningen som gäller nu: den sparade, utan drag som inte längre finns, och med
  * nya drag sist i skrivordning. Utan sparad ordning: skrivordningen.
@@ -56,7 +92,7 @@ export function resolve(page: Page): ExplainStep[] {
   const saved = page.explain;
   if (!saved) return timeOrder(page);
   const alive = new Set(studentStrokes(page).map((s) => s.id));
-  const seen = new Set<string>();
+  const seen = hiddenIds(page);
   const steps = saved.steps
     .map((st) => ({ ...st, ids: st.ids.filter((id) => alive.has(id) && !seen.has(id) && seen.add(id)) }))
     .filter((st) => st.ids.length);
@@ -124,6 +160,12 @@ export const stepAt = (tl: Timeline, t: number): number => {
   return i;
 };
 
+/** Steget man står på: det valda i ordningen, annars det som pågår vid tiden t. */
+export function currentStep(at: { tl: Timeline; t: number; selected: string | null }, steps: ExplainStep[]): number {
+  const i = at.selected === null ? -1 : steps.findIndex((s) => s.ids.includes(at.selected!));
+  return i >= 0 ? i : stepAt(at.tl, at.t);
+}
+
 /** Regioner (grupper av drag som hör ihop) som handledaren ordnar. */
 export interface Region {
   id: string;
@@ -132,8 +174,9 @@ export interface Region {
 }
 
 export function regionsOf(page: Page): Region[] {
+  const hidden = hiddenIds(page);
   return clusterBoxes(
-    studentStrokes(page).map((s) => ({ box: s.bbox, id: s.id, t: startOf(s) })),
+    studentStrokes(page).filter((s) => !hidden.has(s.id)).map((s) => ({ box: s.bbox, id: s.id, t: startOf(s) })),
     18,
   ).map((g, i) => ({ id: `r${i + 1}`, box: g.box, ids: g.items.sort((a, b) => a.t - b.t).map((x) => x.id) }));
 }

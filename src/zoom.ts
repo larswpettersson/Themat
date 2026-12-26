@@ -85,11 +85,15 @@ export function animateZoom(z: number, anchor: Anchor | null, x: number, y: numb
 export function viewRect() {
   const mr = pagesEl()?.getBoundingClientRect();
   const bar = document.querySelector(".toolbar")?.getBoundingClientRect();
+  // Spelaren: raden längst ned, och ordningen till höger eller (smal skärm) som en låda ovanför raden.
+  const player = document.querySelector(".explain-bar")?.getBoundingClientRect();
+  const panel = document.querySelector(".explain-edit")?.getBoundingClientRect();
+  const drawer = !!panel && panel.width > window.innerWidth / 2;
   return {
     left: Math.max(mr?.left ?? 0, 0),
-    right: Math.min(mr?.right ?? window.innerWidth, window.innerWidth),
+    right: Math.min(mr?.right ?? window.innerWidth, panel && !drawer ? panel.left : window.innerWidth),
     top: Math.max(mr?.top ?? 0, bar?.bottom ?? 0, 0),
-    bottom: window.innerHeight,
+    bottom: (drawer ? panel : player)?.top ?? window.innerHeight,
   };
 }
 
@@ -108,6 +112,23 @@ export function zoomToBox(pageIndex: number, box: Box, z?: number) {
   const pageW1 = page.getBoundingClientRect().width / useStore.getState().zoom;
   const target = z ?? fitZoom(box, { w, h }, pageW1);
   zoomCentered(target, { page, fx: (box.x + box.w / 2) / PAGE_W, fy: (box.y + box.h / 2) / PAGE_H });
+}
+
+/** Scrolla mjukt så att rutan på sidan syns, om den inte redan gör det. */
+export function showBox(pageIndex: number, box: Box) {
+  const main = pagesEl();
+  const page = document.querySelector(`svg.page[data-page-index="${pageIndex}"]`);
+  if (!main || !page) return;
+  const v = viewRect();
+  const r = page.getBoundingClientRect();
+  const k = r.width / PAGE_W;
+  const b = { x: r.left + box.x * k, y: r.top + box.y * k, w: box.w * k, h: box.h * k };
+  const pad = 12;
+  const outY = b.y < v.top + pad || Math.min(b.y + b.h, b.y + v.bottom - v.top - 2 * pad) > v.bottom - pad;
+  const outX = b.x < v.left || Math.min(b.x + b.w, b.x + v.right - v.left) > v.right;
+  // Dragets början lite under mitten uppåt, så att det som kommer sedan får plats.
+  if (outY) window.scrollBy({ top: b.y - (v.top + (v.bottom - v.top) * 0.35), behavior: "smooth" });
+  if (outX) main.scrollBy({ left: b.x - (v.left + (v.right - v.left) * 0.25), behavior: "smooth" });
 }
 
 /** Ctrl + hjul (och nyp på Chromebookens styrplatta) zoomar kring muspekaren. */

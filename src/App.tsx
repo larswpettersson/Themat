@@ -9,6 +9,7 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { Toolbar } from "./components/Toolbar";
 import { imageFromDataTransfer, readAsDataUrl } from "./images";
 import { isNotebookFile } from "./localFile";
+import { usePlayer } from "./explain/player";
 import { useStore } from "./store";
 import { useWheelZoom } from "./zoom";
 import { SelectionBar } from "./components/SelectionBar";
@@ -89,6 +90,8 @@ export default function App() {
   const addPage = useStore((s) => s.addPage);
   const mainRef = useRef<HTMLElement>(null);
   const zoom = useStore((s) => s.zoom);
+  const playing = usePlayer((s) => s.page !== null);
+  const panel = usePlayer((s) => s.page !== null && s.panel);
   useWheelZoom(mainRef, ready && !!pages);
 
   useEffect(() => {
@@ -121,6 +124,10 @@ export default function App() {
       } else if ((e.ctrlKey || e.metaKey) && k === "z") {
         e.preventDefault();
         s.undo();
+      }
+      if ((e.ctrlKey || e.metaKey) && k === "a") {
+        e.preventDefault();
+        s.selectAll();
       }
       if (e.key === "Escape" && s.tool === "lassoSelect") s.doneWithLasso();
       else if (e.key === "Escape") s.clearSelection();
@@ -195,7 +202,7 @@ export default function App() {
       <NoticeBanner />
       <main
         ref={mainRef}
-        className={zoom > 1 ? "pages zoomed" : "pages"}
+        className={`pages${playing ? " with-player" : ""}${panel ? " with-panel" : ""}`}
         style={{ "--zoom": zoom } as React.CSSProperties}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => void onDrop(e)}

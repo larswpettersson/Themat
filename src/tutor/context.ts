@@ -1,5 +1,5 @@
-import { boundsOf, boxesOverlap, clusterBoxes, strokeInLasso } from "../geometry";
-import type { Box, HintEl, ImageEl, Page, StrokeEl } from "../types";
+import { boundsOf, boxesOverlap, clusterBoxes, unionBox } from "../geometry";
+import type { Lasso, Box, HintEl, ImageEl, Page, StrokeEl } from "../types";
 
 // Bygger den spatiala JSON-beskrivningen som skickas tillsammans med bilden.
 // Elevens drag, uppgiftsbilder och AI:ns egna anteckningar hålls strikt isär
@@ -18,7 +18,7 @@ export interface CanvasContext {
   task_images: { id: string; bbox: Box }[];
   ai_notes: { text: string; bbox: Box; target: Box; round: number; dimmed: boolean }[];
   /** Finns bara när eleven har ringat in ett område med lasso. */
-  focus?: { bbox: Box };
+  focus?: { bbox: Box; areas?: Box[] };
 }
 
 export function buildContext(
@@ -26,7 +26,7 @@ export function buildContext(
   scale: number,
   imageSize: { w: number; h: number },
   lastAskAt: number,
-  lasso?: [number, number][],
+  lasso?: Pick<Lasso, "areas" | "ids">,
   /** Utsnittets hörn på sidan. Allt utanför utsnittet utelämnas. */
   offset = { x: 0, y: 0 },
 ): CanvasContext {
@@ -39,14 +39,17 @@ export function buildContext(
   const images = page.elements.filter((e): e is ImageEl => e.type === "image" && e.meta.author === "task");
   const hints = page.elements.filter((e): e is HintEl => e.type === "hint" && e.meta.author === "ai");
 
-  const regions = clusterBoxes(
-    strokes.map((s) => ({
-      box: s.bbox,
-      createdAt: s.meta.createdAt,
-      inFocus: lasso ? strokeInLasso(s.points, lasso) : false,
-    })),
-    18,
-  );
+  const focused = new Set(lasso?.ids);
+  const regionsFor = (inFocus: boolean) =>
+    clusterBoxes(
+      strokes
+        .filter((s) => focused.has(s.id) === inFocus)
+        .map((s) => ({ box: s.bbox, createdAt: s.meta.createdAt, inFocus })),
+      18,
+    );
+  // Det markerade och resten blir aldrig samma region: frågan gäller bara det markerade.
+  const regions = [...regionsFor(true), ...regionsFor(false)].sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x);
+  const areas = lasso?.areas.map((a) => sb(boundsOf(a.map(([x, y]) => [x, y, 0.5])))) ?? [];
 
   return {
     image_size: imageSize,
@@ -64,7 +67,9 @@ export function buildContext(
       round: h.meta.round,
       dimmed: h.dimmed,
     })),
-    ...(lasso ? { focus: { bbox: sb(boundsOf(lasso.map(([x, y]) => [x, y, 0.5]))) } } : {}),
+    ...(areas.length
+      ? { focus: { bbox: areas.reduce(unionBox), ...(areas.length > 1 ? { areas } : {}) } }
+      : {}),
   };
 }
 

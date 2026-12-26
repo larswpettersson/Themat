@@ -1,19 +1,15 @@
-import { boundsOf, unionBox } from "./geometry";
+import { boundsOf, pointInPolygon, strokeInLasso, unionBox } from "./geometry";
 import type { Selection } from "./store";
-import type { Box, El } from "./types";
+import type { Area, Box, El } from "./types";
 
-/** Rutan runt det inringade: de markerade elementen, annars själva inringningen. */
-export function selectionBounds(elements: El[], sel: Pick<Selection, "ids" | "points">): Box | null {
-  const set = new Set(sel.ids);
-  let box: Box | null = null;
-  for (const e of elements) {
-    if (!set.has(e.id)) continue;
-    const b = e.type === "stroke" ? e.bbox : e.box;
-    box = box ? unionBox(box, b) : b;
-  }
-  if (box) return box;
-  if (sel.points.length < 3) return null;
-  return boundsOf(sel.points.map(([x, y]) => [x, y, 0.5]));
+type Sel = Pick<Selection, "ids" | "areas">;
+
+export const boxOf = (e: El): Box => (e.type === "stroke" ? e.bbox : e.box);
+
+/** Rutan runt allt som är markerat. */
+export function selectionBounds(elements: El[], sel: Sel): Box | null {
+  const boxes = selectionBoxes(elements, sel);
+  return boxes.length ? boxes.reduce(unionBox) : null;
 }
 
 /**
@@ -36,4 +32,30 @@ export function placeBar(
   }
   top = Math.max(view.top + gap, top);
   return { left, top };
+}
+
+/** En ruta som sluten linje. */
+export const boxArea = (b: Box, pad = 8): Area => [
+  [b.x - pad, b.y - pad],
+  [b.x + b.w + pad, b.y - pad],
+  [b.x + b.w + pad, b.y + b.h + pad],
+  [b.x - pad, b.y + b.h + pad],
+];
+
+/** Ligger elementet i området? Drag: minst hälften. Bilder och tips: mitten. */
+export function inArea(e: El, area: Area): boolean {
+  if (e.type === "stroke") return strokeInLasso(e.points, area);
+  return pointInPolygon(e.box.x + e.box.w / 2, e.box.y + e.box.h / 2, area);
+}
+
+/** Rutorna runt det markerade: en för varje inringat område. */
+export function selectionBoxes(elements: El[], sel: Sel): Box[] {
+  const set = new Set(sel.ids);
+  const picked = elements.filter((e) => set.has(e.id));
+  const only = sel.areas.length === 1;
+  return sel.areas.flatMap((area) => {
+    const boxes = picked.filter((e) => only || inArea(e, area)).map(boxOf);
+    if (boxes.length) return [boxes.reduce(unionBox)];
+    return area.length < 3 ? [] : [boundsOf(area.map(([x, y]) => [x, y, 0.5]))];
+  });
 }

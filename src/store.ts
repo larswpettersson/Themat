@@ -1,9 +1,12 @@
 import { del, get as idbGet, set as idbSet } from "idb-keyval";
 import { create } from "zustand";
-import { boundsOf, boxesOverlap, pointInPolygon, strokeHit, strokeInLasso } from "./geometry";
+import { boundsOf, boxesOverlap, clusterBoxes, strokeHit } from "./geometry";
 import { measureHintText } from "./measure";
 import { fileName, yymmdd } from "./google/fileName";
 import { clampHint } from "./hints/bubble";
+import { boxArea, boxOf, inArea } from "./selection";
+import { usePlayer } from "./explain/player";
+import { addToStep, currentStep, hideSteps, resolve, showHidden } from "./explain/order";
 import { layoutNotes } from "./tutor/layout";
 import { speakAloud, stopSpeaking, unlockSpeech } from "./speech";
 import type { Effort } from "./tutor/prompt";
@@ -12,6 +15,7 @@ import { ARTEFACT } from "./platform";
 import { decodeNotebook, encodeNotebook, type StoredNotebook } from "./notebookFormat";
 import type { Ruler } from "./ruler";
 import {
+  type Area,
   PAGE_H,
   PAGE_W,
   type Box,
@@ -53,14 +57,25 @@ const SETTINGS_KEY = "themat.settings";
 export interface Selection {
   pageIndex: number;
   ids: string[];
-  points: [number, number][];
+  /** Ett område för varje inringning. */
+  areas: Area[];
   /** Tips vars mål också är markerat: då flyttas målet med. */
   withTarget: string[];
-  /** Ny för varje inringning (inte när den flyttas). */
+  /** Ny för varje ny markering (inte när den flyttas eller byggs på). */
   seq: number;
 }
 
 let selectionSeq = 0;
+
+function makeSelection(page: Page, pageIndex: number, all: string[], areas: Area[], seq = ++selectionSeq): Selection {
+  const ids = [...new Set(all)];
+  const picked = new Set(ids);
+  const strokes = page.elements.filter((e): e is StrokeEl => e.type === "stroke" && picked.has(e.id));
+  const withTarget = page.elements
+    .filter((e) => e.type === "hint" && strokes.some((s) => boxesOverlap(s.bbox, e.target)))
+    .map((e) => e.id);
+  return { pageIndex, ids, areas, withTarget, seq };
+}
 
 /** Störst tillåtna zoom (400 %). */
 export const ZOOM_MAX = 4;
@@ -139,8 +154,6 @@ interface State {
   settings: Settings;
   settingsOpen: boolean;
   helpOpen: boolean;
-  /** Sidan som spelas upp som explanogram, eller null. */
-  explainPage: number | null;
   /** Handledaren tar fram ett förslag på ordning. */
   explainBusy: boolean;
   pendingImage: PendingImage | null;
@@ -175,8 +188,12 @@ interface State {
 
   /** Släpp markeringen och gå tillbaka till verktyget före lassot (oftast pennan). */
   doneWithLasso(): void;
-  /** Markera elevens drag och uppgiftsbilder inuti en lasso. */
-  selectInLasso(pageIndex: number, points: [number, number][]): void;
+  /** Markera det som ligger i en inringning. Läggs till det som redan är markerat på sidan. */
+  selectInLasso(pageIndex: number, area: Area): void;
+  /** Markera just de här elementen. one: en enda ruta runt allt. */
+  selectIds(pageIndex: number, ids: string[], one?: boolean): void;
+  /** Markera allt på sidan. */
+  selectAll(): void;
   /** Flytta markeringen (anropa checkpoint i början av draget). */
   moveSelection(dx: number, dy: number): void;
   deleteSelection(): void;
@@ -211,7 +228,11 @@ interface State {
   openExplain(pageIndex?: number): void;
   closeExplain(): void;
   /** Spara explanogrammets ordning för en sida (går att ångra). */
-  setExplain(pageIndex: number, explain: Explain): void;
+  /** undefined: tillbaka till skrivordningen. */
+  setExplain(pageIndex: number, explain: Explain | undefined): void;
+  /** Ta bort steg ur uppspelningen. Skriften finns kvar på sidan. */
+  hideSteps(pageIndex: number, indexes: number[]): void;
+  showHidden(pageIndex: number): void;
   /** Be handledaren föreslå en logisk ordning, ev. med elevens kommentar. */
   suggestExplain(pageIndex: number, comment?: string): Promise<void>;
   clearTutorStatus(): void;
@@ -299,7 +320,6 @@ export const useStore = create<State>()((set, get) => ({
   settings: loadSettings(),
   settingsOpen: false,
   helpOpen: false,
-  explainPage: null,
   explainBusy: false,
   notice: null,
   saveOpen: false,
@@ -349,6 +369,7 @@ export const useStore = create<State>()((set, get) => ({
   async openNotebook(id) {
     const nb = await getNb(id);
     if (!nb) return;
+    usePlayer.getState().close();
     set({
       notebook: nb,
       history: [],
@@ -362,6 +383,7 @@ export const useStore = create<State>()((set, get) => ({
   },
 
   createNotebook() {
+    usePlayer.getState().close();
     const date = new Date().toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
     const nb = newNotebook(`Block ${date}`);
     set((s) => ({
@@ -412,15 +434,20 @@ export const useStore = create<State>()((set, get) => ({
     }
   },
 
-  setTool: (tool) =>
+  setTool: (tool) => {
+    usePlayer.getState().edit();
     set((s) => ({
       tool,
       selectedId: null,
       selection: null,
       // Kom ihåg verktyget före lassot, så att det kommer tillbaka efteråt.
       prevTool: tool === "lassoSelect" && s.tool !== "lassoSelect" ? s.tool : s.prevTool,
-    })),
-  setPen: (penColor) => set({ penColor, tool: "pen", selectedId: null, selection: null }),
+    }));
+  },
+  setPen: (penColor) => {
+    usePlayer.getState().edit();
+    set({ penColor, tool: "pen", selectedId: null, selection: null });
+  },
   setPenColor: (penColor) => set({ penColor }),
   setPenSize: (penSize) => set({ penSize }),
   setZoom: (z) => {
@@ -438,6 +465,7 @@ export const useStore = create<State>()((set, get) => ({
   deletePage(i) {
     const nb = get().notebook;
     if (!nb || !nb.pages[i]) return;
+    if (usePlayer.getState().page !== null) usePlayer.getState().close();
     get().checkpoint();
     const pages = nb.pages.length === 1 ? [newPage()] : nb.pages.filter((_, j) => j !== i);
     const r = get().ruler;
@@ -490,23 +518,42 @@ export const useStore = create<State>()((set, get) => ({
     });
   },
 
-  selectInLasso(pageIndex, points) {
+  selectInLasso(pageIndex, area) {
     const page = get().notebook?.pages[pageIndex];
     if (!page) return;
-    const ids = page.elements
-      .filter((e) => {
-        if (e.type === "stroke") return e.meta.author === "student" && strokeInLasso(e.points, points);
-        if (e.type === "image") return pointInPolygon(e.box.x + e.box.w / 2, e.box.y + e.box.h / 2, points);
-        // Handledarens anteckningar följer med när texten ligger i inringningen.
-        return pointInPolygon(e.box.x + e.box.w / 2, e.box.y + e.box.h / 2, points);
-      })
-      .map((e) => e.id);
+    const old = get().selection;
+    const add = old?.pageIndex === pageIndex ? old : null;
+    const ids = page.elements.filter((e) => inArea(e, area)).map((e) => e.id);
     // Även en inringning utan drag (t.ex. runt en tryckt uppgift) går att fråga om och zooma till.
-    const strokes = page.elements.filter((e) => e.type === "stroke" && ids.includes(e.id)) as StrokeEl[];
-    const withTarget = page.elements
-      .filter((e) => e.type === "hint" && strokes.some((s) => boxesOverlap(s.bbox, e.target)))
-      .map((e) => e.id);
-    set({ selection: { pageIndex, ids, points, withTarget, seq: ++selectionSeq }, activePage: pageIndex });
+    set({
+      selection: makeSelection(page, pageIndex, [...(add?.ids ?? []), ...ids], [...(add?.areas ?? []), area], add?.seq),
+      activePage: pageIndex,
+    });
+  },
+
+  selectIds(pageIndex, ids, one) {
+    const page = get().notebook?.pages[pageIndex];
+    if (!page) return;
+    const set_ = new Set(ids);
+    const boxes = page.elements.filter((e) => set_.has(e.id)).map((e) => ({ box: boxOf(e) }));
+    if (!boxes.length) {
+      set({ selection: null });
+      return;
+    }
+    const areas = clusterBoxes(boxes, one ? Infinity : 18).map((c) => boxArea(c.box));
+    set((s) => ({
+      selection: makeSelection(page, pageIndex, ids, areas, s.selection?.pageIndex === pageIndex ? s.selection.seq : undefined),
+      tool: "lassoSelect",
+      prevTool: s.tool === "lassoSelect" ? s.prevTool : s.tool,
+      selectedId: null,
+    }));
+  },
+
+  selectAll() {
+    const { notebook, selection, activePage } = get();
+    const i = selection?.pageIndex ?? activePage;
+    usePlayer.getState().edit();
+    get().selectIds(i, notebook?.pages[i]?.elements.map((e) => e.id) ?? [], true);
   },
 
   moveSelection(dx, dy) {
@@ -514,7 +561,7 @@ export const useStore = create<State>()((set, get) => ({
     if (!notebook || !selection || !selection.ids.length) return;
     const ids = new Set(selection.ids);
     set({
-      selection: { ...selection, points: selection.points.map(([x, y]) => [x + dx, y + dy]) },
+      selection: { ...selection, areas: selection.areas.map((a) => a.map(([x, y]) => [x + dx, y + dy])) },
       notebook: mapPage(notebook, selection.pageIndex, (els) =>
         els.map((e) => {
           if (!ids.has(e.id)) return e;
@@ -584,7 +631,15 @@ export const useStore = create<State>()((set, get) => ({
     };
     if (time?.times?.length === points.length) stroke.times = time.times;
     get().checkpoint();
-    set({ notebook: mapPage(notebook, pageIndex, (els) => [...els, stroke]) });
+    const nb = mapPage(notebook, pageIndex, (els) => [...els, stroke]);
+    // Med spelaren öppen hamnar det nya i steget man står på.
+    const player = usePlayer.getState();
+    if (player.page === pageIndex) {
+      const page = nb.pages[pageIndex];
+      const old = notebook.pages[pageIndex];
+      page.explain = addToStep(old, currentStep(player, resolve(old)), stroke.id);
+    }
+    set({ notebook: nb });
     return stroke.id;
   },
 
@@ -694,15 +749,24 @@ export const useStore = create<State>()((set, get) => ({
   openExplain: (pageIndex) => {
     const nb = get().notebook;
     if (!nb) return;
-    const i = Math.min(pageIndex ?? get().activePage, nb.pages.length - 1);
-    set({ explainPage: i, pie: null, selection: null, selectedId: null });
+    set({ pie: null, selection: null, selectedId: null });
+    usePlayer.getState().open(Math.min(pageIndex ?? get().activePage, nb.pages.length - 1));
   },
-  closeExplain: () => set({ explainPage: null }),
+  closeExplain: () => usePlayer.getState().close(),
   setExplain(pageIndex, explain) {
     const nb = get().notebook;
     if (!nb?.pages[pageIndex]) return;
     get().checkpoint();
     set({ notebook: withPages(nb, nb.pages.map((p, j) => (j === pageIndex ? { ...p, explain } : p))) });
+  },
+  hideSteps(pageIndex, indexes) {
+    const page = get().notebook?.pages[pageIndex];
+    if (page && indexes.length) get().setExplain(pageIndex, hideSteps(page, indexes));
+    set({ selection: null });
+  },
+  showHidden(pageIndex) {
+    const page = get().notebook?.pages[pageIndex];
+    if (page) get().setExplain(pageIndex, showHidden(page));
   },
   async suggestExplain(pageIndex, comment) {
     const { notebook, settings, explainBusy } = get();
@@ -717,7 +781,10 @@ export const useStore = create<State>()((set, get) => ({
       const { askExplainOrder, describeError } = await import("./tutor/client");
       try {
         const steps = await askExplainOrder(page, { apiKey: settings.apiKey, comment, effort: settings.effort });
-        get().setExplain(pageIndex, { steps, by: comment ? "edited" : "ai", updatedAt: Date.now() });
+        const hidden = get().notebook?.pages[pageIndex]?.explain?.hidden;
+        get().setExplain(pageIndex, { steps, hidden, by: comment ? "edited" : "ai", updatedAt: Date.now() });
+        // Visa förslaget direkt, om spelaren fortfarande är öppen på sidan.
+        if (usePlayer.getState().page === pageIndex) usePlayer.getState().play(0);
       } catch (e) {
         console.error(e);
         set({ notice: { kind: "error", message: describeError(e) } });
@@ -853,7 +920,7 @@ export const useStore = create<State>()((set, get) => ({
       const { reply } = await askTutor(page, {
         apiKey: settings.apiKey,
         lastAskAt: notebook.lastAskAt,
-        lasso: lasso?.points,
+        lasso,
         question,
         effort: settings.effort,
       });

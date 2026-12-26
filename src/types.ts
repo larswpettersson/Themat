@@ -92,6 +92,8 @@ export interface ExplainStep {
 
 export interface Explain {
   steps: ExplainStep[];
+  /** Steg som tagits bort ur uppspelningen. Skriften finns kvar på sidan. at = platsen de hade. */
+  hidden?: (ExplainStep & { at: number })[];
   /** time = skrivordningen, ai = handledarens förslag, edited = ändrad för hand. */
   by: "time" | "ai" | "edited";
   updatedAt: number;
@@ -133,10 +135,14 @@ export interface NotebookIndexEntry {
 /** lassoSelect = ringa in för att markera, fråga, zooma eller radera. */
 export type Tool = "pen" | "eraser" | "select" | "pan" | "lassoSelect";
 
-/** En inringning med lassot: eleven frågar bara om det som är innanför. */
+/** En sluten linje på sidan, i sidpixlar. */
+export type Area = [number, number][];
+
+/** Det eleven frågar om: ett eller flera inringade områden och elementen i dem. */
 export interface Lasso {
   pageIndex: number;
-  points: [number, number][];
+  areas: Area[];
+  ids: string[];
 }
 
 export const LASSO_COLOR = "#ea580c";

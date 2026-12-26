@@ -5,7 +5,7 @@
 // sample har ingen systemprompt och tar bilderna separat, så instruktionen,
 // bildernas ordning och svarsformatet står i själva texten.
 
-import type { Page } from "../../src/types";
+import type { Lasso, Page } from "../../src/types";
 import { buildContext } from "../../src/tutor/context";
 import { askInstruction, SYSTEM_PROMPT, type Effort, TutorReplySchema, type TutorReply } from "../../src/tutor/prompt";
 import { snapshot } from "../../src/tutor/snapshot";
@@ -48,7 +48,7 @@ async function blobFrom(dataUrl: string): Promise<Blob> {
 
 export async function askTutor(
   page: Page,
-  opts: { apiKey?: string; lastAskAt: number; lasso?: [number, number][]; question?: string; effort?: Effort },
+  opts: { apiKey?: string; lastAskAt: number; lasso?: Lasso; question?: string; effort?: Effort },
 ): Promise<TutorResult> {
   const sample = await cap("sample");
   if (!sample) throw new TutorError("Handledaren finns bara när Themat är öppen i Claude (appen eller claude.ai).");
@@ -59,7 +59,7 @@ export async function askTutor(
     );
 
   const t0 = performance.now();
-  const { main, overview, scale, offset } = await snapshot(page, opts.lasso, BUDGET);
+  const { main, overview, scale, offset } = await snapshot(page, opts.lasso?.areas, BUDGET);
   const context = buildContext(page, scale, { w: main.w, h: main.h }, opts.lastAskAt, opts.lasso, offset);
 
   // Bilderna i den ordning texten beskriver dem. Får inte alla plats tas uppgiftsbilderna bort sist först.

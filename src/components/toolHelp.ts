@@ -1,4 +1,5 @@
 import {
+  BoxSelect,
   BookOpen,
   CircleDot,
   CircleHelp,
@@ -116,7 +117,7 @@ export const TOOLS = {
     label: "Spela upp",
     icon: Play,
     tip: "Spela upp sidan som ett explanogram",
-    help: "Spelar upp sidan steg för steg, som en förklaring i din egen handstil. Det suddade kommer inte med. Föreslå ordning låter handledaren ordna stegen logiskt, och Ändra låter dig flytta steg eller be om ett nytt förslag.",
+    help: "Spelar upp sidan steg för steg, som en förklaring i din egen handstil. Det suddade kommer inte med. Sidan spelas där den ligger, och du kan när som helst ta pennan och rita vidare. Föreslå ordning låter handledaren ordna stegen logiskt. I Ordningen flyttar du steg, byter rubrik, tar bort steg eller ber om ett nytt förslag.",
   },
   help: { label: "Hjälp", icon: CircleHelp, tip: "Hjälp", help: "Visar den här rutan." },
   more: { label: "Mer", icon: Ellipsis, tip: "Mer", help: "Det som används mer sällan." },
@@ -215,6 +216,12 @@ export const SELECTION = {
     icon: ScanSearch,
     tip: "Zooma till det inringade",
     help: "Förstora det inringade så att det fyller skärmen, eller välj 150, 200 eller 300 %.",
+  },
+  all: {
+    label: "Välj alla",
+    icon: BoxSelect,
+    tip: "Välj allt på sidan (Ctrl+A)",
+    help: "Markerar allt på sidan. Vill du ta med en del till ringar du in den också. Tryck bredvid för att släppa markeringen.",
   },
   delete: {
     label: "Radera",

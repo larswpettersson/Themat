@@ -10,6 +10,7 @@ import { colorLabel, PEN_COLORS, PEN_SIZES, sizeLabel } from "../penColors";
 import { type IconType } from "./icons";
 import { Popover } from "./Popover";
 import { MORE, TOOLS, type ToolHelp } from "./toolHelp";
+import { usePlayer } from "../explain/player";
 import { useStore } from "../store";
 import { zoomAt } from "../zoom";
 import { penPosition } from "../penPosition";
@@ -231,6 +232,7 @@ const Sep = (): ReactNode => <span className="sep" aria-hidden />;
 
 export function Toolbar() {
   const s = useStore();
+  const playing = usePlayer((p) => p.page !== null);
   const fileInput = useRef<HTMLInputElement>(null);
   const nbInput = useRef<HTMLInputElement>(null);
   const nb = s.notebook;
@@ -338,8 +340,9 @@ export function Toolbar() {
       </button>
       <IconButton
         t={TOOLS.play}
-        disabled={!nb?.pages[s.activePage]?.elements.some((e) => e.type === "stroke")}
-        onClick={() => s.openExplain()}
+        disabled={!playing && !nb?.pages[s.activePage]?.elements.some((e) => e.type === "stroke")}
+        active={playing}
+        onClick={() => (playing ? s.closeExplain() : s.openExplain())}
       />
       <IconButton t={TOOLS.help} onClick={() => s.setHelpOpen(true)} />
       <Popover

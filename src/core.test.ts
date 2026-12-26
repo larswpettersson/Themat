@@ -221,7 +221,7 @@ describe("lasso", () => {
     expect(plain.focus).toBeUndefined();
     expect(plain.student_regions[0].in_focus).toBeUndefined();
     const lasso: [number, number][] = [[0, 380], [100, 380], [100, 440], [0, 440]];
-    const ctx = buildContext(page, 2, { w: 1588, h: 2246 }, 0, lasso);
+    const ctx = buildContext(page, 2, { w: 1588, h: 2246 }, 0, { areas: [lasso], ids: ["b"] });
     expect(ctx.student_regions.map((r) => r.in_focus)).toEqual([false, true]);
     expect(ctx.focus!.bbox).toEqual({ x: 0, y: 760, w: 200, h: 120 });
   });

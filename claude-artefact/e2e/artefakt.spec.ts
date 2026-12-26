@@ -214,7 +214,7 @@ test.describe("med Claude", () => {
   test("A-EXPL-01: Föreslå ordning i uppspelningen går via Claude (sample)", async ({ page }) => {
     await draw(page, [100, 120], [300, 130]);
     await page.getByRole("button", { name: "Spela upp" }).click();
-    const player = page.getByRole("dialog", { name: "Spela upp" });
+    const player = page.getByRole("region", { name: "Spela upp" });
     await player.getByRole("button", { name: "Föreslå ordning" }).click();
     await expect(player.getByTestId("explain-title")).toHaveText("Hela uträkningen");
     const calls = await page.evaluate(() => window.__mock.sample);

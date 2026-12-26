@@ -74,14 +74,24 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 
 ## 12. Ett explanogram förklarar, det återger inte
 - Uppspelningen visar bara det som står kvar på sidan: inga suddningar, omtag eller misstag.
-- Ordningen är logisk, inte nödvändigtvis den skrivna. Handledaren föreslår, eleven putsar med pilar eller en kommentar, och ingenting behöver skrivas om.
+- Ordningen är logisk, inte nödvändigtvis den skrivna. Handledaren föreslår, eleven putsar: flyttar, byter rubrik, tar bort steg eller skriver en kommentar. Ingenting behöver skrivas om.
 - Hennes egen handstil i rörelse, med korta jämna pauser i stället för de verkliga.
+- Ett steg som tas bort döljs bara i uppspelningen. Skriften på sidan rörs aldrig av ordningen.
+- Det som ritas med spelaren öppen hamnar i steget man står på.
 - En enda ordning per sida och en knapp (▶), inget val mellan "verklig" och "AI".
 
 ## 13. Markera först, välj sedan
 - Det finns ett enda lasso. Det är det enda sättet att peka ut en del av sidan.
-- När något är inringat kommer en rad under det med det man kan göra: **?** (fråga), **Skriv en fråga** (tangentbord eller handskrift), **Säg en fråga**, **Zooma** och **Radera**. Efteråt är pennan tillbaka.
+- När något är inringat kommer en rad under det med det man kan göra: **?** (fråga), **Skriv en fråga** (tangentbord eller handskrift), **Säg en fråga**, **Zooma**, **Välj alla** och **Radera**. Efteråt är pennan tillbaka.
 - Raden ligger alltid helt inne på skärmen, även när det inringade når kanten.
+
+- Fler inringningar **läggs till**. Ett tryck bredvid släpper allt. **Välj alla** tar hela sidan.
+- Det som görs gäller **exakt det markerade**, även när det ligger på flera ställen.
+
+## 14. En vy
+- Allt sker på sidan. Ett läge, som uppspelningen, lägger till en rad eller en panel men byter aldrig ut sidan.
+- Då fungerar pennan, suddet, lassot, zoomen och snabbmenyn likadant överallt, och handen behöver inte lära om.
+- Att börja skriva räcker för att lämna uppspelningen; inget läge måste stängas först.
 
 ## Att göra (beslutat, inte byggt)
 - **Dela explanogram.** Som video eller länk, och vem som gör och tittar (eleven, förälder, lärare). Utreds.
