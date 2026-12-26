@@ -99,6 +99,10 @@ function Bar() {
     listening.current?.stop();
     void s().writeOnPage(lasso, question);
   };
+  const explain = () => {
+    listening.current?.stop();
+    void s().describeSelection(lasso, question.trim() || undefined);
+  };
   const zoomTo = (z?: number) => {
     const { pageIndex } = selection;
     s().doneWithLasso();
@@ -186,7 +190,7 @@ function Bar() {
         >
           <textarea
             aria-label="Din fråga"
-            placeholder="Fråga om det markerade, eller beskriv vad som ska skrivas på sidan"
+            placeholder="Fråga om det markerade, eller säg vad som ska skrivas eller förklaras"
             rows={2}
             autoFocus
             value={question}
@@ -210,6 +214,15 @@ function Bar() {
           <div className="selbar-actions">
             <button type="button" onClick={() => setAsking(false)}>
               Avbryt
+            </button>
+            <button
+              type="button"
+              className="selbar-write"
+              disabled={thinking || selection.ids.length === 0}
+              data-tip={SELECTION.explain.tip}
+              onClick={explain}
+            >
+              <SELECTION.explain.icon size={18} strokeWidth={1.8} aria-hidden /> {SELECTION.explain.label}
             </button>
             <button
               type="button"

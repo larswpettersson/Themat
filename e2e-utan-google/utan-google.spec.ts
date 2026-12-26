@@ -117,3 +117,25 @@ test("K-TOOLBAR-01 / K-HELP-01: lugn verktygsrad på en rad, och Hjälp förklar
   await checkCalmToolbar(page);
   await checkHelpCoversAll(page);
 });
+
+test("K-EXPL-08: ingen mikrofon, men beskrivningen går att skriva medan det markerade spelas", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { SpeechRecognition: class { start() { throw new Error("mikrofonen får inte användas"); } } });
+  });
+  await page.reload();
+  await expect(page.getByTestId("page")).toHaveCount(1);
+  await draw(page);
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  const player = page.getByRole("region", { name: "Spela upp" });
+  await expect(player.getByRole("button", { name: "Spela in" })).toHaveCount(0);
+  await page.keyboard.press("Control+a");
+  await player.getByRole("button", { name: "Berätta" }).click();
+  await page.getByTestId("recorder").getByRole("textbox", { name: "Beskrivning" }).fill("Det här är linjen. Den lutar nedåt.");
+  await player.getByRole("button", { name: "Klar med inspelningen" }).click();
+  const phrases = page.getByRole("complementary", { name: "Ordningen" }).getByRole("textbox", { name: "Beskrivning" });
+  await expect(phrases).toHaveCount(2);
+  await expect(phrases.nth(0)).toHaveValue("Det här är linjen.");
+  // Frågerutan i ordningen heter något annat; undertexten syns i uppspelningen.
+  await player.getByRole("button", { name: "Spela", exact: true }).click();
+  await expect(page.getByTestId("explain-subtitle")).toHaveText("Det här är linjen.");
+});

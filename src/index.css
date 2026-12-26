@@ -744,6 +744,7 @@ label.radio .hint-text {
 }
 .selbar-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
 }
@@ -1018,6 +1019,86 @@ label.radio .hint-text {
   user-select: text;
   -webkit-user-select: text;
 }
+.explain-rec {
+  color: #dc2626;
+}
+.explain-subtitle,
+.explain-recorder {
+  position: fixed;
+  left: 50%;
+  bottom: 66px;
+  transform: translateX(-50%);
+  z-index: 19;
+  width: max-content;
+  max-width: min(640px, calc(100vw - 24px));
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 18px;
+}
+.explain-subtitle {
+  background: rgb(28 25 23 / 0.85);
+  color: #fff;
+  text-align: center;
+  pointer-events: none;
+}
+.explain-recorder {
+  width: min(560px, calc(100vw - 24px));
+  background: #fff;
+  border: 1px solid #dc2626;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.2);
+}
+.explain-recorder p {
+  margin: 0;
+}
+.explain-recorder textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.rec-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #dc2626;
+}
+.explain-has {
+  flex: none;
+  color: var(--accent);
+}
+.explain-phrases {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 2px 0 6px 22px;
+}
+.explain-phrase {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.explain-phrase textarea {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+}
+.explain-add {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* Ordningen ligger till höger: undertexten centreras i det som är kvar. */
+.explain-edit ~ .explain-subtitle {
+  left: calc(50% - 160px);
+}
 /* Smal skärm: ordningen är en låda nedifrån, så att sidan syns ovanför. */
 @media (max-width: 900px) {
   .explain-edit {
@@ -1029,6 +1110,10 @@ label.radio .hint-text {
   .pages.with-panel {
     padding-right: 12px;
     padding-bottom: 50vh;
+  }
+  .explain-edit ~ .explain-subtitle {
+    left: 50%;
+    bottom: calc(42vh + 72px);
   }
   .explain-text {
     display: none;

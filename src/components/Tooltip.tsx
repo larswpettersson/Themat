@@ -8,7 +8,7 @@ const DELAY_MS = 300;
  * och försvinner så fort man trycker, flyttar bort eller scrollar.
  */
 export function Tooltip() {
-  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [tip, setTip] = useState<{ text: string; x: number; y: number; above: boolean } | null>(null);
 
   useEffect(() => {
     let timer = 0;
@@ -29,7 +29,9 @@ export function Tooltip() {
         const text = el.getAttribute("data-tip");
         if (!text || !el.isConnected) return;
         const r = el.getBoundingClientRect();
-        setTip({ text, x: r.left + r.width / 2, y: r.bottom + 6 });
+        // Knappar längst ned på skärmen (spelarraden) får tipset ovanför sig.
+        const above = r.bottom + 70 > window.innerHeight;
+        setTip({ text, x: r.left + r.width / 2, y: above ? window.innerHeight - r.top + 6 : r.bottom + 6, above });
       }, DELAY_MS);
     };
     const out = (e: PointerEvent) => {
@@ -56,7 +58,7 @@ export function Tooltip() {
   // Håll tipset inom skärmen även för knappar längst ut till höger.
   const left = Math.min(Math.max(tip.x, 90), window.innerWidth - 90);
   return (
-    <div className="tooltip no-print" role="tooltip" style={{ left, top: tip.y }}>
+    <div className="tooltip no-print" role="tooltip" style={tip.above ? { left, bottom: tip.y } : { left, top: tip.y }}>
       {tip.text}
     </div>
   );

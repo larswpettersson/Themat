@@ -106,3 +106,63 @@ export async function fakeSpeech(page: Page, voices: { lang: string; localServic
 }
 
 export const spoken = (page: Page) => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
+
+/**
+ * Låtsas-mikrofon och låtsas-röst. window.hear(text, klar) är det som sägs;
+ * det som läses upp hamnar i window.said och tar 150 ms.
+ */
+export async function fakeVoice(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    let current: { finals: string[]; onresult?: (e: unknown) => void; onend?: () => void } | null = null;
+    const listenTo = (r: typeof current) => (current = r);
+    w.SpeechRecognition = class {
+      finals: string[] = [];
+      onresult?: (e: unknown) => void;
+      onend?: () => void;
+      start() {
+        listenTo(this);
+      }
+      stop() {
+        current = null;
+        setTimeout(() => this.onend?.(), 20);
+      }
+    };
+    w.hear = (text: string, isFinal: boolean) => {
+      const r = current!;
+      const all = [...r.finals.map((t) => Object.assign([{ transcript: t }], { isFinal: true })), Object.assign([{ transcript: text }], { isFinal })];
+      if (isFinal) r.finals.push(text);
+      r.onresult?.({ results: all });
+    };
+    const said: string[] = [];
+    w.said = said;
+    w.SpeechSynthesisUtterance = class {
+      text: string;
+      onend?: () => void;
+      constructor(text: string) {
+        this.text = text;
+      }
+    };
+    let timer = 0;
+    Object.defineProperty(window, "speechSynthesis", {
+      configurable: true,
+      value: {
+        cancel: () => clearTimeout(timer),
+        speak: (u: { text: string; onend?: () => void }) => {
+          if (!u.text) return;
+          said.push(u.text);
+          timer = window.setTimeout(() => u.onend?.(), 150);
+        },
+        getVoices: () => [{ lang: "sv-SE", localService: true, default: true, name: "Alma", voiceURI: "a" }],
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      },
+    });
+  });
+  await page.reload();
+  await expect(page.getByTestId("page")).not.toHaveCount(0);
+}
+
+export const said = (page: Page) => page.evaluate(() => (window as unknown as { said: string[] }).said);
+export const hear = (page: Page, text: string, isFinal = true) =>
+  page.evaluate(([t, f]) => (window as unknown as { hear: (t: string, f: boolean) => void }).hear(t as string, f as boolean), [text, isFinal]);

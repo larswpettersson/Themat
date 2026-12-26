@@ -225,6 +225,79 @@ test.describe("med Claude", () => {
     expect(calls[0].images).toBe(1);
   });
 
+  /** Claudes diktering och röst. unavailable: svenska stöds inte. */
+  async function withVoice(page: Page, unavailable = false) {
+    await page.addInitScript((unavailable) => {
+      const w = window as unknown as Record<string, unknown>;
+      const said: unknown[] = [];
+      w.said = said;
+      type F = (e: Record<string, unknown>) => void;
+      let final: F, state: F;
+      w.hear = (text: string) => final({ text });
+      const extra: Record<string, unknown> = {
+        dictation: {
+          start: async (o: { language: string }) => {
+            w.language = o.language;
+            if (unavailable) throw { code: "unavailable", message: "" };
+            state({ state: "listening" });
+          },
+          stop: async () => state({ state: "idle", reason: "stopped" }),
+          onPartial: () => () => undefined,
+          onFinal: (f: F) => ((final = f), () => undefined),
+          onState: (f: F) => ((state = f), () => undefined),
+        },
+        tts: {
+          languages: async () => ["en", "sv"],
+          speak: async (text: string, o: unknown) => {
+            said.push([text, o]);
+            await new Promise((r) => setTimeout(r, 100));
+            return { playedMs: 100 };
+          },
+          stop: async () => undefined,
+        },
+      };
+      const original = window.claude!.use;
+      window.claude = { use: async (name) => extra[name] ?? original(name) };
+    }, unavailable);
+    await page.reload();
+    await expect(page.getByTestId("page")).toHaveCount(1);
+  }
+
+  test("A-VOICE-01: Spela in använder Claudes diktering och uppspelningen Claudes röst, på svenska", async ({ page }) => {
+    await withVoice(page);
+    await draw(page, [100, 120], [300, 130]);
+    await page.getByRole("button", { name: "Spela upp" }).click();
+    const player = page.getByRole("region", { name: "Spela upp" });
+    await page.keyboard.press("Control+a");
+    await player.getByRole("button", { name: "Spela in" }).click();
+    await expect(page.getByTestId("explain-page").locator("path")).toHaveCount(1);
+    await page.waitForTimeout(700);
+    await page.evaluate(() => (window as unknown as { hear: (t: string) => void }).hear("Här är linjen"));
+    await player.getByRole("button", { name: "Klar med inspelningen" }).click();
+    await expect(page.getByRole("complementary", { name: "Ordningen" }).getByRole("textbox", { name: "Beskrivning" })).toHaveValue("Här är linjen");
+    await player.getByRole("button", { name: "Spela", exact: true }).click();
+    await expect(page.getByTestId("explain-subtitle")).toHaveText("Här är linjen");
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { said: unknown[] }).said))
+      .toEqual([["Här är linjen", { language: "sv", rate: 1 }]]);
+    expect(await page.evaluate(() => (window as unknown as { language: string }).language)).toBe("sv");
+  });
+
+  test("A-VOICE-02: finns inte svensk diktering går det att skriva i stället", async ({ page }) => {
+    await withVoice(page, true);
+    await draw(page, [100, 120], [300, 130]);
+    await page.getByRole("button", { name: "Spela upp" }).click();
+    const player = page.getByRole("region", { name: "Spela upp" });
+    await page.keyboard.press("Control+a");
+    await player.getByRole("button", { name: "Spela in" }).click();
+    const box = page.getByTestId("recorder");
+    await expect(box).toContainText("Diktering på svenska finns inte här");
+    await box.getByRole("textbox", { name: "Beskrivning" }).fill("Skrivet i stället");
+    await player.getByRole("button", { name: "Klar med inspelningen" }).click();
+    await expect(page.getByRole("complementary", { name: "Ordningen" }).getByRole("textbox", { name: "Beskrivning" })).toHaveValue("Skrivet i stället");
+    await expect(player.getByRole("button", { name: "Berätta" })).toBeVisible();
+  });
+
   test("A-HAND-01: Skriv på sidan använder Opus och får skriva lösningar", async ({ page }) => {
     await draw(page, [100, 120], [120, 150]);
     await page.keyboard.press("Control+a");

@@ -9,6 +9,7 @@ import { defineConfig, type Plugin } from "vite";
 //   lagringen    → db (privat per användare i Claude-kontot)
 //   Google Drive → mcp (användarens Google Drive-koppling i Claude)
 //   spara fil    → downloads
+//   rösten       → dictation och tts, där de finns
 //   mappar, utskrift och kamera finns inte i artefakten.
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -18,6 +19,7 @@ const own = path.join(here, "src");
 const swaps = new Map(
   Object.entries({
     "src/platform.ts": "platform.ts",
+    "src/voice.ts": "voice.ts",
     "src/tutor/client.ts": "client.ts",
     "src/google/drive.ts": "drive.ts",
     "src/folder.ts": "folder.ts",

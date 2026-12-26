@@ -8,9 +8,11 @@ import { bubbleBox, clampHint } from "./hints/bubble";
 import { placeHint } from "./hints/placement";
 import { studentRegions } from "./tutor/context";
 import { boxArea, boxOf, inArea } from "./selection";
+import { describe } from "./explain/narration";
 import { usePlayer } from "./explain/player";
 import { addToStep, currentStep, hideSteps, resolve, showHidden } from "./explain/order";
 import { layoutNotes } from "./tutor/layout";
+import { prepareVoice } from "./voice";
 import { speakAloud, stopSpeaking, unlockSpeech } from "./speech";
 import type { Effort } from "./tutor/prompt";
 import * as folder from "./folder";
@@ -103,7 +105,7 @@ function loadSettings(): Settings {
   }
 }
 
-export type TutorStatus = { kind: "idle" } | { kind: "thinking"; writing?: boolean } | { kind: "error"; message: string };
+export type TutorStatus = { kind: "idle" } | { kind: "thinking"; doing?: "write" | "describe" } | { kind: "error"; message: string };
 
 /** Kort meddelande högst upp (sparat, tips, fel). */
 export type Notice = {
@@ -252,6 +254,8 @@ interface State {
   askTutor(lasso?: Lasso, question?: string): Promise<void>;
   /** Skriv ny text på sidan i elevens handstil. Gäller det markerade. */
   writeOnPage(lasso: Lasso, instruction: string): Promise<void>;
+  /** Skriv en beskrivning av det markerade till explanogrammet. */
+  describeSelection(lasso: Lasso, instruction?: string): Promise<void>;
 
   /** Välj en mapp där varje block sparas som en mapp och varje sida som en fil. */
   connectFolder(): Promise<void>;
@@ -755,6 +759,7 @@ export const useStore = create<State>()((set, get) => ({
     const nb = get().notebook;
     if (!nb) return;
     set({ pie: null, selection: null, selectedId: null });
+    prepareVoice();
     usePlayer.getState().open(Math.min(pageIndex ?? get().activePage, nb.pages.length - 1));
   },
   closeExplain: () => usePlayer.getState().close(),
@@ -786,8 +791,8 @@ export const useStore = create<State>()((set, get) => ({
       const { askExplainOrder, describeError } = await import("./tutor/client");
       try {
         const steps = await askExplainOrder(page, { apiKey: settings.apiKey, comment, effort: settings.effort });
-        const hidden = get().notebook?.pages[pageIndex]?.explain?.hidden;
-        get().setExplain(pageIndex, { steps, hidden, by: comment ? "edited" : "ai", updatedAt: Date.now() });
+        const old = get().notebook?.pages[pageIndex]?.explain;
+        get().setExplain(pageIndex, { ...old, steps, by: comment ? "edited" : "ai", updatedAt: Date.now() });
         // Visa förslaget direkt, om spelaren fortfarande är öppen på sidan.
         if (usePlayer.getState().page === pageIndex) usePlayer.getState().play(0);
       } catch (e) {
@@ -965,7 +970,7 @@ export const useStore = create<State>()((set, get) => ({
     }
     const { pageIndex } = lasso;
     const pageId = notebook.pages[pageIndex]?.id;
-    set({ tutor: { kind: "thinking", writing: true }, lasso });
+    set({ tutor: { kind: "thinking", doing: "write" }, lasso });
     let mod: typeof import("./tutor/client");
     try {
       mod = await import("./tutor/client");
@@ -1034,6 +1039,40 @@ export const useStore = create<State>()((set, get) => ({
       // Markerad direkt: går att dra till rätt plats eller radera.
       usePlayer.getState().edit();
       get().selectIds(i, ids, true);
+    } catch (e) {
+      console.error(e);
+      set({ lasso: null, tutor: { kind: "error", message: mod.describeError(e) } });
+    }
+  },
+
+  async describeSelection(lasso, instruction) {
+    const { notebook, settings, tutor } = get();
+    if (!notebook || tutor.kind === "thinking") return;
+    get().doneWithLasso();
+    if (!ARTEFACT && !settings.apiKey) {
+      set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
+      return;
+    }
+    const { pageIndex } = lasso;
+    const page = notebook.pages[pageIndex];
+    set({ tutor: { kind: "thinking", doing: "describe" }, lasso });
+    let mod: typeof import("./tutor/client");
+    try {
+      mod = await import("./tutor/client");
+    } catch {
+      set({ lasso: null, tutor: { kind: "error", message: "Appen har uppdaterats. Ladda om sidan med Ctrl + Shift + R och försök igen." } });
+      return;
+    }
+    try {
+      const phrases = await mod.askDescription(page, { apiKey: settings.apiKey, lasso, instruction, effort: settings.effort });
+      set({ lasso: null, tutor: { kind: "idle" } });
+      const nb = get().notebook;
+      const i = nb?.pages.findIndex((p) => p.id === page.id) ?? -1;
+      if (!nb || nb.id !== notebook.id || i < 0) return;
+      get().setExplain(i, describe(nb.pages[i], lasso.ids, phrases));
+      // Visa beskrivningen i ordningen, så att den går att läsa och ändra.
+      if (usePlayer.getState().page !== i) usePlayer.getState().open(i);
+      usePlayer.getState().review(phrases[0].ids[0]);
     } catch (e) {
       console.error(e);
       set({ lasso: null, tutor: { kind: "error", message: mod.describeError(e) } });

@@ -91,8 +91,16 @@ export interface ExplainStep {
   ids: string[];
 }
 
+/** En fras i beskrivningen, och dragen som ritas medan den läses upp. */
+export interface Phrase {
+  text: string;
+  ids: string[];
+}
+
 export interface Explain {
   steps: ExplainStep[];
+  /** Beskrivningen, som läses upp och visas som undertext. Bara text; ljud sparas aldrig. */
+  narration?: Phrase[];
   /** Steg som tagits bort ur uppspelningen. Skriften finns kvar på sidan. at = platsen de hade. */
   hidden?: (ExplainStep & { at: number })[];
   /** time = skrivordningen, ai = handledarens förslag, edited = ändrad för hand. */

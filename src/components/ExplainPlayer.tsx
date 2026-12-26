@@ -1,11 +1,33 @@
-import { ArrowDown, ArrowUp, GripVertical, ListOrdered, Pause, Play, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Circle,
+  GripVertical,
+  Link2,
+  ListOrdered,
+  MessageSquareText,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Square,
+  Trash2,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { currentStep, resolve, schedule } from "../explain/order";
+import { activePhrases, stepOfPhrase, withNarration, withoutOrder } from "../explain/narration";
+import { Narrator } from "../explain/narrator";
+import { cueAt, currentStep, resolve, schedule } from "../explain/order";
 import { usePlayer } from "../explain/player";
+import { useRecorder } from "../explain/recorder";
 import { unionBox } from "../geometry";
 import { boxOf } from "../selection";
 import { useStore } from "../store";
-import type { ExplainStep, Page } from "../types";
+import type { ExplainStep, Page, Phrase } from "../types";
+import { canNarrate, dictationMode, hush, onVoiceChange, prepareVoice, say } from "../voice";
 import { showBox } from "../zoom";
 
 /**
@@ -23,11 +45,23 @@ export function ExplainPlayer() {
 
 function Player({ index, page }: { index: number; page: Page }) {
   const { close, play, pause, seek } = usePlayer.getState();
-  const { t, playing, showing, speed, panel, selected } = usePlayer();
+  const { t, playing, showing, speed, panel, selected, only, voice } = usePlayer();
+  const recording = useRecorder((s) => s.on);
+  const [, refresh] = useState(0);
+  // Mikrofonen och rösterna kan dyka upp en stund efter start.
+  useEffect(() => onVoiceChange(() => refresh((n) => n + 1)), []);
   const busy = useStore((s) => s.explainBusy);
   const suggest = useStore((s) => s.suggestExplain);
-  const steps = useMemo(() => resolve(page), [page]);
-  const tl = useMemo(() => schedule(page, steps), [page, steps]);
+  const steps = useMemo(() => {
+    const all = resolve(page);
+    if (!only) return all;
+    const picked = new Set(only);
+    return all.map((st) => ({ ...st, ids: st.ids.filter((id) => picked.has(id)) })).filter((st) => st.ids.length);
+  }, [page, only]);
+  // Under inspelningen är det hon som talar: då läses och visas inget annat.
+  const phrases = useMemo(() => (only ? [] : activePhrases(page)), [page, only]);
+  const tl = useMemo(() => schedule(page, steps, phrases), [page, steps, phrases]);
+  const narrated = phrases.length > 0;
 
   useLayoutEffect(() => {
     usePlayer.setState((s) => ({ tl, t: Math.min(s.t, tl.total) }));
@@ -35,11 +69,16 @@ function Player({ index, page }: { index: number; page: Page }) {
 
   useEffect(() => {
     if (!playing) return;
+    const narrator = new Narrator(say);
     let last = performance.now();
     let raf = 0;
     const tick = (now: number) => {
       const s = usePlayer.getState();
-      const next = Math.min(s.t + (now - last) * s.speed, s.tl.total);
+      const next = narrator.step(s.tl, s.t, (now - last) * s.speed, {
+        voice: s.voice && !useRecorder.getState().on && canNarrate(),
+        rate: s.speed === 1 ? 1 : 1.5,
+        now,
+      });
       last = now;
       if (next >= s.tl.total) {
         usePlayer.setState({ t: next, playing: false });
@@ -49,8 +88,15 @@ function Player({ index, page }: { index: number; page: Page }) {
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [playing]);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (narrated) hush();
+    };
+    // Rösten av eller på: börja om med frasen som pågår.
+  }, [playing, voice, narrated]);
+
+  // Stängs spelaren mitt i en inspelning sparas det som hann sägas.
+  useEffect(() => () => useRecorder.getState().stop(), []);
 
   // Följ med när nästa drag ritas utanför det som syns.
   const drawing = playing ? tl.items.findLast((it) => it.start <= t)?.stroke : undefined;
@@ -73,8 +119,10 @@ function Player({ index, page }: { index: number; page: Page }) {
 
   const step = currentStep({ tl, t, selected }, steps);
   const atEnd = showing && !playing && t >= tl.total;
+  const cue = showing && narrated ? cueAt(tl, t) : undefined;
   const togglePlay = () => {
     if (playing) return pause();
+    if (narrated && voice) prepareVoice();
     useStore.getState().clearSelection();
     if (selected !== null) play(tl.stepStarts[step] ?? 0);
     else play(t >= tl.total ? 0 : t);
@@ -82,7 +130,13 @@ function Player({ index, page }: { index: number; page: Page }) {
 
   return (
     <>
-      {panel && <OrderPanel index={index} page={page} steps={steps} current={step} starts={tl.stepStarts} />}
+      {recording && <RecorderBox />}
+      {panel && !recording && <OrderPanel index={index} page={page} steps={steps} current={step} starts={tl.stepStarts} />}
+      {cue && !recording && (
+        <p className="explain-subtitle no-print" data-testid="explain-subtitle">
+          {cue.text}
+        </p>
+      )}
       <div className="explain-bar no-print" role="region" aria-label="Spela upp" data-ended={atEnd}>
         <button className="icon" aria-label={playing ? "Pausa" : "Spela"} onClick={togglePlay}>
           {playing ? <Pause size={20} aria-hidden /> : atEnd ? <RotateCcw size={20} aria-hidden /> : <Play size={20} aria-hidden />}
@@ -109,6 +163,32 @@ function Player({ index, page }: { index: number; page: Page }) {
           {steps.length ? (steps[step]?.title ?? `Steg ${step + 1} av ${steps.length}`) : "Inget att spela"}
         </span>
         <button
+          className={`icon explain-rec${recording ? " active" : ""}`}
+          aria-label={recording ? "Klar med inspelningen" : dictationMode() === "speech" ? "Spela in" : "Berätta"}
+          data-tip={
+            recording
+              ? "Klar: spara beskrivningen"
+              : dictationMode() === "speech"
+                ? "Berätta om det markerade, eller medan du ritar"
+                : "Skriv en beskrivning av det markerade, eller medan du ritar"
+          }
+          onClick={() => (recording ? useRecorder.getState().stop() : useRecorder.getState().start(index))}
+        >
+          {recording ? <Square size={18} fill="currentColor" aria-hidden /> : <Circle size={18} fill="currentColor" aria-hidden />}
+        </button>
+        <button
+          className="icon"
+          aria-label={voice ? "Stäng av rösten" : "Sätt på rösten"}
+          data-tip={voice ? "Stäng av rösten" : "Läs upp beskrivningen"}
+          disabled={!narrated || !canNarrate()}
+          onClick={() => {
+            if (!voice) prepareVoice();
+            usePlayer.setState({ voice: !voice });
+          }}
+        >
+          {voice ? <Volume2 size={20} aria-hidden /> : <VolumeX size={20} aria-hidden />}
+        </button>
+        <button
           className="explain-speed"
           aria-label="Hastighet"
           data-tip="Hastighet"
@@ -116,7 +196,7 @@ function Player({ index, page }: { index: number; page: Page }) {
         >
           {speed}×
         </button>
-        <button className="ask" disabled={busy} onClick={() => void suggest(index)} aria-label="Föreslå ordning" data-tip="Handledaren föreslår en logisk ordning">
+        <button className="ask" disabled={busy || recording} onClick={() => void suggest(index)} aria-label="Föreslå ordning" data-tip="Handledaren föreslår en logisk ordning">
           <Sparkles size={18} aria-hidden />
           <span className="explain-text">{busy ? "Tänker…" : "Föreslå ordning"}</span>
         </button>
@@ -125,6 +205,7 @@ function Player({ index, page }: { index: number; page: Page }) {
           aria-label="Ordningen"
           data-tip="Ordningen: flytta, ändra och ta bort steg"
           aria-expanded={panel}
+          disabled={recording}
           onClick={() => usePlayer.setState({ panel: !panel })}
         >
           <ListOrdered size={20} aria-hidden />
@@ -192,7 +273,9 @@ function OrderPanel({
     pick(checked.includes(i) ? checked.filter((c) => c !== i) : [...checked, i]);
   };
   const save = (next: ExplainStep[]) =>
-    s.setExplain(index, { steps: next, hidden: page.explain?.hidden, by: "edited", updatedAt: Date.now() });
+    s.setExplain(index, { ...page.explain, steps: next, by: "edited", updatedAt: Date.now() });
+  const phrases = activePhrases(page).map((p) => ({ ...p, step: stepOfPhrase(steps, p) }));
+  const saveNarration = (f: (all: Phrase[]) => Phrase[]) => s.setExplain(index, withNarration(page, f(page.explain?.narration ?? [])));
   const move = (from: number, to: number) => {
     if (from === to || to < 0 || to >= steps.length) return;
     const next = [...steps];
@@ -265,6 +348,7 @@ function OrderPanel({
                 <button className="link-button" aria-expanded={open} onClick={() => choose(i)}>
                   {name}
                 </button>
+                {phrases.some((p) => p.step === i) && <MessageSquareText className="explain-has" size={16} aria-label="Har beskrivning" />}
               </div>
               {open && (
                 <div className="explain-tools">
@@ -295,6 +379,33 @@ function OrderPanel({
                   </button>
                 </div>
               )}
+              {open && (
+                <div className="explain-phrases">
+                  {phrases
+                    .filter((p) => p.step === i)
+                    .map((p) => (
+                      <PhraseEditor
+                        key={`${p.index}:${p.text}`}
+                        phrase={p}
+                        linkable={!!selection?.ids.length}
+                        onFocus={() => s.selectIds(index, p.ids)}
+                        onText={(text) =>
+                          saveNarration((all) =>
+                            text ? all.map((x, j) => (j === p.index ? { ...x, text } : x)) : all.filter((_, j) => j !== p.index),
+                          )
+                        }
+                        onLink={() => {
+                          const strokes = new Set(steps.flatMap((x) => x.ids));
+                          const ids = selection?.ids.filter((id) => strokes.has(id)) ?? [];
+                          if (ids.length) saveNarration((all) => all.map((x, j) => (j === p.index ? { ...x, ids } : x)));
+                        }}
+                      />
+                    ))}
+                  <button className="explain-add" onClick={() => saveNarration((all) => [...all, { text: "Ny beskrivning", ids: st.ids }])}>
+                    <Plus size={16} aria-hidden /> Beskrivning
+                  </button>
+                </div>
+              )}
             </li>
           );
         })}
@@ -304,12 +415,12 @@ function OrderPanel({
           Borttagna steg ({hidden}): visa igen
         </button>
       )}
-      {page.explain && (
+      {page.explain && page.explain.by !== "time" && (
         <button
           onClick={() => {
             usePlayer.setState({ selected: null });
             s.clearSelection();
-            s.setExplain(index, undefined);
+            s.setExplain(index, withoutOrder(page));
           }}
         >
           Ta bort förslaget
@@ -336,5 +447,81 @@ function OrderPanel({
         {busy ? "Tänker…" : "Nytt förslag"}
       </button>
     </aside>
+  );
+}
+
+/** En fras i beskrivningen: texten går att ändra, och vilka drag den hör till. */
+function PhraseEditor({
+  phrase,
+  linkable,
+  onFocus,
+  onText,
+  onLink,
+}: {
+  phrase: Phrase;
+  linkable: boolean;
+  onFocus: () => void;
+  onText: (text: string) => void;
+  onLink: () => void;
+}) {
+  return (
+    <div className="explain-phrase">
+      <textarea
+        aria-label="Beskrivning"
+        rows={Math.min(5, Math.ceil(phrase.text.length / 18) || 1)}
+        defaultValue={phrase.text}
+        onFocus={onFocus}
+        onBlur={(e) => {
+          const text = e.target.value.trim();
+          if (text !== phrase.text) onText(text);
+        }}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Escape" || (e.key === "Enter" && !e.shiftKey)) {
+            e.preventDefault();
+            e.currentTarget.blur();
+          }
+        }}
+      />
+      <button
+        className="icon small"
+        aria-label="Koppla till det markerade"
+        title="Läs upp frasen när det markerade ritas. Markera med lassot först."
+        disabled={!linkable}
+        onClick={onLink}
+      >
+        <Link2 size={16} aria-hidden />
+      </button>
+      <button className="icon small" aria-label="Ta bort beskrivningen" onClick={() => onText("")}>
+        <Trash2 size={16} aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/** Det som hörs, eller ett fält att skriva i där det inte finns någon mikrofon. */
+function RecorderBox() {
+  const { mode, text, count, message, type } = useRecorder();
+  const only = usePlayer((s) => s.only);
+  const hint = only ? "Berätta om det som spelas upp." : "Rita och berätta samtidigt.";
+  return (
+    <div className="explain-recorder no-print" role="status" data-testid="recorder">
+      {message && <p className="selbar-error">{message}</p>}
+      {mode === "speech" ? (
+        <p>
+          <span className="rec-dot" aria-hidden /> {text || (count ? `${count} ${count === 1 ? "fras" : "fraser"}. Fortsätt, eller tryck på ■.` : `Lyssnar… ${hint}`)}
+        </p>
+      ) : (
+        <textarea
+          aria-label="Beskrivning"
+          rows={2}
+          autoFocus={!!only}
+          value={text}
+          placeholder={`${hint} Skriv här, eller använd mikrofonen på tangentbordet.`}
+          onChange={(e) => type(e.target.value)}
+          onKeyDown={(e) => e.stopPropagation()}
+        />
+      )}
+    </div>
   );
 }

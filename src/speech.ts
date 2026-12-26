@@ -98,7 +98,8 @@ export function unlockSpeech(): void {
   }
 }
 
-export function speakAloud(text: string): Spoken | null {
+/** onEnd: true när allt är uppläst, false om det avbröts. */
+export function speakAloud(text: string, opts: { rate?: number; onEnd?: (ok: boolean) => void } = {}): Spoken | null {
   const message = text.trim();
   const s = synthesis();
   if (!message || !s) return null;
@@ -109,6 +110,11 @@ export function speakAloud(text: string): Spoken | null {
     const utterance = new SpeechSynthesisUtterance(message);
     utterance.lang = "sv-SE";
     if (v) utterance.voice = v;
+    utterance.rate = opts.rate ?? 1;
+    if (opts.onEnd) {
+      utterance.onend = () => opts.onEnd?.(true);
+      utterance.onerror = () => opts.onEnd?.(false);
+    }
     s.speak(utterance);
     return { stop: () => s.cancel() };
   } catch {
@@ -150,4 +156,74 @@ export function listen(onText: (text: string) => void, onEnd: (error?: string) =
     return null;
   }
   return { stop: () => r.stop() };
+}
+
+/**
+ * Lyssna på svenska tills stop() anropas. Fraserna kommer en och en, så att de
+ * kan kopplas till det som ritas under tiden. Chrome slutar lyssna vid tystnad:
+ * då börjar vi om.
+ */
+export function listenOn(h: {
+  onPartial: (text: string) => void;
+  onFinal: (text: string) => void;
+  onEnd: (error?: string) => void;
+}): Listening | null {
+  const C = ctor();
+  if (!C) return null;
+  let stopped = false;
+  let error: string | undefined;
+  let r: Recognition;
+  let startedAt = 0;
+  let quick = 0;
+  const begin = () => {
+    r = new C();
+    r.lang = "sv-SE";
+    r.interimResults = true;
+    r.continuous = true;
+    let done = 0;
+    r.onresult = (e) => {
+      let partial = "";
+      for (let i = done; i < e.results.length; i++) {
+        const text = e.results[i][0].transcript;
+        if (e.results[i].isFinal) {
+          done = i + 1;
+          h.onFinal(text);
+        } else partial += text;
+      }
+      h.onPartial(partial);
+    };
+    r.onerror = (e) => {
+      if (e.error === "no-speech" || e.error === "aborted") return;
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+        blocked = true;
+        error = "Mikrofonen är inte tillåten här. Skriv i stället.";
+      } else error = "Taligenkänningen fungerade inte. Skriv i stället.";
+    };
+    r.onend = () => {
+      // Slutar den direkt flera gånger i rad är det något som är fel.
+      quick = Date.now() - startedAt < 500 ? quick + 1 : 0;
+      if (!stopped && !error && quick > 3) error = "Taligenkänningen fungerade inte. Skriv i stället.";
+      if (stopped || error) h.onEnd(error);
+      else {
+        try {
+          begin();
+        } catch {
+          h.onEnd("Taligenkänningen fungerade inte. Skriv i stället.");
+        }
+      }
+    };
+    startedAt = Date.now();
+    r.start();
+  };
+  try {
+    begin();
+  } catch {
+    return null;
+  }
+  return {
+    stop: () => {
+      stopped = true;
+      r.stop();
+    },
+  };
 }

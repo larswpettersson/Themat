@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { checkCalmToolbar, checkHelpCoversAll, fakeSpeech, menuItem, spoken } from "./helpers.ts";
+import { checkCalmToolbar, checkHelpCoversAll, fakeSpeech, fakeVoice, hear, said, menuItem, spoken } from "./helpers.ts";
 
 /** Elementets ruta. Väntar tills sidan har ritats klart (annars null direkt efter laddning). */
 async function boxOf(l: Locator) {
@@ -1559,6 +1559,11 @@ test("K-EXPL-04: uppspelningen sker på sidan, och pennan pausar den och ritar v
   // Första steget: allt är inte ritat än.
   await expect(page.getByTestId("explain-page").locator("path")).toHaveCount(1);
 
+  // Knapparnas tips syns ovanför raden, inne på skärmen.
+  await player.getByRole("button", { name: "Hastighet" }).hover();
+  const tip = await boxOf(page.getByRole("tooltip"));
+  expect(tip.y + tip.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+
   // Snabbmenyn fungerar som vanligt. Blå penna: hela sidan visas och går att rita på.
   const box = await boxOf(page.getByTestId("page").first());
   await page.mouse.click(box.x + 400, box.y + 300, { button: "right" });
@@ -1582,4 +1587,110 @@ test("K-EXPL-04: uppspelningen sker på sidan, och pennan pausar den och ritar v
   await expect(strokes).toHaveCount(4);
   await page.keyboard.press("Escape");
   await expect(player).toHaveCount(0);
+});
+
+test("K-EXPL-05: berätta om det markerade medan det spelas, och hör det med undertext", async ({ page }) => {
+  await fakeVoice(page);
+  await draw(page, [100, 100], [300, 100]);
+  await draw(page, [100, 350], [300, 350]);
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  const player = page.getByRole("region", { name: "Spela upp" });
+  await expect(player.getByRole("button", { name: "Stäng av rösten" })).toBeDisabled();
+  await page.keyboard.press("Control+a");
+  await player.getByRole("button", { name: "Spela in" }).click();
+  // Det markerade spelas upp som stöd, från början.
+  await expect(page.getByTestId("explain-page").locator("path").first()).toBeAttached();
+  await hear(page, "Först drar jag", false);
+  await expect(page.getByTestId("recorder")).toContainText("Först drar jag");
+  await hear(page, "Först drar jag ett streck");
+  await expect(page.getByTestId("explain-page").locator("path")).toHaveCount(2);
+  await page.waitForTimeout(700); // rösten känns igen med en halv sekunds fördröjning
+  await hear(page, "Sedan ett till", false);
+  await page.waitForTimeout(100);
+  await hear(page, "Sedan ett till");
+  await player.getByRole("button", { name: "Klar med inspelningen" }).click();
+
+  // Fraserna hamnar i ordningen, vid sina steg.
+  const panel = page.getByRole("complementary", { name: "Ordningen" });
+  await expect(panel.getByRole("textbox", { name: "Beskrivning" })).toHaveValue("Först drar jag ett streck");
+  await panel.getByRole("button", { name: "Steg 2" }).click();
+  await expect(panel.getByRole("textbox", { name: "Beskrivning" })).toHaveValue("Sedan ett till");
+
+  // Uppspelning: båda läses upp i ordning, med undertext, även efter omladdning.
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  await expect(page.getByTestId("explain-subtitle")).toHaveText("Först drar jag ett streck");
+  await expect(page.getByTestId("explain-subtitle")).toHaveText("Sedan ett till");
+  await expect.poll(() => said(page)).toEqual(["Först drar jag ett streck", "Sedan ett till"]);
+  await expect(player).toHaveAttribute("data-ended", "true");
+
+  // Utan röst: bara undertext.
+  await player.getByRole("button", { name: "Stäng av rösten" }).click();
+  await player.getByRole("button", { name: "Spela", exact: true }).click();
+  await expect(page.getByTestId("explain-subtitle")).toHaveText("Sedan ett till");
+  expect(await said(page)).toHaveLength(2);
+});
+
+test("K-EXPL-06: berätta medan man ritar, och ändra, koppla om och ta bort fraser", async ({ page }) => {
+  await fakeVoice(page);
+  await draw(page, [100, 100], [300, 100]);
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  const player = page.getByRole("region", { name: "Spela upp" });
+  await player.getByRole("button", { name: "Spela in" }).click();
+  await draw(page, [100, 350], [300, 350]);
+  await page.waitForTimeout(600);
+  await hear(page, "Nu ritar jag", false);
+  await hear(page, "Nu ritar jag en linje");
+  await player.getByRole("button", { name: "Klar med inspelningen" }).click();
+  const panel = page.getByRole("complementary", { name: "Ordningen" });
+  const rows = panel.getByTestId("explain-step");
+  await expect(rows).toHaveCount(2);
+  const phrase = panel.getByRole("textbox", { name: "Beskrivning" });
+  await expect(rows.nth(1).getByRole("textbox", { name: "Beskrivning" })).toHaveValue("Nu ritar jag en linje");
+  // Alla knappar vid frasen ligger inne i panelen.
+  const trash = await boxOf(panel.getByRole("button", { name: "Ta bort beskrivningen" }));
+  const inside = await boxOf(panel);
+  expect(trash.x + trash.width).toBeLessThanOrEqual(inside.x + inside.width);
+
+  // Ändra texten.
+  await phrase.fill("Här är linjen");
+  await phrase.press("Enter");
+  await expect(phrase).toHaveValue("Här är linjen");
+  // Koppla om till det första strecket: frasen flyttar till steg 1.
+  await panel.getByRole("checkbox", { name: "Markera Steg 2" }).uncheck();
+  await panel.getByRole("checkbox", { name: "Markera Steg 1" }).check();
+  await panel.getByRole("button", { name: "Koppla till det markerade" }).click();
+  await expect(phrase).toHaveCount(0);
+  await panel.getByRole("button", { name: "Steg 1" }).click();
+  await expect(phrase).toHaveValue("Här är linjen");
+  // Frasen följer med när steget flyttas.
+  await panel.getByRole("button", { name: "Flytta ned" }).click();
+  await expect(rows.nth(1).getByRole("textbox", { name: "Beskrivning" })).toHaveValue("Här är linjen");
+  await panel.getByRole("button", { name: "Ta bort beskrivningen" }).click();
+  await expect(phrase).toHaveCount(0);
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(phrase).toHaveValue("Här är linjen");
+});
+
+test("K-EXPL-07: Förklara ger en beskrivning av det markerade, utan lösningar och med Haiku", async ({ page }) => {
+  let body = "";
+  await page.route("https://api.anthropic.com/**", async (route) => {
+    body = route.request().postData() ?? "";
+    const phrases = [{ text: "Jag börjar med ett streck.", regions: ["r1"] }];
+    await route.fulfill({ json: { ...mockReply([]), content: [{ type: "text", text: JSON.stringify({ phrases }) }] } });
+  });
+  await draw(page, [100, 100], [300, 100]);
+  await draw(page, [100, 350], [300, 350]);
+  const bar = await lassoAround(page, [[80, 330], [330, 330], [330, 370], [80, 370], [80, 332]]);
+  await bar.getByRole("button", { name: "Skriv en fråga" }).click();
+  await bar.getByRole("button", { name: "Förklara" }).click();
+  const panel = page.getByRole("complementary", { name: "Ordningen" });
+  await expect(panel.getByTestId("explain-step").nth(1).getByRole("textbox", { name: "Beskrivning" })).toHaveValue("Jag börjar med ett streck.");
+  const sent = JSON.parse(body);
+  expect(sent.model).toContain("haiku");
+  expect(JSON.stringify(sent.system)).toContain("Lös inget");
+  // Bara det markerade är med.
+  expect(body).toContain('\\"r1\\"');
+  expect(body).not.toContain('\\"r2\\"');
 });

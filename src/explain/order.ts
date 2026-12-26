@@ -1,5 +1,5 @@
 import { boxesOverlap, clusterBoxes } from "../geometry";
-import type { Box, Explain, ExplainStep, Page, StrokeEl } from "../types";
+import type { Box, Explain, ExplainStep, Page, Phrase, StrokeEl } from "../types";
 
 /*
  * Explanogrammets ordning och tidslinje. Bara det som står kvar på sidan spelas
@@ -58,6 +58,7 @@ export function hideSteps(page: Page, indexes: number[]): Explain {
   // at är platsen när stegen före redan är borta, som om de togs bort ett i taget uppifrån.
   const removed = steps.flatMap((s, i) => (gone.has(i) ? [{ s, i }] : [])).map(({ s, i }, n) => ({ ...s, at: i - n }));
   return {
+    ...page.explain,
     steps: steps.filter((_, i) => !gone.has(i)),
     hidden: [...(page.explain?.hidden ?? []), ...removed],
     by: "edited",
@@ -72,7 +73,7 @@ export function showHidden(page: Page): Explain {
   for (const { at, ...st } of [...(page.explain?.hidden ?? [])].reverse()) {
     steps.splice(Math.min(at, steps.length), 0, st);
   }
-  return { steps, by: "edited", updatedAt: Date.now() };
+  return { ...page.explain, steps, hidden: undefined, by: "edited", updatedAt: Date.now() };
 }
 
 /** Lägg nya drag i ett steg (det som ritas med spelaren öppen). */
@@ -81,7 +82,7 @@ export function addToStep(page: Page, index: number, ...ids: string[]): Explain 
   const st = steps[Math.min(index, steps.length - 1)];
   if (st) st.ids.push(...ids);
   else steps.push({ ids });
-  return { hidden: page.explain?.hidden, steps, by: page.explain?.by ?? "edited", updatedAt: Date.now() };
+  return { ...page.explain, steps, by: page.explain?.by ?? "edited", updatedAt: Date.now() };
 }
 
 /**
@@ -113,35 +114,80 @@ export interface Scheduled {
   times: number[];
 }
 
+export interface Cue {
+  text: string;
+  start: number;
+  end: number;
+}
+
 export interface Timeline {
   items: Scheduled[];
   /** När varje steg börjar. */
   stepStarts: number[];
+  /** Fraserna i den ordning de läses upp. Längden är ungefärlig; Narrator rättar till den när rösten läser. */
+  cues: Cue[];
   total: number;
 }
 
-/** Tidslinjen: varje drag med sin egen inspelade rörelse, korta pauser emellan. */
-export function schedule(page: Page, steps: ExplainStep[]): Timeline {
+/** Ungefär hur lång tid en fras tar att läsa upp. */
+export const phraseMs = (text: string): number => 500 + 65 * text.length;
+const GAP_PHRASE_MS = 300;
+
+/**
+ * Tidslinjen: varje drag med sin egen inspelade rörelse, korta pauser emellan.
+ * En fras börjar när dess första drag ritas, och inget drag i nästa fras börjar
+ * förrän den förra är uppläst.
+ */
+export function schedule(page: Page, steps: ExplainStep[], phrases: Phrase[] = []): Timeline {
   const byId = new Map(pageStrokes(page).map((s) => [s.id, s]));
   const items: Scheduled[] = [];
   const stepStarts: number[] = [];
+  const cues: Cue[] = [];
+  // Varje drag väntar på högst en fras. Fraser utan egna drag läses efter draget de hör till.
+  const owner = new Map<string, number>();
+  const after = new Map<string, number[]>();
+  phrases.forEach((p, i) => {
+    const own = p.ids.filter((id) => !owner.has(id));
+    own.forEach((id) => owner.set(id, i));
+    if (!own.length && p.ids.length) after.set(p.ids[0], [...(after.get(p.ids[0]) ?? []), i]);
+  });
+  const started = new Set<number>();
+  let voiceFree = 0;
+  const cue = (i: number, at: number) => {
+    const start = Math.max(at, voiceFree);
+    const end = start + phraseMs(phrases[i].text);
+    started.add(i);
+    cues.push({ text: phrases[i].text, start, end });
+    voiceFree = end + GAP_PHRASE_MS;
+    return start;
+  };
+
   let t = 0;
   steps.forEach((st, si) => {
     if (si > 0) t += GAP_STEP_MS - GAP_STROKE_MS;
-    stepStarts.push(t);
+    let first = true;
     for (const id of st.ids) {
       const s = byId.get(id);
       if (!s) continue;
+      const p = owner.get(id);
+      if (p !== undefined && !started.has(p)) t = cue(p, t);
+      if (first) stepStarts.push(t);
+      first = false;
       let times = s.times?.length === s.points.length ? s.times : s.points.map((_, i) => i * MS_PER_POINT);
       const raw = times.at(-1) ?? 0;
       if (raw > MAX_STROKE_MS) times = times.map((x) => (x * MAX_STROKE_MS) / raw);
       const dur = Math.max(times.at(-1) ?? 0, 1);
       items.push({ stroke: s, step: si, start: t, dur, times });
+      for (const i of after.get(id) ?? []) cue(i, t + dur);
       t += dur + GAP_STROKE_MS;
     }
+    if (first) stepStarts.push(t);
   });
-  return { items, stepStarts, total: Math.max(0, t - GAP_STROKE_MS) };
+  return { items, stepStarts, cues, total: Math.max(0, t - GAP_STROKE_MS, cues.at(-1)?.end ?? 0) };
 }
+
+/** Frasen som visas som undertext vid tiden t. Den står kvar tills nästa börjar. */
+export const cueAt = (tl: Timeline, t: number): Cue | undefined => tl.cues.findLast((c) => c.start <= t);
 
 /** Hur många punkter av draget som syns vid tiden t (0 = inget, alla = klart). */
 export function visiblePoints(it: Scheduled, t: number): number {
@@ -173,10 +219,11 @@ export interface Region {
   ids: string[];
 }
 
-export function regionsOf(page: Page): Region[] {
+/** only: bara de dragen, annars alla som inte är borttagna ur uppspelningen. */
+export function regionsOf(page: Page, only?: Set<string>): Region[] {
   const hidden = hiddenIds(page);
   return clusterBoxes(
-    pageStrokes(page).filter((s) => !hidden.has(s.id)).map((s) => ({ box: s.bbox, id: s.id, t: startOf(s) })),
+    pageStrokes(page).filter((s) => (only ? only.has(s.id) : !hidden.has(s.id))).map((s) => ({ box: s.bbox, id: s.id, t: startOf(s) })),
     18,
   ).map((g, i) => ({ id: `r${i + 1}`, box: g.box, ids: g.items.sort((a, b) => a.t - b.t).map((x) => x.id) }));
 }

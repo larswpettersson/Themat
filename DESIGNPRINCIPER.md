@@ -49,7 +49,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 ## 7. Handledaren ger aldrig svaret
 - Den ställer sokratiska frågor och ger ledtrådar, en eller två korta anteckningar åt gången.
 - Elevens skrift, uppgiften och handledarens anteckningar hålls isär (`meta.author`), så att handledaren aldrig tar sina egna tips för elevens lösning.
-- **Skriv på sidan** är något annat än handledarens tips: eleven ber om en text, och den skrivs i hennes egen handstil. I artefakten får den vara vad som helst, även en lösning. I övriga versioner skrivs aldrig lösningar.
+- **Skriv på sidan** är något annat än handledarens tips: eleven ber om en text, och den skrivs i hennes egen handstil. I artefakten får den vara vad som helst, även en lösning. I övriga versioner skrivs aldrig lösningar. Samma sak gäller **Förklara**: utanför artefakten beskriver den bara det som redan står på sidan.
 - Text som AI:n skrivit är märkt i blocket (`meta.author: "ai"`), så att handledaren aldrig räknar den som elevens arbete, även om den ser ut som hennes skrift.
 - Texten byggs av elevens egna bokstäver. Bara tecken som saknas ritas av modellen. Saknas ett tecken helt skrivs ingenting: en text med luckor är värre än ingen.
 - Anteckningarna kan dämpas eller tas bort.
@@ -69,6 +69,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Versionen utan Google och offlinefilen kontaktar aldrig Google.
 - Inget skickas till handledaren förrän eleven trycker Fråga, Skriv på sidan eller Föreslå ordning.
 - Röstfrågan använder webbläsarens taligenkänning, som skickar ljudet till Google (Chrome) eller Apple (iPad). Den finns därför inte i versionen utan Google.
+- **Ljud sparas aldrig**, bara texten. När man berättar till explanogrammet skickas ljudet till webbläsarens taligenkänning i webbappen (Google eller Apple) och till Claudes diktering i artefakten. Finns ingen mikrofon, som i Claude-appen på iPad, i versionen utan Google och i offlinefilen, skriver man i stället.
 - Uppläsningen av handledartips använder webbläsarens talsyntes. En nätverksröst (till exempel "Google svenska" i Chrome) skickar texten till röstens tjänst, därför använder versionen utan Google bara röster som finns på enheten; finns ingen sådan läses inget upp. Automatisk uppläsning är av från början och slås på i ⚙. Texten finns alltid kvar i pratbubblan.
 
 ## 11. Spara det som behövs för att kunna spela upp
@@ -81,6 +82,10 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Hennes egen handstil i rörelse, med korta jämna pauser i stället för de verkliga.
 - Ett steg som tas bort döljs bara i uppspelningen. Skriften på sidan rörs aldrig av ordningen.
 - Det som ritas med spelaren öppen hamnar i steget man står på.
+- **Beskrivningen** är fraser som hör till dragen, inte till stegen. Den följer med när ordningen ändras och försvinner med det den beskriver.
+- Varje fras läses upp medan dess drag ritas, och nästa väntar tills både rösten och pennan är klara. Texten syns alltid som undertext, och rösten går att stänga av.
+- Beskrivningen kommer till på tre sätt som ger samma resultat: berätta (●), be om den (Förklara) eller skriv den själv. Den går alltid att rätta i Ordningen.
+- **Peka genom att markera, eller genom att rita.** Är något markerat spelas det upp medan man berättar. Annars hör orden till det som ritas samtidigt.
 - En enda ordning per sida och en knapp (▶), inget val mellan "verklig" och "AI".
 
 ## 13. Markera först, välj sedan
@@ -89,7 +94,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Raden ligger alltid helt inne på skärmen, även när det inringade når kanten.
 
 - Fler inringningar **läggs till**. Ett tryck bredvid släpper allt. **Välj alla** tar hela sidan.
-- Det finns **ett** textfält. Under det väljer man vad texten är: **Fråga** eller **Skriv på sidan**.
+- Det finns **ett** textfält. Under det väljer man vad texten är: **Fråga**, **Förklara** (en beskrivning till uppspelningen) eller **Skriv på sidan**.
 - Det som görs gäller **exakt det markerade**, även när det ligger på flera ställen.
 
 ## 14. En vy

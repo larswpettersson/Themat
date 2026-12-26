@@ -1,4 +1,5 @@
 import {
+  MessageSquareText,
   PenLine,
   BoxSelect,
   BookOpen,
@@ -118,7 +119,7 @@ export const TOOLS = {
     label: "Spela upp",
     icon: Play,
     tip: "Spela upp sidan som ett explanogram",
-    help: "Spelar upp sidan steg för steg, som en förklaring i din egen handstil. Det suddade kommer inte med. Sidan spelas där den ligger, och du kan när som helst ta pennan och rita vidare. Föreslå ordning låter handledaren ordna stegen logiskt. I Ordningen flyttar du steg, byter rubrik, tar bort steg eller ber om ett nytt förslag.",
+    help: "Spelar upp sidan steg för steg, som en förklaring i din egen handstil. Det suddade kommer inte med. Sidan spelas där den ligger, och du kan när som helst ta pennan och rita vidare. ● spelar in en beskrivning: med något markerat spelas det upp medan du berättar, annars berättar du medan du ritar. Den sparas som text och läses upp nästa gång. Föreslå ordning låter handledaren ordna stegen logiskt. I Ordningen flyttar du steg, byter rubrik, tar bort steg eller ber om ett nytt förslag.",
   },
   help: { label: "Hjälp", icon: CircleHelp, tip: "Hjälp", help: "Visar den här rutan." },
   more: { label: "Mer", icon: Ellipsis, tip: "Mer", help: "Det som används mer sällan." },
@@ -204,6 +205,12 @@ export const SELECTION = {
     icon: Keyboard,
     tip: "Skriv en fråga om det inringade",
     help: "Skriv din fråga med tangentbordet, eller skriv för hand med pennan i rutan.",
+  },
+  explain: {
+    label: "Förklara",
+    icon: MessageSquareText,
+    tip: "Skriv en beskrivning av det markerade, som läses upp i ▶ Spela upp",
+    help: "Under Skriv en fråga: får en beskrivning av det markerade till uppspelningen. Du kan lämna fältet tomt, säga vad den ska handla om eller skriva hela texten själv. Den går att ändra i Ordningen.",
   },
   handwrite: {
     label: "Skriv på sidan",
