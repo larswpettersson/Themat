@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decodeNotebook, encodeNotebook } from "../notebookFormat";
-import { cornerOf, resizeBox } from "../resize";
+import { cornerOf, resizeBox, scalableBox, scaleEl } from "../resize";
 import { PAGE_H, PAGE_W, type Box, type El, type HintEl, type ImageEl, type Notebook, type StrokeEl } from "../types";
 import { followTargets, isLoose, linkTargets } from "./link";
 
@@ -105,6 +105,18 @@ describe("skala en bild (K-TASK-04)", () => {
     const nw = resizeBox(box, "nw", 100, 50);
     expect(nw).toEqual({ x: 200, y: 150, w: 100, h: 50 });
     expect(cornerOf(nw, "se")).toEqual(cornerOf(box, "se"));
+  });
+  it("skriften behåller sin plats på bilden när allt skalas, och tipsets mål följer med", () => {
+    const img = image({ x: 100, y: 100, w: 200, h: 100 });
+    const pen = { ...stroke("a", { x: 150, y: 150, w: 20, h: 10 }), points: [[150, 150, 0.5], [170, 160, 0.7]] as [number, number, number][] };
+    const from = scalableBox([img, pen, hint(row)])!;
+    expect(from).toEqual(img.box);
+    const to = resizeBox(from, "se", 200, 100);
+    const out = [img, pen].map((e) => scaleEl(e, from, to));
+    expect(out[0]).toMatchObject({ box: { x: 100, y: 100, w: 400, h: 200 } });
+    expect(out[1]).toMatchObject({ points: [[200, 200, 0.5], [240, 220, 0.7]], size: 6, bbox: { x: 200, y: 200, w: 40, h: 20 } });
+    const tip = hint({ x: 150, y: 150, w: 20, h: 10 }, ["a"]);
+    expect(h(followTargets([img, pen, tip], [...out, tip])).target).toEqual({ x: 200, y: 200, w: 40, h: 20 });
   });
   it("stannar på sidan och blir aldrig för liten", () => {
     const big = resizeBox(box, "se", 5000, 5000);
