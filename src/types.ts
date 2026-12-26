@@ -64,6 +64,8 @@ export interface HintEl {
   box: Box;
   /** Det i elevens arbete som anteckningen syftar på. */
   target: Box;
+  /** Dragen eller bilden som target hör till. Saknas i äldre block; tom = bara en plats på papperet. */
+  targetIds?: string[];
   markup: Markup;
   /** Flyttad från platsen appen valde: då ritas en linje till det den beskriver. */
   moved?: boolean;

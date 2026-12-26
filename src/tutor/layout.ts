@@ -1,5 +1,6 @@
 import { placeHint } from "../hints/placement";
 import { bubbleBox, bubbleSize } from "../hints/bubble";
+import { linkTargets } from "../hints/link";
 import { wrapText } from "../hints/wrap";
 import { boxesOverlap, clampBox, unionBox } from "../geometry";
 import {
@@ -70,6 +71,7 @@ export function layoutNotes(
       lines,
       box,
       target,
+      targetIds: linkTargets(page.elements, target),
       markup: note.markup,
       dimmed: false,
     });

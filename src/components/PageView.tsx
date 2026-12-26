@@ -1,8 +1,10 @@
 import { memo, useEffect, useRef, useState } from "react";
-import { Volume2 } from "lucide-react";
+import { Volume2, X } from "lucide-react";
 import { markupPath } from "../hints/markup";
 import { canSpeakAloud, onVoicesChanged, speakAloud } from "../speech";
 import { bubbleBox, bubbleTail, leaderLine, speakButtonCenter } from "../hints/bubble";
+import { isLoose } from "../hints/link";
+import { CORNERS, cornerOf, resizeBox, type Corner } from "../resize";
 import { unionBox } from "../geometry";
 import { strokePath } from "../ink";
 import { cueAt, visiblePoints } from "../explain/order";
@@ -113,14 +115,16 @@ const PlayedStroke = memo(function PlayedStroke({ stroke: s, n }: { stroke: Stro
 });
 
 /** Bubblan ritas under penndragen, så att det eleven skriver ovanpå syns. */
-function HintBubble({ hint, dimAll }: { hint: HintEl; dimAll: boolean }) {
+function HintBubble({ hint, dimAll, loose }: { hint: HintEl; dimAll: boolean; loose: boolean }) {
   const bubble = bubbleBox(hint.box);
   // Flyttad bubbla: en linje visar vad den beskriver. Pilen gör redan det.
-  const line = hint.moved && hint.markup !== "arrow" ? leaderLine(hint.target, bubble) : null;
+  const line = !loose && hint.moved && hint.markup !== "arrow" ? leaderLine(hint.target, bubble) : null;
   return (
     <g className="hint-bubble-layer" pointerEvents="none" opacity={dimAll || hint.dimmed ? 0.3 : 1}>
       {line && <path data-testid="hint-line" d={line} fill="none" stroke={HINT_COLOR} strokeWidth={1.5} strokeLinecap="round" />}
-      <path className="hint-bubble-tail" d={bubbleTail(hint.target, bubble)} fill="#f0fdfa" stroke={HINT_COLOR} strokeWidth={1.5} />
+      {!loose && (
+        <path className="hint-bubble-tail" d={bubbleTail(hint.target, bubble)} fill="#f0fdfa" stroke={HINT_COLOR} strokeWidth={1.5} />
+      )}
       <rect
         className="hint-bubble"
         data-testid="hint-bubble"
@@ -145,10 +149,9 @@ function useCanSpeakAloud(): boolean {
   return can;
 }
 
-function HintView({ hint, dimAll, interactive }: { hint: HintEl; dimAll: boolean; interactive: boolean }) {
+function HintView({ hint, dimAll, loose, interactive }: { hint: HintEl; dimAll: boolean; loose: boolean; interactive: boolean }) {
   const toggleHint = useStore((s) => s.toggleHint);
-  const removeElement = useStore((s) => s.removeElement);
-  const d = markupPath(hint.markup, hint.box, hint.target, hint.id);
+  const d = loose ? null : markupPath(hint.markup, hint.box, hint.target, hint.id);
   const opacity = dimAll || hint.dimmed ? 0.3 : 1;
   return (
     <g
@@ -181,23 +184,6 @@ function HintView({ hint, dimAll, interactive }: { hint: HintEl; dimAll: boolean
           </tspan>
         ))}
       </text>
-      {interactive && (
-        <g
-          className="hint-close no-print"
-          onClick={(e) => {
-            e.stopPropagation();
-            removeElement(hint.id);
-          }}
-        >
-          <title>Ta bort anteckningen</title>
-          <circle cx={hint.box.x + hint.box.w + 10} cy={hint.box.y - 2} r={10} />
-          <path
-            d={`M${hint.box.x + hint.box.w + 6} ${hint.box.y - 6} l8 8 m0 -8 l-8 8`}
-            stroke="#fff"
-            strokeWidth={2}
-          />
-        </g>
-      )}
     </g>
   );
 }
@@ -214,15 +200,14 @@ function ImageView({
   toPage: (e: React.PointerEvent) => [number, number];
 }) {
   const { select, updateBox, removeElement, checkpoint } = useStore.getState();
-  const drag = useRef<{ mode: "move" | "resize"; start: [number, number]; orig: Box } | null>(null);
+  const drag = useRef<{ start: [number, number]; orig: Box; moved: boolean } | null>(null);
 
-  const begin = (mode: "move" | "resize") => (e: React.PointerEvent) => {
+  const begin = (e: React.PointerEvent) => {
     if (!interactive) return;
     e.stopPropagation();
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     select(img.id);
-    checkpoint();
-    drag.current = { mode, start: toPage(e), orig: img.box };
+    drag.current = { start: toPage(e), orig: img.box, moved: false };
   };
   const move = (e: React.PointerEvent) => {
     const d = drag.current;
@@ -230,12 +215,12 @@ function ImageView({
     const [x, y] = toPage(e);
     const dx = x - d.start[0];
     const dy = y - d.start[1];
-    if (d.mode === "move") {
-      updateBox(img.id, { ...d.orig, x: d.orig.x + dx, y: d.orig.y + dy });
-    } else {
-      const w = Math.max(60, d.orig.w + dx);
-      updateBox(img.id, { ...d.orig, w, h: (w * d.orig.h) / d.orig.w });
+    if (!d.moved) {
+      if (Math.hypot(dx, dy) < 3) return;
+      d.moved = true;
+      checkpoint();
     }
+    updateBox(img.id, { ...d.orig, x: d.orig.x + dx, y: d.orig.y + dy });
   };
   const end = () => {
     drag.current = null;
@@ -251,7 +236,7 @@ function ImageView({
         width={w}
         height={h}
         preserveAspectRatio="none"
-        onPointerDown={begin("move")}
+        onPointerDown={begin}
         onPointerMove={move}
         onPointerUp={end}
         onPointerCancel={end}
@@ -259,27 +244,70 @@ function ImageView({
       {selected && interactive && (
         <g className="no-print">
           <rect x={x - 2} y={y - 2} width={w + 4} height={h + 4} fill="none" stroke="#2563eb" strokeDasharray="6 4" />
-          <rect
-            className="resize-handle"
-            x={x + w - 8}
-            y={y + h - 8}
-            width={16}
-            height={16}
-            onPointerDown={begin("resize")}
-            onPointerMove={move}
-            onPointerUp={end}
-          >
-            <title>Dra för att ändra storlek</title>
-          </rect>
           <g className="image-delete" onClick={() => removeElement(img.id)}>
             <title>Ta bort uppgiften</title>
-            <circle cx={x + w} cy={y} r={12} />
-            <path d={`M${x + w - 5} ${y - 5} l10 10 m0 -10 l-10 10`} stroke="#fff" strokeWidth={2} />
+            {/* Mitt på överkanten: hörnen har handtagen för storleken. */}
+            <circle cx={x + w / 2} cy={Math.max(14, y)} r={12} />
+            <path d={`M${x + w / 2 - 5} ${Math.max(14, y) - 5} l10 10 m0 -10 l-10 10`} stroke="#fff" strokeWidth={2} />
           </g>
         </g>
       )}
     </g>
   );
+}
+
+const CORNER_NAMES: Record<Corner, string> = {
+  nw: "övre vänstra hörnet",
+  ne: "övre högra hörnet",
+  sw: "nedre vänstra hörnet",
+  se: "nedre högra hörnet",
+};
+
+/**
+ * Handtag i bildens hörn. HTML och inte SVG, så att de är lika stora för fingret
+ * oavsett skärm och zoom.
+ */
+function ImageHandles({ img, toPage }: { img: ImageEl; toPage: (e: React.PointerEvent) => [number, number] }) {
+  const drag = useRef<{ pointer: number; corner: Corner; start: [number, number]; orig: Box; moved: boolean } | null>(null);
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (d?.pointer !== e.pointerId) return;
+    const [x, y] = toPage(e);
+    const dx = x - d.start[0];
+    const dy = y - d.start[1];
+    const s = useStore.getState();
+    if (!d.moved) {
+      if (Math.hypot(dx, dy) < 2) return;
+      d.moved = true;
+      s.checkpoint();
+    }
+    s.updateBox(img.id, resizeBox(d.orig, d.corner, dx, dy));
+  };
+  const end = (e: React.PointerEvent) => {
+    if (drag.current?.pointer === e.pointerId) drag.current = null;
+  };
+  return CORNERS.map((c) => {
+    const [x, y] = cornerOf(img.box, c);
+    return (
+      <div
+        key={c}
+        className={`image-handle ${c} no-print`}
+        data-testid={`image-handle-${c}`}
+        title={`Dra i ${CORNER_NAMES[c]} för att ändra storlek`}
+        style={{ left: `${(x / PAGE_W) * 100}%`, top: `${(y / PAGE_H) * 100}%` }}
+        onContextMenu={(e) => e.preventDefault()}
+        onPointerDown={(e) => {
+          if (drag.current || (e.pointerType === "mouse" && e.button !== 0)) return;
+          e.stopPropagation();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { pointer: e.pointerId, corner: c, start: toPage(e), orig: img.box, moved: false };
+        }}
+        onPointerMove={move}
+        onPointerUp={end}
+        onPointerCancel={end}
+      />
+    );
+  });
 }
 
 /** Pågående penndrag: egen komponent så att bara den ritas om under ritandet. */
@@ -367,7 +395,9 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const showing = usePlayer((s) => s.showing && s.page === index);
   // Delen man berättar om, även när hela sidan visas för att rita.
   const telling = usePlayer((s) => (s.page === index ? s.parts?.[s.part]?.ids : undefined));
-  const moveDrag = useRef<{ x: number; y: number } | null>(null);
+  const moveDrag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  /** Suddet väntar tills fingret rör sig eller lyfts, så att ett långt tryck kan öppna snabbmenyn. */
+  const eraseFrom = useRef<{ x: number; y: number; clientX: number; clientY: number } | null>(null);
   /** En pratbubbla som flyttas med fingret (eller musen i Markera). */
   const hintDrag = useRef<{ pointer: number; id: string; x: number; y: number; box: Box; moved: boolean } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -452,6 +482,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     liveTimes.current = [];
     lassoPoints.current = [];
     moveDrag.current = null;
+    eraseFrom.current = null;
     hintDrag.current = null;
     edgeLine.current = null;
     cancelAnimationFrame(raf.current);
@@ -634,12 +665,11 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (tool === "lassoSelect") {
       const boxes = selection?.ids.length ? selectionBoxes(elements, selection) : [];
       if (boxes.some((b) => x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6)) {
-        s.checkpoint();
-        moveDrag.current = { x, y };
+        moveDrag.current = { x, y, moved: false };
         return;
       }
     }
-    if (tool === "pen" || tool === "lassoSelect") startLongPress(e);
+    startLongPress(e);
     if (tool === "lassoSelect") {
       lassoPoints.current = [[x, y]];
       setLiveLasso(lassoPoints.current);
@@ -656,9 +686,22 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       liveTimes.current = [e.timeStamp];
       setLive({ points: livePoints.current, pressure: livePressure.current });
     } else if (tool === "eraser") {
-      s.checkpoint();
-      s.eraseAt(index, x, y, ERASER_RADIUS);
+      if (e.pointerType === "touch") eraseFrom.current = { x, y, clientX: e.clientX, clientY: e.clientY };
+      else {
+        s.checkpoint();
+        s.eraseAt(index, x, y, ERASER_RADIUS);
+      }
     }
+  };
+
+  /** Börja sudda där fingret sattes ned. */
+  const startErasing = () => {
+    const from = eraseFrom.current;
+    eraseFrom.current = null;
+    if (!from) return;
+    const s = useStore.getState();
+    s.checkpoint();
+    s.eraseAt(index, from.x, from.y, ERASER_RADIUS);
   };
 
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -687,8 +730,13 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     const events = e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent];
     if (moveDrag.current) {
       const [x, y] = toPage(e);
-      useStore.getState().moveSelection(x - moveDrag.current.x, y - moveDrag.current.y);
-      moveDrag.current = { x, y };
+      const d = moveDrag.current;
+      if (!d.moved) {
+        if (Math.hypot(x - d.x, y - d.y) < 3) return;
+        useStore.getState().checkpoint();
+      }
+      useStore.getState().moveSelection(x - d.x, y - d.y);
+      moveDrag.current = { x, y, moved: true };
       return;
     }
     if (tool === "lassoSelect") {
@@ -726,6 +774,9 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         });
       }
     } else if (tool === "eraser") {
+      const from = eraseFrom.current;
+      if (from && Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) <= LONG_PRESS_SLOP) return;
+      startErasing();
       const [x, y] = toPage(e);
       useStore.getState().eraseAt(index, x, y, ERASER_RADIUS);
     }
@@ -758,6 +809,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     }
     if (activePointer.current !== e.pointerId) return;
     activePointer.current = null;
+    if (e.type === "pointerup") startErasing();
+    eraseFrom.current = null;
     const edge = edgeLine.current;
     edgeLine.current = null;
     if (tool === "pen" && edge) {
@@ -789,7 +842,15 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       if (e.type === "pointerup") {
         // En ny inringning läggs till; ett tryck bredvid släpper markeringen.
         if (pts.length >= 3 && big) useStore.getState().selectInLasso(index, pts);
-        else useStore.getState().clearSelection();
+        else {
+          // Ett tryck på en bild markerar den, så att den går att flytta och skala.
+          const [x, y] = pts[0];
+          const img = elements.findLast(
+            (i) => !big && i.type === "image" && x >= i.box.x && x <= i.box.x + i.box.w && y >= i.box.y && y <= i.box.y + i.box.h,
+          );
+          if (img) useStore.getState().selectIds(index, [img.id], true);
+          else useStore.getState().clearSelection();
+        }
       }
     }
     livePoints.current = [];
@@ -819,6 +880,14 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   // Handledarens tips hör inte till uppspelningen.
   const hints = showing ? [] : elements.filter((e): e is HintEl => e.type === "hint");
   const speakable = useCanSpeakAloud();
+  /** Den enda markerade bilden: den får handtag i hörnen. */
+  const sizing = showing
+    ? undefined
+    : tool === "select"
+      ? images.find((i) => i.id === selectedId)
+      : tool === "lassoSelect" && selection?.ids.length === 1
+        ? images.find((i) => i.id === selection.ids[0])
+        : undefined;
 
   return (
     <div className="page-wrap">
@@ -854,12 +923,12 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
           />
         ))}
         {hints.map((h) => (
-          <HintBubble key={`bubble-${h.id}`} hint={h} dimAll={hintsDimmed} />
+          <HintBubble key={`bubble-${h.id}`} hint={h} dimAll={hintsDimmed} loose={isLoose(h, elements)} />
         ))}
         {telling && <About strokes={elements} ids={telling} />}
         {showing ? <PlaybackLayer /> : <StrokeLayer elements={elements} />}
         {hints.map((h) => (
-          <HintView key={h.id} hint={h} dimAll={hintsDimmed} interactive={tool === "select"} />
+          <HintView key={h.id} hint={h} dimAll={hintsDimmed} loose={isLoose(h, elements)} interactive={tool === "select"} />
         ))}
         {selBoxes.length > 0 && (
           <g className="no-print" data-testid="selection">
@@ -886,6 +955,30 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         {ruler && <RulerView ruler={ruler} />}
         {live && <LiveStroke points={live.points} color={penColor} size={penSize} pressure={live.pressure} />}
       </svg>
+      {sizing && <ImageHandles img={sizing} toPage={toPage} />}
+      {hints.map((hint) => {
+        const b = bubbleBox(hint.box);
+        return (
+          <button
+            key={`remove-${hint.id}`}
+            type="button"
+            className="hint-remove no-print"
+            data-testid="hint-remove"
+            aria-label={`Ta bort tipset: ${hint.text}`}
+            title="Ta bort tipset (Ångra tar tillbaka det)"
+            style={{
+              // I hörnet, strax utanför bubblan, men alltid inne på sidan.
+              left: `clamp(12px, ${((b.x + b.w) / PAGE_W) * 100}% + 10px, 100% - 12px)`,
+              top: `max(12px, ${(b.y / PAGE_H) * 100}% - 10px)`,
+              opacity: hintsDimmed || hint.dimmed ? 0.5 : 1,
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => useStore.getState().removeElement(hint.id)}
+          >
+            <X size={14} strokeWidth={2.5} aria-hidden />
+          </button>
+        );
+      })}
       {speakable &&
         hints.map((hint) => {
           const c = speakButtonCenter(hint.box);

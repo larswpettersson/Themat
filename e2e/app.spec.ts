@@ -212,6 +212,166 @@ test("K-HINT-07: en pratbubbla flyttas med fingret, och en linje visar vad den b
   await expect(page.getByTestId("hint-line")).toHaveCount(0);
 });
 
+/** Lägg in en bild (64×32) som uppgift. */
+async function pasteImage(page: Page) {
+  await page.evaluate((b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], "uppgift.png", { type: "image/png" }));
+    window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt }));
+  }, TINY_PNG);
+  await page.getByRole("button", { name: "Använd hela" }).click();
+  await expect(page.getByTestId("task-image")).toHaveCount(1);
+}
+
+async function fingers(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  return (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
+}
+
+async function askHint(page: Page, markup = "underline") {
+  await page.route("https://api.anthropic.com/**", (route) =>
+    route.fulfill({ json: mockReply([{ text: "Vad betyder x här?", target: { x: 200, y: 200, w: 400, h: 80 }, markup }]) }),
+  );
+  await draw(page, [100, 100], [300, 140]);
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  await expect(page.getByTestId("hint")).toHaveCount(1);
+}
+
+test("K-HINT-08: krysset i hörnet tar bort pratbubblan i alla verktyg, och Ångra tar tillbaka den", async ({ page }) => {
+  await askHint(page);
+  const hint = page.getByTestId("hint");
+  for (const tool of ["Penna", "Sudd", "Lasso"]) {
+    await page.getByRole("button", { name: tool, exact: true }).click();
+    const c = await boxOf(page.getByTestId("hint-remove"));
+    const touch = await fingers(page);
+    await touch("touchStart", c.x + c.width / 2, c.y + c.height / 2);
+    await touch("touchEnd");
+    await expect(hint, tool).toHaveCount(0);
+    await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
+    await page.getByRole("button", { name: "Ångra" }).click();
+    await expect(hint, tool).toHaveCount(1);
+  }
+});
+
+test("K-HINT-09: länken och markeringen följer med när objektet flyttas, och försvinner när det raderas", async ({ page }) => {
+  await askHint(page);
+  const markup = page.getByTestId("hint-markup");
+  const bubble = page.getByTestId("hint-bubble");
+  const b0 = await boxOf(bubble);
+  const m0 = await boxOf(markup);
+  await lassoAround(page, [[80, 80], [320, 80], [320, 155], [80, 155], [80, 82]]);
+  const svg = await boxOf(page.getByTestId("page").first());
+  const k = svg.width / 794;
+  await page.mouse.move(svg.x + 200 * k, svg.y + 120 * k);
+  await page.mouse.down();
+  await page.mouse.move(svg.x + 260 * k, svg.y + 420 * k, { steps: 10 });
+  await page.mouse.up();
+  const m1 = await boxOf(markup);
+  expect(Math.abs(m1.x - m0.x - 60 * k)).toBeLessThan(3);
+  expect(Math.abs(m1.y - m0.y - 300 * k)).toBeLessThan(3);
+  // Bubblan står kvar, och en linje går till den nya platsen.
+  expect(Math.abs((await boxOf(bubble)).y - b0.y)).toBeLessThan(1);
+  await expect(page.getByTestId("hint-line")).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Radera", exact: true }).click();
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(0);
+  await expect(page.getByTestId("hint")).toContainText("Vad betyder x här?");
+  await expect(markup).toHaveCount(0);
+  await expect(page.getByTestId("hint-line")).toHaveCount(0);
+});
+
+test("K-TASK-04: tryck på bilden med lassot och dra i ett hörn med fingret för att skala", async ({ page }) => {
+  await pasteImage(page);
+  const img = page.getByTestId("task-image").locator("image");
+  await expect(page.getByTestId("image-handle-se")).toHaveCount(0);
+  await page.getByRole("button", { name: "Lasso", exact: true }).click();
+  const a = await boxOf(img);
+  await page.mouse.click(a.x + a.width / 2, a.y + a.height / 2);
+  const touch = await fingers(page);
+  const pull = async (corner: string, dx: number, dy: number) => {
+    const h = await boxOf(page.getByTestId(`image-handle-${corner}`));
+    const [x, y] = [h.x + h.width / 2, h.y + h.height / 2];
+    await touch("touchStart", x, y);
+    await page.waitForTimeout(250); // håller man kvar ska snabbmenyn inte komma
+    for (let i = 1; i <= 8; i++) await touch("touchMove", x + (dx * i) / 8, y + (dy * i) / 8);
+    await touch("touchEnd");
+  };
+  await pull("se", 100, 50);
+  const b = await boxOf(img);
+  expect(Math.abs(b.width - a.width - 100)).toBeLessThan(3);
+  expect(b.width / b.height).toBeCloseTo(a.width / a.height, 1);
+  expect(Math.abs(b.x - a.x)).toBeLessThan(1);
+  // Övre vänstra hörnet: nedre högra står still.
+  await pull("nw", 60, 30);
+  const c = await boxOf(img);
+  expect(Math.abs(c.width - b.width + 60)).toBeLessThan(3);
+  expect(Math.abs(c.x + c.width - b.x - b.width)).toBeLessThan(1);
+  // Stannar på sidan.
+  await pull("se", 3000, 3000);
+  const svg = await boxOf(page.getByTestId("page").first());
+  const d = await boxOf(img);
+  expect(d.x + d.width).toBeLessThanOrEqual(svg.x + svg.width + 1);
+  await expect(page.getByRole("menu", { name: "Snabbmeny" })).toHaveCount(0);
+  // Ett Ångra-steg per drag, även om bilden bara trycktes på emellan.
+  const undo = page.getByRole("button", { name: "Ångra" });
+  await undo.click();
+  await undo.click();
+  await undo.click();
+  expect(Math.abs((await boxOf(img)).width - a.width)).toBeLessThan(1);
+});
+
+test("K-PIE-07: ett stilla finger öppnar snabbmenyn med suddet valt, utan att sudda", async ({ page }) => {
+  await draw(page, [100, 300], [400, 300]);
+  await page.getByRole("button", { name: "Sudd", exact: true }).click();
+  const strokes = page.locator('path[data-author="student"]');
+  const svg = await boxOf(page.getByTestId("page").first());
+  const k = svg.width / 794;
+  const [x, y] = [svg.x + 250 * k, svg.y + 300 * k];
+  const touch = await fingers(page);
+  const menu = page.getByRole("menu", { name: "Snabbmeny" });
+  await touch("touchStart", x, y);
+  await expect(menu).toBeVisible();
+  await touch("touchEnd");
+  await expect(menu).toBeVisible();
+  await expect(strokes).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+
+  // Ett vanligt suddrag med fingret suddar som förut, även där det började.
+  await touch("touchStart", x, y);
+  await touch("touchMove", x, y + 30);
+  await touch("touchMove", x, y + 60);
+  await touch("touchEnd");
+  await expect(strokes).toHaveCount(0);
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(strokes).toHaveCount(1);
+  // Och ett snabbt tryck också.
+  await touch("touchStart", x, y);
+  await touch("touchEnd");
+  await expect(strokes).toHaveCount(0);
+});
+
+test("K-PIE-08: det valda visas kort efter svajpen, och man kan skriva direkt", async ({ page }) => {
+  const box = await boxOf(page.getByTestId("page").first());
+  const [cx, cy] = [box.x + 400, box.y + 400];
+  const done = page.getByTestId("pie-done");
+  await page.mouse.move(cx, cy);
+  await page.mouse.down({ button: "right" });
+  await expect(page.getByRole("menu", { name: "Snabbmeny" })).toBeVisible();
+  await page.mouse.move(cx, cy - 300);
+  await page.mouse.up({ button: "right" });
+  await expect(done).toHaveText("Penna Svart");
+  // Rakt över kvittot.
+  await page.mouse.move(cx - 60, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 60, cy, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
+  await expect(done).toHaveCount(0);
+});
+
 /** Ring in med lassot (musen), i sidpixlar. */
 async function lassoAround(page: Page, loop: [number, number][]) {
   const lasso = page.getByRole("button", { name: "Lasso", exact: true });

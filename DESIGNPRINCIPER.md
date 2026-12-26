@@ -10,7 +10,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 
 ## 2. Pennan skriver alltid
 - Inget får kapa ett streck: varken menyer, systemets gester (Scribble, kopieringsmeny, textmarkering), zoom eller snabbmenyn.
-- Ett stilla finger öppnar snabbmenyn. En penna som står still mitt i skrivandet gör det inte.
+- Ett stilla finger öppnar snabbmenyn, med alla verktyg (suddet väntar tills fingret rör sig). En penna som står still mitt i skrivandet gör det inte.
 - När en penna har använts ritar fingrar inte längre (handflatsskydd). Fingret scrollar (och zoomar med dubbeltryck och dra), och pennan skriver.
 
 ## 3. Lugn verktygsrad
@@ -31,7 +31,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Ctrl+Z / Ctrl+Y, Delete och Esc gör det man väntar sig.
 
 ## 6. Snabbmenyn går att lära sig med handen
-- Snabbmenyn har **högst 8 platser**, placerade **symmetriskt** som väderstreck. Det gör att handen lär sig var valen finns (proprioception, muskelminne) och kan välja med en gest utan att titta. Forskning om cirkelmenyer (marking menus) visar att 8 riktningar är gränsen för säkra val.
+- Snabbmenyn har **högst 8 platser**, placerade **symmetriskt** som väderstreck. Det gör att handen lär sig var valen finns (proprioception, muskelminne) och kan välja med en gest utan att titta. Efteråt visas valet kort där menyn var, så att man ser vad gesten valde. Forskning om cirkelmenyer (marking menus) visar att 8 riktningar är gränsen för säkra val.
 - Knappen **Snabbmeny** längst till vänster är **fjädrande**: håll fingret på den (vänster hand) så syns menyn direkt där pennspetsen är, hovrar eller senast var, och pennan väljer. Släpps fingret försvinner menyn. Pennorna (Chromebook, Apple Pencil) har ingen knapp som appen kan använda.
 - En **svajp** åt ett håll räcker: den väljer det den passerar, även om den släpps långt utanför menyn. Menyn kommer efter 0,175 s med stilla finger.
 - En plats betyder **alltid samma sak**. Valen byter inte plats beroende på läge eller historik.
@@ -53,6 +53,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Text som AI:n skrivit är märkt i blocket (`meta.author: "ai"`), så att handledaren aldrig räknar den som elevens arbete, även om den ser ut som hennes skrift.
 - Texten byggs av elevens egna bokstäver. Bara tecken som saknas ritas av modellen. Saknas ett tecken helt skrivs ingenting: en text med luckor är värre än ingen.
 - Anteckningarna kan dämpas eller tas bort.
+- Ett tips hör till ett objekt, inte till en plats på papperet: flyttas objektet följer länken med.
 - Handledarens markeringar ritas in och texten visas i en pratbubbla. Högtalarknappen läser upp den; av sig självt läses inget upp om man inte slår på det.
 - Bubblan går att flytta undan med fingret. Det den beskriver ligger kvar, och en linje går dit.
 

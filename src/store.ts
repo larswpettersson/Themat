@@ -5,6 +5,7 @@ import { measureHintText } from "./measure";
 import { fileName, yymmdd } from "./google/fileName";
 import { composeText } from "./handwriting/compose";
 import { bubbleBox, clampHint } from "./hints/bubble";
+import { followTargets } from "./hints/link";
 import { placeHint } from "./hints/placement";
 import { studentRegions } from "./tutor/context";
 import { boxArea, boxOf, inArea } from "./selection";
@@ -66,22 +67,14 @@ export interface Selection {
   ids: string[];
   /** Ett område för varje inringning. */
   areas: Area[];
-  /** Tips vars mål också är markerat: då flyttas målet med. */
-  withTarget: string[];
   /** Ny för varje ny markering (inte när den flyttas eller byggs på). */
   seq: number;
 }
 
 let selectionSeq = 0;
 
-function makeSelection(page: Page, pageIndex: number, all: string[], areas: Area[], seq = ++selectionSeq): Selection {
-  const ids = [...new Set(all)];
-  const picked = new Set(ids);
-  const strokes = page.elements.filter((e): e is StrokeEl => e.type === "stroke" && picked.has(e.id));
-  const withTarget = page.elements
-    .filter((e) => e.type === "hint" && strokes.some((s) => boxesOverlap(s.bbox, e.target)))
-    .map((e) => e.id);
-  return { pageIndex, ids, areas, withTarget, seq };
+function makeSelection(pageIndex: number, all: string[], areas: Area[], seq = ++selectionSeq): Selection {
+  return { pageIndex, ids: [...new Set(all)], areas, seq };
 }
 
 /** Störst tillåtna zoom (400 %). */
@@ -544,7 +537,7 @@ export const useStore = create<State>()((set, get) => ({
     const ids = page.elements.filter((e) => inArea(e, area)).map((e) => e.id);
     // Även en inringning utan drag (t.ex. runt en tryckt uppgift) går att fråga om och zooma till.
     set({
-      selection: makeSelection(page, pageIndex, [...(add?.ids ?? []), ...ids], [...(add?.areas ?? []), area], add?.seq),
+      selection: makeSelection(pageIndex, [...(add?.ids ?? []), ...ids], [...(add?.areas ?? []), area], add?.seq),
       activePage: pageIndex,
     });
   },
@@ -560,7 +553,7 @@ export const useStore = create<State>()((set, get) => ({
     }
     const areas = clusterBoxes(boxes, one ? Infinity : 18).map((c) => boxArea(c.box));
     set((s) => ({
-      selection: makeSelection(page, pageIndex, ids, areas, s.selection?.pageIndex === pageIndex ? s.selection.seq : undefined),
+      selection: makeSelection(pageIndex, ids, areas, s.selection?.pageIndex === pageIndex ? s.selection.seq : undefined),
       tool: "lassoSelect",
       prevTool: s.tool === "lassoSelect" ? s.prevTool : s.tool,
       selectedId: null,
@@ -581,7 +574,8 @@ export const useStore = create<State>()((set, get) => ({
     set({
       selection: { ...selection, areas: selection.areas.map((a) => a.map(([x, y]) => [x + dx, y + dy])) },
       notebook: mapPage(notebook, selection.pageIndex, (els) =>
-        els.map((e) => {
+        // Tipsens mål följer med det de beskriver.
+        followTargets(els, els.map((e) => {
           if (!ids.has(e.id)) return e;
           if (e.type === "stroke") {
             return {
@@ -590,13 +584,8 @@ export const useStore = create<State>()((set, get) => ({
               bbox: { ...e.bbox, x: e.bbox.x + dx, y: e.bbox.y + dy },
             };
           }
-          if (e.type === "image") return { ...e, box: { ...e.box, x: e.box.x + dx, y: e.box.y + dy } };
-          // Målet följer bara med när det som beskrivs också är markerat.
-          const box = { ...e.box, x: e.box.x + dx, y: e.box.y + dy };
-          return selection.withTarget.includes(e.id)
-            ? { ...e, box, target: { ...e.target, x: e.target.x + dx, y: e.target.y + dy } }
-            : { ...e, box, moved: true };
-        }),
+          return { ...e, box: { ...e.box, x: e.box.x + dx, y: e.box.y + dy } };
+        })),
       ),
     });
   },
@@ -717,10 +706,15 @@ export const useStore = create<State>()((set, get) => ({
   },
 
   updateBox(id, box) {
-    const nb = get().notebook;
-    if (!nb) return;
+    const { notebook: nb, selection } = get();
+    const i = nb?.pages.findIndex((p) => p.elements.some((e) => e.id === id)) ?? -1;
+    if (!nb || i < 0) return;
+    const only = selection?.pageIndex === i && selection.ids.length === 1 && selection.ids[0] === id;
     set({
-      notebook: mapAllElements(nb, (e) => (e.id === id && e.type === "image" ? { ...e, box } : e)),
+      notebook: mapPage(nb, i, (els) =>
+        followTargets(els, els.map((e) => (e.id === id && e.type === "image" ? { ...e, box } : e))),
+      ),
+      ...(only ? { selection: { ...selection, areas: [boxArea(box)] } } : {}),
     });
   },
 
@@ -729,7 +723,13 @@ export const useStore = create<State>()((set, get) => ({
     if (!nb) return;
     get().checkpoint();
     stopSpeaking();
-    set({ notebook: mapAllElements(nb, (e) => (e.id === id ? null : e)), selectedId: null });
+    const { selection } = get();
+    const ids = selection?.ids.filter((i) => i !== id) ?? [];
+    set({
+      notebook: mapAllElements(nb, (e) => (e.id === id ? null : e)),
+      selectedId: null,
+      ...(selection?.ids.includes(id) ? { selection: ids.length ? { ...selection, ids } : null } : {}),
+    });
   },
 
   moveHint(id, x, y) {

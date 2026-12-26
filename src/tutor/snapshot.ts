@@ -1,3 +1,4 @@
+import { isLoose } from "../hints/link";
 import { markupPath } from "../hints/markup";
 import { strokePath } from "../ink";
 import {
@@ -78,7 +79,7 @@ export async function renderPageCanvas(
       ctx.lineWidth = 2;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      const d = markupPath(el.markup, el.box, el.target, el.id);
+      const d = isLoose(el, page.elements) ? null : markupPath(el.markup, el.box, el.target, el.id);
       if (d) ctx.stroke(new Path2D(d));
       ctx.font = HINT_FONT;
       ctx.textBaseline = "alphabetic";

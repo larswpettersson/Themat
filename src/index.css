@@ -399,12 +399,35 @@ button.icon {
 .task.interactive image {
   cursor: move;
 }
-.resize-handle {
-  fill: #2563eb;
+/* 44 px att träffa för fingret, med en mindre synlig prick i mitten. */
+.image-handle {
+  position: absolute;
+  z-index: 4;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   cursor: nwse-resize;
 }
-.image-delete circle,
-.hint-close circle {
+.image-handle.ne,
+.image-handle.sw {
+  cursor: nesw-resize;
+}
+.image-handle::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #2563eb;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.image-delete circle {
   fill: #b91c1c;
   cursor: pointer;
 }
@@ -437,6 +460,30 @@ button.icon {
 .hint-speak-button:hover:not(:disabled) {
   background: #ccfbf1;
 }
+.hint-remove {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 1px solid #b91c1c;
+  border-radius: 50%;
+  background: #fff;
+  color: #b91c1c;
+  touch-action: manipulation;
+}
+/* Större att träffa än den ser ut, särskilt på telefon. */
+.hint-remove::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}
+.hint-remove:hover {
+  background: #fee2e2;
+}
 @keyframes hint-bubble-in {
   from {
     opacity: 0;
@@ -464,19 +511,6 @@ button.icon {
   touch-action: none;
   cursor: pointer;
 }
-.hint-close {
-  opacity: 0;
-}
-.hint.interactive:hover .hint-close,
-.hint.interactive:focus-within .hint-close {
-  opacity: 1;
-}
-@media (hover: none) {
-  .hint.interactive .hint-close {
-    opacity: 1;
-  }
-}
-
 /* --- Dialoger --- */
 .modal-backdrop {
   position: fixed;
@@ -695,6 +729,45 @@ label.radio .hint-text {
   width: 22px;
   height: 22px;
   border-radius: 50%;
+}
+/* Kvittot på valet, där menyn nyss var. */
+.pie-done {
+  position: fixed;
+  z-index: 50;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 14px 20px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.96);
+  border: 2px solid #0f766e;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.18);
+  color: #1c1917;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: pie-done-out 700ms ease-in forwards;
+}
+.pie-done-icon {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  transform: scale(1.4);
+}
+@keyframes pie-done-out {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pie-done {
+    animation: none;
+  }
 }
 .selection-move {
   cursor: move;

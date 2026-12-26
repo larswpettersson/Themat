@@ -26,13 +26,45 @@ interface Item {
   run: () => void;
 }
 
-export function PieMenu() {
-  const pie = useStore((s) => s.pie);
-  if (!pie) return null;
-  return <Pie x={pie.x} y={pie.y} holdBy={pie.holdBy} />;
+/** Så länge visas det valda efter att menyn stängts. */
+const DONE_MS = 700;
+
+interface Done {
+  n: number;
+  x: number;
+  y: number;
+  label: string;
+  content: ReactNode;
 }
 
-function Pie({ x, y, holdBy }: { x: number; y: number; holdBy?: number }) {
+export function PieMenu() {
+  const pie = useStore((s) => s.pie);
+  const [done, setDone] = useState<Done | null>(null);
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => setDone(null), DONE_MS);
+    return () => clearTimeout(t);
+  }, [done]);
+  if (pie) {
+    return (
+      <Pie
+        x={pie.x}
+        y={pie.y}
+        holdBy={pie.holdBy}
+        onChosen={(d) => setDone((old) => ({ ...d, n: (old?.n ?? 0) + 1 }))}
+      />
+    );
+  }
+  // Kvitto: visar vad man svajpade på. Tar inte emot tryck, så man kan skriva direkt.
+  return done ? (
+    <div key={done.n} className="pie-done no-print" role="status" data-testid="pie-done" style={{ left: done.x, top: done.y }}>
+      <span className="pie-done-icon">{done.content}</span>
+      {done.label}
+    </div>
+  ) : null;
+}
+
+function Pie({ x, y, holdBy, onChosen }: { x: number; y: number; holdBy?: number; onChosen: (d: Omit<Done, "n">) => void }) {
   const s = useStore();
   const [hot, setHot] = useState<number | null>(null);
   /** Pekdon som är nedtryckta: var de började och vilket val de senast passerade. */
@@ -108,7 +140,9 @@ function Pie({ x, y, holdBy }: { x: number; y: number; holdBy?: number }) {
     const choose = (i: number) => {
       const it = items[i];
       close();
-      if (it && !it.disabled) it.run();
+      if (!it || it.disabled) return;
+      it.run();
+      onChosen({ x: cx, y: cy, label: it.label, content: it.content });
     };
     /** Följ svajpen från förra punkten till den här, även när den är så snabb att den hoppar över ringen. */
     const track = (e: PointerEvent) => {
