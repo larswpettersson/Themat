@@ -9,7 +9,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Ett tips som tas bort försvinner bara. Inget behöver numreras om.
 
 ## 2. Pennan skriver alltid
-- Inget får kapa ett streck: varken menyer, systemets gester (Scribble, kopieringsmeny, textmarkering), zoom eller snabbmenyn.
+- Inget får kapa ett streck: varken menyer, systemets gester (Scribble, kopieringsmeny, textmarkering), zoom eller snabbmenyn. Avbryter systemet ändå ett streck sparas det som hann skrivas.
 - Ett stilla finger öppnar snabbmenyn, med alla verktyg (suddet väntar tills fingret rör sig). En penna som står still mitt i skrivandet gör det inte.
 - När en penna har använts ritar fingrar inte längre (handflatsskydd). Fingret scrollar (och zoomar med dubbeltryck och dra), och pennan skriver.
 
@@ -72,7 +72,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Röstfrågan använder webbläsarens taligenkänning, som skickar ljudet till Google (Chrome) eller Apple (iPad). Den finns därför inte i versionen utan Google.
 - **Ljud sparas aldrig**, bara texten. Rutans mikrofon skickar ljudet till webbläsarens taligenkänning (Google eller Apple) och i artefakten i första hand till Claudes diktering. I Claude-appen på iPad och iPhone, i versionen utan Google och i offlinefilen har rutan ingen egen mikrofon, bara tangentbordets.
 - **Rösten läser tecken som ord** ("är lika med", "i kvadrat", "ger"), oavsett ämne. Texten på skärmen ändras aldrig, och vid tvekan läses tecknet som det står.
-- Uppläsningen av handledartips använder webbläsarens talsyntes. En nätverksröst (till exempel "Google svenska" i Chrome) skickar texten till röstens tjänst, därför använder versionen utan Google bara röster som finns på enheten; finns ingen sådan läses inget upp. Automatisk uppläsning är av från början och slås på i ⚙. Texten finns alltid kvar i pratbubblan.
+- Uppläsningen av handledartips använder webbläsarens talsyntes. En nätverksröst (till exempel "Google svenska" i Chrome) skickar texten till röstens tjänst, därför använder versionen utan Google bara röster som finns på enheten; finns ingen sådan läses inget upp. I webbappen och artefakten kan alltså texten skickas till Google eller Apple, beroende på vald röst; artefakten använder i första hand Claudes röst där den finns på svenska. Automatisk uppläsning är av från början och slås på i ⚙. Texten finns alltid kvar i pratbubblan.
 
 ## 11. Spara det som behövs för att kunna spela upp
 - Varje penndrag sparas med tid för varje punkt, och suddade drag sparas med när de suddades. Det kan inte läggas till i efterhand, så det sparas från början.

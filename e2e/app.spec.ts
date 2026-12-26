@@ -322,6 +322,20 @@ test("K-TASK-04: tryck på bilden med lassot och dra i ett hörn med fingret fö
   expect(Math.abs((await boxOf(img)).width - a.width)).toBeLessThan(1);
 });
 
+test("K-EDIT-03: avbryter systemet ett penndrag finns det skrivna kvar, och nästa drag fungerar", async ({ page }) => {
+  const strokes = page.locator('path[data-author="student"]');
+  const svg = await boxOf(page.getByTestId("page").first());
+  await page.mouse.move(svg.x + 100, svg.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(svg.x + 200, svg.y + 220, { steps: 6 });
+  await page.getByTestId("page").first().evaluate((el) => el.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1, pointerType: "mouse", bubbles: true })));
+  await expect(strokes).toHaveCount(1);
+  await page.mouse.up();
+  await expect(strokes).toHaveCount(1);
+  await draw(page, [100, 400], [300, 420]);
+  await expect(strokes).toHaveCount(2);
+});
+
 test("K-PIE-07: ett stilla finger öppnar snabbmenyn med suddet valt, utan att sudda", async ({ page }) => {
   await draw(page, [100, 300], [400, 300]);
   await page.getByRole("button", { name: "Sudd", exact: true }).click();
@@ -527,6 +541,14 @@ test("K-HAND-01: Skriv på sidan ritar text i elevens handstil, med Haiku och ut
   await page.getByRole("button", { name: "Ångra" }).click();
   await expect(ai).toHaveCount(0);
   await page.getByRole("button", { name: "Gör om" }).click();
+  await expect(ai).toHaveCount(4);
+
+  // Texten går att sudda som annan skrift.
+  const first = await boxOf(ai.first());
+  await page.getByRole("button", { name: "Sudd", exact: true }).click();
+  await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2);
+  await expect(ai).toHaveCount(3);
+  await page.getByRole("button", { name: "Ångra" }).click();
   await expect(ai).toHaveCount(4);
 
   // Saknas ett tecken skrivs ingenting, och ett nej förklaras.

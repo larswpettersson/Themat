@@ -782,6 +782,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     }
   };
 
+  // Tar även emot pointercancel: avbryter systemet ett penndrag sparas det som hann
+  // skrivas (inget får kapa ett streck). Sudd och lasso görs däremot bara klart vid lyft.
   const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
     if (longPress.current?.id === e.pointerId) cancelLongPress();
     if (rulerUp(e)) return;

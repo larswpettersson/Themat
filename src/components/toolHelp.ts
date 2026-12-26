@@ -74,7 +74,7 @@ export const TOOLS = {
     tip: "Pennans tjocklek",
     help: "Välj tunn, mellan eller tjock penna. Knappen visar tjockleken som är vald.",
   },
-  eraser: { label: "Sudd", icon: Eraser, tip: "Sudd", help: "Suddar dina penndrag och handledarens anteckningar (sudda över texten). Ångra tar tillbaka." },
+  eraser: { label: "Sudd", icon: Eraser, tip: "Sudd", help: "Suddar penndrag, text från Skriv på sidan och handledarens anteckningar (sudda över texten). Ångra tar tillbaka." },
   lassoSelect: {
     label: "Lasso",
     icon: LassoSelect,

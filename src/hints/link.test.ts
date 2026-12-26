@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { decodeNotebook, encodeNotebook } from "../notebookFormat";
 import { cornerOf, resizeBox } from "../resize";
-import { PAGE_W, type Box, type El, type HintEl, type ImageEl, type Notebook, type StrokeEl } from "../types";
+import { PAGE_H, PAGE_W, type Box, type El, type HintEl, type ImageEl, type Notebook, type StrokeEl } from "../types";
 import { followTargets, isLoose, linkTargets } from "./link";
 
 const stroke = (id: string, bbox: Box): StrokeEl => ({
@@ -111,5 +111,29 @@ describe("skala en bild (K-TASK-04)", () => {
     expect(big.x + big.w).toBeCloseTo(PAGE_W);
     expect(big.w / big.h).toBeCloseTo(2);
     expect(resizeBox(box, "sw", 5000, -5000).h).toBeCloseTo(30);
+  });
+  it("en bild vid eller utanför kanten flyttas in, åt alla håll", () => {
+    const starts: Box[] = [
+      { x: 770, y: 100, w: 40, h: 40 },
+      { x: 900, y: 100, w: 200, h: 100 },
+      { x: -300, y: 100, w: 200, h: 100 },
+      { x: 100, y: -300, w: 200, h: 100 },
+      { x: 100, y: 1200, w: 200, h: 100 },
+      { x: 40, y: 40, w: 700, h: 2000 },
+    ];
+    for (const b of starts)
+      for (const c of ["nw", "ne", "sw", "se"] as const)
+        for (const d of [-400, -5, 5, 400]) {
+          const r = resizeBox(b, c, d, d);
+          const what = JSON.stringify({ b, c, d, r });
+          expect(r.x, what).toBeGreaterThanOrEqual(0);
+          expect(r.y, what).toBeGreaterThanOrEqual(0);
+          expect(r.x + r.w, what).toBeLessThanOrEqual(PAGE_W + 0.01);
+          expect(r.y + r.h, what).toBeLessThanOrEqual(PAGE_H + 0.01);
+          expect(Math.min(r.w, r.h), what).toBeGreaterThanOrEqual(29.9);
+          expect(r.w / r.h, what).toBeCloseTo(b.w / b.h);
+        }
+    // Storleken hoppar inte när man börjar dra.
+    expect(resizeBox({ x: 700, y: 100, w: 200, h: 100 }, "se", 1, 1)).toEqual({ x: PAGE_W - 200, y: 100, w: 200, h: 100 });
   });
 });
