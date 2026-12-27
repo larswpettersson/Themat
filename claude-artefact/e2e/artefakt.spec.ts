@@ -276,7 +276,7 @@ test.describe("med Claude", () => {
     await expect(page.getByTestId("explain-subtitle")).toHaveText("Här är x = 5");
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { said: unknown[] }).said))
-      .toEqual([["Här är x är lika med 5", { voice: "buttery", language: "sv", rate: 1 }]]);
+      .toEqual([["Här är x är lika med 5", { voice: "buttery", language: "sv", rate: 1.1 }]]);
     expect(await page.evaluate(() => (window as unknown as { language: string }).language)).toBe("sv");
   });
 

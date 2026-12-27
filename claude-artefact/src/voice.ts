@@ -109,6 +109,8 @@ export const canNarrate = (): boolean => !muted && (tts !== null || canSpeakAlou
 const CLAUDE = "claude";
 /** Rösten som lät bäst på svenska. */
 const CLAUDE_VOICE = "buttery";
+/** Claudes röst är lite långsam på svenska. */
+const CLAUDE_RATE = 1.1;
 /** Claudes röst, om den finns och ingen annan är vald. */
 const withClaude = (id: string): Tts | null => (id === "" || id === CLAUDE ? tts : null);
 
@@ -129,7 +131,7 @@ export async function say(text: string, { rate = 1, onStart, onHeard, voice }: S
     };
     heard = follow;
     try {
-      await claude.speak(spokenText(text).slice(0, 2000), { voice: CLAUDE_VOICE, language: "sv", rate: Math.min(1.5, rate) });
+      await claude.speak(spokenText(text).slice(0, 2000), { voice: CLAUDE_VOICE, language: "sv", rate: Math.min(1.5, rate * CLAUDE_RATE) });
       start();
       return "ok";
     } catch (e) {
