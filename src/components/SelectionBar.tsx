@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { placeBar, selectionBounds } from "../selection";
-import { boundsOf } from "../geometry";
 import { canSpeak, listen, type Listening } from "../speech";
 import { usePlayer } from "../explain/player";
 import { useStore } from "../store";
@@ -90,27 +89,24 @@ function Bar() {
   const showing = usePlayer((p) => p.showing);
   if (!selection || !box || showing) return null;
   const s = useStore.getState;
-  const { point } = selection;
-  const lasso = { pageIndex: selection.pageIndex, areas: selection.areas, ids: selection.ids, ...(point ? { point } : {}) };
+  const lasso = { pageIndex: selection.pageIndex, areas: selection.areas, ids: selection.ids };
+  // Bara skrift går att beskriva i uppspelningen.
+  const written = elements?.some((e) => e.type === "stroke" && selection.ids.includes(e.id)) ?? false;
 
   const send = () => {
     listening.current?.stop();
     void s().askTutor(lasso, question.trim() || undefined);
   };
-  const write = () => {
-    listening.current?.stop();
-    void s().writeOnPage(lasso, question);
-  };
-  // På en vald plats är text det vanliga, annars en fråga.
-  const submit = () => (point ? question.trim() && !thinking && write() : send());
+  /** Egen text sparas ord för ord. Är rutan tom föreslår handledaren en text. */
   const explain = () => {
     listening.current?.stop();
-    void s().describeSelection(lasso, question.trim() || undefined);
+    if (question.trim()) s().addDescription(lasso, question);
+    else void s().describeSelection(lasso);
   };
   const zoomTo = (z?: number) => {
     const { pageIndex } = selection;
     s().doneWithLasso();
-    zoomToBox(pageIndex, point ? boundsOf(selection.areas[0].map(([x, y]) => [x, y, 0.5])) : box, z);
+    zoomToBox(pageIndex, box, z);
   };
   const speak = () => {
     setAsking(true);
@@ -147,7 +143,7 @@ function Bar() {
     >
       <div className="selbar-row">
         <BarButton t={SELECTION.ask} disabled={thinking} onClick={() => void s().askTutor(lasso)} />
-        <BarButton t={point ? { ...SELECTION.write, label: "Skriv text här", tip: "Infoga text på den här platsen, eller skriv en fråga" } : SELECTION.write} active={asking} onClick={() => setAsking((a) => !a)} />
+        <BarButton t={SELECTION.write} active={asking} onClick={() => setAsking((a) => !a)} />
         {canSpeak() && <BarButton t={SELECTION.speak} active={isListening} disabled={thinking} onClick={speak} />}
         <Popover label={SELECTION.zoom.label} tip={SELECTION.zoom.tip} trigger={<SELECTION.zoom.icon size={20} strokeWidth={1.8} aria-hidden />} menuLabel="Zooma">
           {(close) => (
@@ -189,12 +185,12 @@ function Bar() {
           className="selbar-ask"
           onSubmit={(e) => {
             e.preventDefault();
-            submit();
+            if (question.trim() && !thinking) send();
           }}
         >
           <textarea
-            aria-label={point ? "Text på sidan" : "Din fråga"}
-            placeholder={point ? "Vad ska stå här?" : "Fråga om det markerade, eller säg vad som ska skrivas eller förklaras"}
+            aria-label="Din fråga eller beskrivning"
+            placeholder="Skriv en fråga eller en beskrivning"
             rows={2}
             autoFocus
             value={question}
@@ -202,7 +198,7 @@ function Bar() {
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
-                submit();
+                if (question.trim() && !thinking) send();
               }
               if (e.key === "Escape") {
                 e.stopPropagation();
@@ -219,34 +215,12 @@ function Bar() {
             <button type="button" onClick={() => setAsking(false)}>
               Avbryt
             </button>
-            {!point && <button
-              type="button"
-              className="selbar-write"
-              disabled={thinking || selection.ids.length === 0}
-              data-tip={SELECTION.explain.tip}
-              onClick={explain}
-            >
+            <button type="button" className="selbar-write" disabled={(thinking && !question.trim()) || !written} data-tip={SELECTION.explain.tip} onClick={explain}>
               <SELECTION.explain.icon size={18} strokeWidth={1.8} aria-hidden /> {SELECTION.explain.label}
-            </button>}
-            {point && (
-              <button type="button" disabled={thinking || !question.trim()} onClick={send}>
-                Fråga
-              </button>
-            )}
-            <button
-              type="button"
-              className={point ? "selbar-write primary" : "selbar-write"}
-              disabled={thinking || !question.trim()}
-              data-tip={SELECTION.handwrite.tip}
-              onClick={write}
-            >
-              <SELECTION.handwrite.icon size={18} strokeWidth={1.8} aria-hidden /> {SELECTION.handwrite.label}
             </button>
-            {!point && (
-              <button type="submit" className="primary" disabled={thinking || !question.trim()}>
-                Fråga
-              </button>
-            )}
+            <button type="submit" className="primary" disabled={thinking || !question.trim()}>
+              Fråga
+            </button>
           </div>
         </form>
       )}

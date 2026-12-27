@@ -1,6 +1,5 @@
 import {
   MessageSquareText,
-  PenLine,
   BoxSelect,
   BookOpen,
   CircleDot,
@@ -74,12 +73,12 @@ export const TOOLS = {
     tip: "Pennans tjocklek",
     help: "Välj tunn, mellan eller tjock penna. Knappen visar tjockleken som är vald.",
   },
-  eraser: { label: "Sudd", icon: Eraser, tip: "Sudd", help: "Suddar penndrag, text från Skriv på sidan och handledarens anteckningar (sudda över texten). Ångra tar tillbaka." },
+  eraser: { label: "Sudd", icon: Eraser, tip: "Sudd", help: "Suddar penndrag och handledarens anteckningar (sudda över texten). Ångra tar tillbaka." },
   lassoSelect: {
     label: "Lasso",
     icon: LassoSelect,
     tip: "Ring in något: fråga, zooma eller radera",
-    help: "Ring in något på sidan. Under det inringade kommer en rad där du kan fråga om det, zooma till det eller radera det (även handledarens anteckningar). Dra i det inringade för att flytta det.",
+    help: "Ring in skrift, eller tryck på en förklaringsruta eller bild. Då kommer en rad där du kan fråga om det, zooma till det eller radera det. Dra i det valda för att flytta det. Tryck bredvid för att släppa det.",
   },
   undo: { label: "Ångra", icon: Undo2, tip: "Ångra (Ctrl+Z)", help: "Ångra det senaste du gjorde." },
   redo: { label: "Gör om", icon: Redo2, tip: "Gör om (Ctrl+Y)", help: "Gör om det du ångrade." },
@@ -187,9 +186,8 @@ export const GESTURES: { what: string; how: string }[] = [
   { what: "Zooma", how: "Ring in med lassot och välj Zooma. Eller tryck två gånger med fingret, håll kvar och dra nedåt (in) eller uppåt (ut). Ctrl + hjul fungerar också. Zoom 100 % finns i snabbmenyn och verktygsraden." },
   { what: "Snabbmeny", how: "Håll fingret på knappen längst till vänster i verktygsraden: menyn syns där pennan är, och försvinner när du släpper. Långt tryck med pennan, ett finger som hålls still på sidan eller högerklick ger en meny som står kvar. Svep åt ett håll för att välja direkt; det du valde visas en kort stund. Pennorna ligger upptill, Ångra till vänster, Gör om till höger, Sudd nedåt, Lasso snett nedåt vänster och Zoom 100 % snett nedåt höger." },
   { what: "Flytta ett tips", how: "Dra pratbubblan med fingret, eller med musen i Markera. En linje visar vad tipset handlar om, och följer med om du flyttar det." },
-  { what: "Ta bort ett tips", how: "Tryck på krysset i bubblans hörn. Du kan också sudda över texten. Ångra tar tillbaka tipset." },
-  { what: "Infoga text på en plats", how: "Välj lassot och tryck kort där texten ska stå. Tryck på tangentbordet i menyn, skriv vad som ska stå och välj Skriv på sidan." },
-  { what: "Ändra storlek på en bild", how: "Välj lassot, tryck på bilden med pennan eller fingret och dra i ett hörn. Ring in bilden för att skala den tillsammans med det du skrivit på den. Dra mitt på för att flytta." },
+  { what: "Ta bort ett tips", how: "Tryck på krysset i bubblans hörn. Du kan också sudda över texten, eller trycka på bubblan med lassot och välja Radera. Ångra tar tillbaka tipset." },
+  { what: "Ändra storlek på en bild", how: "Välj lassot, tryck på bilden med pennan eller fingret och dra i ett hörn. Ska skriften på bilden skalas med ringar du in den först och trycker sedan på bilden. Dra mitt på för att flytta." },
   { what: "Linjalen", how: "Flytta med ett finger, vrid med två. Med musen: hjulet vrider." },
   { what: "Scrolla", how: "När du har skrivit med pennan scrollar fingret sidan. Pennan skriver alltid." },
 ];
@@ -203,24 +201,16 @@ export const SELECTION = {
     help: "Handledaren tittar bara på det du ringat in och skriver en ledtråd.",
   },
   write: {
-    label: "Skriv en fråga",
+    label: "Skriv en fråga eller beskrivning",
     icon: Keyboard,
-    tip: "Skriv en fråga om det inringade",
-    help: "Skriv din fråga med tangentbordet, eller skriv för hand med pennan i rutan.",
+    tip: "Skriv en fråga eller lägg till en beskrivning",
+    help: "Skriv med tangentbordet, eller för hand med pennan i rutan. Välj sedan Fråga eller Lägg till beskrivning.",
   },
   explain: {
-    label: "Förklara",
+    label: "Lägg till beskrivning",
     icon: MessageSquareText,
     tip: "Skriv en beskrivning av det markerade, som läses upp i ▶ Spela upp",
-    help: "Under Skriv en fråga: får en beskrivning av det markerade till uppspelningen. Du kan lämna fältet tomt, säga vad den ska handla om eller skriva hela texten själv. Den går att ändra i Ordningen.",
-  },
-  handwrite: {
-    label: "Skriv på sidan",
-    icon: PenLine,
-    tip: "Skriv det du ber om på sidan, i din handstil",
-    help: ARTEFACT
-      ? "Under Skriv en fråga: beskriv vad som ska stå, så skrivs det bredvid det markerade i din egen handstil. Texten är markerad när den kommer, så att du kan dra den rätt."
-      : "Under Skriv en fråga: beskriv vad som ska stå, så skrivs det bredvid det markerade i din egen handstil. Lösningar skrivs inte. Texten är markerad när den kommer, så att du kan dra den rätt.",
+    help: "Din text läses upp ord för ord när det markerade ritas i ▶ Spela upp. Lämnar du fältet tomt föreslår handledaren en text. Den går att ändra i Ordningen.",
   },
   speak: {
     label: "Säg en fråga",

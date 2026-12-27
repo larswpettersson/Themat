@@ -1,6 +1,7 @@
 import { boundsOf, pointInPolygon, strokeInLasso, unionBox } from "./geometry";
+import { bubbleBox } from "./hints/bubble";
 import type { Selection } from "./store";
-import { PAGE_H, PAGE_W, type Area, type Box, type El } from "./types";
+import { PAGE_H, PAGE_W, type Area, type Box, type El, type HintEl, type ImageEl } from "./types";
 
 type Sel = Pick<Selection, "ids" | "areas" | "point">;
 
@@ -9,10 +10,17 @@ export const CARET_H = 30;
 
 export const boxOf = (e: El): Box => (e.type === "stroke" ? e.bbox : e.box);
 
-/** Rutan runt allt som är markerat. */
+/** Det som syns av elementet: hela bubblan för en förklaringsruta. */
+export const frameOf = (e: El): Box => (e.type === "hint" ? bubbleBox(e.box) : boxOf(e));
+
+/** Rutan runt allt som är markerat: både den ritade formen och det som sticker ut utanför den. */
 export function selectionBounds(elements: El[], sel: Sel): Box | null {
   if (sel.point) return { x: sel.point[0], y: sel.point[1] - CARET_H / 2, w: 1, h: CARET_H };
-  const boxes = selectionBoxes(elements, sel);
+  const set = new Set(sel.ids);
+  const boxes = [
+    ...sel.areas.filter((a) => a.length > 2).map((a) => boundsOf(a.map(([x, y]) => [x, y, 0.5]))),
+    ...elements.filter((e) => set.has(e.id)).map(frameOf),
+  ];
   return boxes.length ? boxes.reduce(unionBox) : null;
 }
 
@@ -53,21 +61,20 @@ export function areaAround([x, y]: [number, number]): Area {
   return boxArea({ x: l, y: t, w: Math.min(PAGE_W, x + 340) - l, h: Math.min(PAGE_H, y + 60) - t }, 0);
 }
 
-/** Ligger elementet i området? Drag: minst hälften. Bilder och tips: mitten. */
-export function inArea(e: El, area: Area): boolean {
-  if (e.type === "stroke") return strokeInLasso(e.points, area);
-  return pointInPolygon(e.box.x + e.box.w / 2, e.box.y + e.box.h / 2, area);
-}
+/** Skriften i området: drag med minst hälften innanför. Bilder och förklaringsrutor väljs med ett tryck. */
+export const strokesIn = (elements: El[], area: Area): string[] =>
+  elements.flatMap((e) => (e.type === "stroke" && strokeInLasso(e.points, area) ? [e.id] : []));
 
-/** Rutorna runt det markerade: en för varje inringat område. */
-export function selectionBoxes(elements: El[], sel: Sel): Box[] {
-  if (sel.point) return []; // en plats, inget område
-  const set = new Set(sel.ids);
-  const picked = elements.filter((e) => set.has(e.id));
-  const only = sel.areas.length === 1;
-  return sel.areas.flatMap((area) => {
-    const boxes = picked.filter((e) => only || inArea(e, area)).map(boxOf);
-    if (boxes.length) return [boxes.reduce(unionBox)];
-    return area.length < 3 ? [] : [boundsOf(area.map(([x, y]) => [x, y, 0.5]))];
-  });
+/** Ligger punkten i det valda området? */
+export const inSelection = (sel: Sel | null, x: number, y: number): boolean =>
+  !!sel?.ids.length && sel.areas.some((a) => pointInPolygon(x, y, a));
+
+/** Förklaringsrutan eller bilden vid punkten. Rutorna ligger överst. */
+export function objectAt(elements: El[], x: number, y: number): HintEl | ImageEl | null {
+  const hit = (b: Box) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+  return (
+    elements.findLast((e): e is HintEl => e.type === "hint" && hit(bubbleBox(e.box))) ??
+    elements.findLast((e): e is ImageEl => e.type === "image" && hit(e.box)) ??
+    null
+  );
 }

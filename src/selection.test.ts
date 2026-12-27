@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaAround, placeBar, selectionBounds, selectionBoxes } from "./selection";
+import { areaAround, inSelection, objectAt, placeBar, selectionBounds, strokesIn } from "./selection";
 import { askInstruction } from "./tutor/prompt";
 import { dragZoom, fitZoom } from "./zoom";
 import type { El } from "./types";
@@ -46,11 +46,35 @@ describe("rutan runt det inringade", () => {
   });
 });
 
+describe("lassot väljer skrift, och tryck väljer rutor och bilder (K-LASSO-04)", () => {
+  const line = (id: string, y: number) =>
+    ({ type: "stroke", id, points: [[100, y, 0.5], [140, y, 0.5], [180, y, 0.5]], bbox: { x: 100, y, w: 80, h: 1 } }) as unknown as El;
+  const hint = { type: "hint", id: "h", box: { x: 90, y: 90, w: 200, h: 60 } } as unknown as El;
+  const image = { type: "image", id: "i", box: { x: 80, y: 80, w: 300, h: 300 } } as unknown as El;
+  const els = [image, hint, line("a", 100), line("b", 200)];
+  const ring: [number, number][] = [[70, 70], [400, 70], [400, 160], [250, 170], [70, 160]];
+
+  it("inringningen tar bara skriften, även ovanpå en ruta och en bild", () => {
+    expect(strokesIn(els, ring)).toEqual(["a"]);
+  });
+  it("tryck tar rutan före bilden under den, och inget på en tom plats", () => {
+    expect(objectAt(els, 150, 120)?.id).toBe("h");
+    expect(objectAt(els, 150, 300)?.id).toBe("i");
+    expect(objectAt(els, 600, 600)).toBeNull();
+  });
+  it("hela den ritade formen räknas, både för raden och när man drar", () => {
+    const sel = { ids: ["a"], areas: [ring] };
+    expect(selectionBounds(els, sel)).toMatchObject({ x: 70, y: 70, w: 330, h: 100 });
+    expect(inSelection(sel, 380, 90)).toBe(true);
+    expect(inSelection(sel, 380, 300)).toBe(false);
+    expect(inSelection({ ids: [], areas: [ring] }, 380, 90)).toBe(false);
+  });
+});
+
 describe("en plats i stället för en inringning (K-HAND-02)", () => {
   it("raden ligger vid platsen, och området runt den stannar på sidan", () => {
     const sel = { ids: [], areas: [areaAround([780, 10])], point: [780, 10] as [number, number] };
     expect(selectionBounds([], sel)).toMatchObject({ x: 780, w: 1 });
-    expect(selectionBoxes([], sel)).toEqual([]);
     for (const [x, y] of sel.areas[0]) {
       expect(x).toBeGreaterThanOrEqual(0);
       expect(x).toBeLessThanOrEqual(794);

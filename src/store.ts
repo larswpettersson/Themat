@@ -9,8 +9,8 @@ import { followTargets } from "./hints/link";
 import { scaleArea, scaleEl } from "./resize";
 import { placeHint } from "./hints/placement";
 import { studentRegions } from "./tutor/context";
-import { areaAround, boxArea, boxOf, CARET_H, inArea } from "./selection";
-import { activePhrases, describe } from "./explain/narration";
+import { areaAround, boxArea, CARET_H, frameOf, strokesIn } from "./selection";
+import { activePhrases, describe, sentences } from "./explain/narration";
 import type { DescribeOptions } from "./explain/describePrompt";
 import { usePlayer } from "./explain/player";
 import { addToStep, currentStep, hideSteps, resolve, schedule, showHidden } from "./explain/order";
@@ -198,8 +198,10 @@ interface State {
 
   /** Släpp markeringen och gå tillbaka till verktyget före lassot (oftast pennan). */
   doneWithLasso(): void;
-  /** Markera det som ligger i en inringning. Läggs till det som redan är markerat på sidan. */
+  /** Markera skriften i en inringning. Läggs till det som redan är markerat på sidan. */
   selectInLasso(pageIndex: number, area: Area): void;
+  /** Markera en förklaringsruta eller bild med ett tryck. Läggs till det som redan är markerat på sidan. */
+  selectObject(pageIndex: number, el: HintEl | ImageEl): void;
   /** Markera just de här elementen. one: en enda ruta runt allt. */
   selectIds(pageIndex: number, ids: string[], one?: boolean): void;
   /** Markera allt på sidan. */
@@ -264,7 +266,9 @@ interface State {
   /** Skriv ny text på sidan i elevens handstil. Gäller det markerade. */
   writeOnPage(lasso: Lasso, instruction: string): Promise<void>;
   /** Skriv en beskrivning av det markerade till explanogrammet. */
-  describeSelection(lasso: Lasso, instruction?: string): Promise<void>;
+  describeSelection(lasso: Lasso): Promise<void>;
+  /** Spara en egen beskrivning av det inringade, ord för ord. */
+  addDescription(lasso: Lasso, text: string): void;
   /** Be AI:n om en beskrivning av det markerade. null: det gick inte, och felet visas. */
   askDescription(lasso: Lasso, opts?: DescribeOptions): Promise<Phrase[] | null>;
 
@@ -543,10 +547,20 @@ export const useStore = create<State>()((set, get) => ({
     if (!page) return;
     const old = get().selection;
     const add = old?.pageIndex === pageIndex && !old.point ? old : null;
-    const ids = page.elements.filter((e) => inArea(e, area)).map((e) => e.id);
+    const ids = strokesIn(page.elements, area);
     // Även en inringning utan drag (t.ex. runt en tryckt uppgift) går att fråga om och zooma till.
     set({
       selection: makeSelection(pageIndex, [...(add?.ids ?? []), ...ids], [...(add?.areas ?? []), area], add?.seq),
+      activePage: pageIndex,
+    });
+  },
+
+  selectObject(pageIndex, el) {
+    const old = get().selection;
+    const add = old?.pageIndex === pageIndex && !old.point ? old : null;
+    if (add?.ids.includes(el.id)) return;
+    set({
+      selection: makeSelection(pageIndex, [...(add?.ids ?? []), el.id], [...(add?.areas ?? []), boxArea(frameOf(el))], add?.seq),
       activePage: pageIndex,
     });
   },
@@ -555,7 +569,7 @@ export const useStore = create<State>()((set, get) => ({
     const page = get().notebook?.pages[pageIndex];
     if (!page) return;
     const set_ = new Set(ids);
-    const boxes = page.elements.filter((e) => set_.has(e.id)).map((e) => ({ box: boxOf(e) }));
+    const boxes = page.elements.filter((e) => set_.has(e.id)).map((e) => ({ box: frameOf(e) }));
     if (!boxes.length) {
       set({ selection: null });
       return;
@@ -580,6 +594,9 @@ export const useStore = create<State>()((set, get) => ({
     const { notebook, selection } = get();
     if (!notebook || !selection || !selection.ids.length) return;
     const ids = new Set(selection.ids);
+    // En förklaringsruta som flyttas ensam får en linje till det den handlar om.
+    const page = notebook.pages[selection.pageIndex];
+    const alone = page.elements.every((e) => !ids.has(e.id) || e.type === "hint");
     set({
       selection: { ...selection, areas: selection.areas.map((a) => a.map(([x, y]) => [x + dx, y + dy])) },
       notebook: mapPage(notebook, selection.pageIndex, (els) =>
@@ -593,7 +610,8 @@ export const useStore = create<State>()((set, get) => ({
               bbox: { ...e.bbox, x: e.bbox.x + dx, y: e.bbox.y + dy },
             };
           }
-          return { ...e, box: { ...e.box, x: e.box.x + dx, y: e.box.y + dy } };
+          const box = { ...e.box, x: e.box.x + dx, y: e.box.y + dy };
+          return e.type === "hint" && alone ? { ...e, box, moved: true } : { ...e, box };
         })),
       ),
     });
@@ -1091,10 +1109,22 @@ export const useStore = create<State>()((set, get) => ({
     }
   },
 
-  async describeSelection(lasso, instruction) {
+  addDescription(lasso, text) {
+    const page = get().notebook?.pages[lasso.pageIndex];
+    const picked = new Set(lasso.ids);
+    const ids = page?.elements.flatMap((e) => (e.type === "stroke" && picked.has(e.id) ? [e.id] : [])) ?? [];
+    const phrases = sentences(text).map((t) => ({ text: t, ids }));
+    if (!page || !ids.length || !phrases.length) return;
+    get().doneWithLasso();
+    get().setExplain(lasso.pageIndex, describe(page, ids, phrases));
+    if (usePlayer.getState().page !== lasso.pageIndex) usePlayer.getState().open(lasso.pageIndex);
+    usePlayer.getState().review(ids[0]);
+  },
+
+  async describeSelection(lasso) {
     const before = get().notebook;
     const page = before?.pages[lasso.pageIndex];
-    const phrases = await get().askDescription(lasso, { instruction });
+    const phrases = await get().askDescription(lasso);
     const nb = get().notebook;
     const i = nb?.pages.findIndex((p) => p.id === page?.id) ?? -1;
     if (!phrases || !nb || nb.id !== before?.id || i < 0) return;

@@ -769,8 +769,15 @@ label.radio .hint-text {
     animation: none;
   }
 }
-.selection-move {
-  cursor: move;
+.page.can-grab {
+  cursor: pointer;
+}
+/* Valda drag: en svag blå kant visar exakt vad som följer med. */
+.picked {
+  stroke: rgb(37 99 235 / 0.35);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 
 /* Raden under det inringade. Placeras med skärmkoordinater (SelectionBar). */

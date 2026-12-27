@@ -468,23 +468,6 @@ test.describe("med Claude", () => {
     await expect(box.getByRole("button", { name: "Tala in" })).toHaveCount(0);
   });
 
-  test("A-HAND-01: Skriv på sidan använder Opus och får skriva lösningar", async ({ page }) => {
-    await draw(page, [100, 120], [120, 150]);
-    await page.keyboard.press("Control+a");
-    const bar = page.getByTestId("selection-bar");
-    await bar.getByRole("button", { name: "Skriv en fråga" }).click();
-    await bar.getByRole("textbox", { name: "Din fråga" }).fill("Lös ekvationen");
-    await bar.getByRole("button", { name: "Skriv på sidan" }).click();
-    await expect(page.locator('path[data-id][data-author="ai"]')).toHaveCount(3);
-    const [call] = await page.evaluate(() => window.__mock.sample);
-    expect(call.opts.model).toContain("opus");
-    expect(call.opts.modelTier).toBe("complex");
-    expect(call.prompt).toContain("även lösningar");
-    expect(call.prompt).not.toContain("Skriv aldrig lösningar");
-    expect(call.prompt).toContain("Lös ekvationen");
-    expect(call.images).toBe(3);
-  });
-
   test("A-DRIVE-01: blocket sparas som en fil i Drive, ersätts och läses in igen", async ({ page }) => {
     test.setTimeout(120_000);
     await draw(page, [100, 120], [300, 130]);

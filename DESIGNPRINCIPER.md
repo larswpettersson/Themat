@@ -50,7 +50,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 ## 7. Handledaren ger aldrig svaret
 - Den ställer sokratiska frågor och ger ledtrådar, en eller två korta anteckningar åt gången.
 - Elevens skrift, uppgiften och handledarens anteckningar hålls isär (`meta.author`), så att handledaren aldrig tar sina egna tips för elevens lösning.
-- **Skriv på sidan** är något annat än handledarens tips: eleven ber om en text, och den skrivs i hennes egen handstil. I artefakten får den vara vad som helst, även en lösning. I övriga versioner skrivs aldrig lösningar. Samma sak gäller **Förklara**: utanför artefakten beskriver den bara det som redan står på sidan.
+- **Text som AI:n skriver i handstil** är något annat än handledarens tips. Eleven skriver själv, så funktionen finns inte i lassot. Den hör hemma i explanogrammet, och bara i artefakten. Den räknas aldrig som elevens arbete.
 - Text som AI:n skrivit är märkt i blocket (`meta.author: "ai"`), så att handledaren aldrig räknar den som elevens arbete, även om den ser ut som hennes skrift.
 - Texten byggs av elevens egna bokstäver. Bara tecken som saknas ritas av modellen. Saknas ett tecken helt skrivs ingenting: en text med luckor är värre än ingen.
 - Anteckningarna kan dämpas eller tas bort.
@@ -69,7 +69,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 ## 10. Integritet
 - API-nyckeln stannar i webbläsaren. Via nyckeln används bara Haiku; den kraftigare modellen används bara i artefakten, på elevens eget Claude-konto.
 - Versionen utan Google och offlinefilen kontaktar aldrig Google.
-- Inget skickas till handledaren förrän eleven trycker Fråga, Skriv på sidan eller Föreslå ordning.
+- Inget skickas till handledaren förrän eleven trycker Fråga eller ber om ett förslag.
 - Röstfrågan använder webbläsarens taligenkänning, som skickar ljudet till Google (Chrome) eller Apple (iPad). Den finns därför inte i versionen utan Google.
 - **Ljud sparas aldrig**, bara texten. Rutans mikrofon skickar ljudet till webbläsarens taligenkänning (Google eller Apple) och i artefakten i första hand till Claudes diktering. I Claude-appen på iPad och iPhone, i versionen utan Google och i offlinefilen har rutan ingen egen mikrofon, bara tangentbordets.
 - **Rösten läser tecken som ord** ("är lika med", "i kvadrat", "ger"), oavsett ämne. Texten på skärmen ändras aldrig, och vid tvekan läses tecknet som det står.
@@ -97,12 +97,14 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - En enda ordning per sida och en knapp (▶), inget val mellan "verklig" och "AI".
 
 ## 13. Markera först, välj sedan
-- Det finns ett enda lasso. Det är det enda sättet att peka ut en del av sidan.
-- När något är inringat kommer en rad under det med det man kan göra: **?** (fråga), **Skriv en fråga** (tangentbord eller handskrift), **Säg en fråga**, **Zooma**, **Välj alla** och **Radera**. Efteråt är pennan tillbaka.
+- Det finns ett enda lasso. Det är det enda sättet att peka ut en del av sidan. **Lassot väljer och anpassar, det skapar aldrig något.**
+- Skrift ringas in. Förklaringsrutor och bilder väljs med ett tryck, så att de inte följer med av misstag.
+- **Markeringen visar precis det som är valt:** formen man ritade är kvar, och de valda dragen får en svag blå kant. En handpekare visar vad som går att ta i.
+- När något är inringat kommer en rad under det med det man kan göra: **?** (fråga), **Skriv en fråga eller beskrivning** (tangentbord eller handskrift), **Säg en fråga**, **Zooma**, **Välj alla** och **Radera**. Efteråt är pennan tillbaka.
 - Raden ligger alltid helt inne på skärmen, även när det inringade når kanten.
 
 - Fler inringningar **läggs till**. Ett tryck bredvid släpper allt. **Välj alla** tar hela sidan.
-- Det finns **ett** textfält. Under det väljer man vad texten är: **Fråga**, **Förklara** (en beskrivning till uppspelningen) eller **Skriv på sidan**.
+- Det finns **ett** textfält. Under det väljer man vad texten är: **Fråga** eller **Lägg till beskrivning**. Egen text sparas ord för ord; är fältet tomt föreslår handledaren en.
 - Det som görs gäller **exakt det markerade**, även när det ligger på flera ställen.
 
 ## 14. En vy
