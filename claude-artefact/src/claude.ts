@@ -75,6 +75,8 @@ export interface Tts {
   /** Hur mycket ljud som hörts av det som läses. */
   onPosition?(f: (e: { ms: number }) => void): () => void;
   stop(): Promise<void>;
+  /** Byter fart på det som läses. Saknas i äldre versioner av Claude. */
+  setRate?(rate: number): Promise<void>;
   /** Saknas i äldre versioner av Claude. */
   languages?(): Promise<string[]>;
 }

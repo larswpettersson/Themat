@@ -42,6 +42,9 @@ interface PlayerState {
   review(id: string): void;
 }
 
+/** Hastigheterna i den ordning knappen växlar. */
+export const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
+
 export const EMPTY_TIMELINE: Timeline = { items: [], stepStarts: [], cues: [], total: 0 };
 
 export const usePlayer = create<PlayerState>()((set, get) => ({

@@ -195,6 +195,26 @@ suite("rösten och pennan följs åt (K-EXPL-05, K-EXPL-12)", () => {
     expect(learned.when(tl.cues[1].start)).toBeGreaterThanOrEqual(est * 2.9);
   });
 
+  it("ny fart mitt i frasen: pennan blir ändå klar samtidigt som rösten", () => {
+    for (const byMs of [false, true]) {
+      const tl = lineOf(est);
+      const reading: Reading = { startedAt: 0, heard: null, done: new Promise(() => undefined) };
+      const n = new Narrator(() => reading, () => 1);
+      // Halva frasen i normal fart, resten i 1,5.
+      const half = est / 2;
+      const end = half + half / 1.5;
+      let t = 0;
+      let done = Infinity;
+      for (let now = 0; now < end + 2000; now += 20) {
+        const fast = now >= half;
+        if (byMs) reading.heard = { ms: now, at: now };
+        t = n.step(tl, t, 20 * (fast ? 1.5 : 1), { voice: true, rate: fast ? 1.5 : 1, now });
+        if (t >= est - 1) done = Math.min(done, now);
+      }
+      expect(Math.abs(done - end)).toBeLessThan(150);
+    }
+  });
+
   it("mitt i en fras läses den om från början, och efter den bara nästa", async () => {
     const tl = lineOf(500);
     expect((await play(tl, est, { from: est / 2 })).said).toEqual([text, "Två"]);

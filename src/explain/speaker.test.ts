@@ -6,6 +6,8 @@ vi.mock("../voice", () => ({
   hush: () => undefined,
   prepareVoice: () => undefined,
   voiceKey: () => voice.key,
+  voiceRate: (speed: number) => speed,
+  changeRate: () => false,
   say: async (_: string, o: { onStart?: () => void }) => {
     o.onStart?.();
     await new Promise((r) => setTimeout(r, 6000));

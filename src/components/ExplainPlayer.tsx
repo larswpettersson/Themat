@@ -20,16 +20,16 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { activePhrases, stepOfPhrase, withNarration, withoutOrder } from "../explain/narration";
 import { Narrator } from "../explain/narrator";
-import { isUnread, narrate, rateOf, silence, speakInClick } from "../explain/speaker";
+import { isUnread, narrate, silence, speakInClick, speedChanged } from "../explain/speaker";
 import { cueAt, currentStep, resolve, schedule } from "../explain/order";
 import { paceOf } from "../explain/pace";
-import { playUntil, usePlayer } from "../explain/player";
+import { playUntil, SPEEDS, usePlayer } from "../explain/player";
 import { hasMic, useRecorder } from "../explain/recorder";
 import { unionBox } from "../geometry";
 import { boxOf } from "../selection";
 import { useStore } from "../store";
 import type { ExplainStep, Page, Phrase } from "../types";
-import { canNarrate, onVoiceChange } from "../voice";
+import { canNarrate, onVoiceChange, voiceRate } from "../voice";
 import { showBox } from "../zoom";
 
 /**
@@ -77,7 +77,7 @@ function Player({ index, page }: { index: number; page: Page }) {
       const s = usePlayer.getState();
       const next = narrator.step(s.tl, s.t, (now - last) * (s.parts ? 1 : s.speed), {
         voice: s.voice && !s.voiceFailed && !useRecorder.getState().on && canNarrate(),
-        rate: rateOf(s.speed),
+        rate: voiceRate(s.speed),
         now,
       });
       last = now;
@@ -207,9 +207,13 @@ function Player({ index, page }: { index: number; page: Page }) {
           aria-label="Hastighet"
           data-tip="Hastighet"
           disabled={recording}
-          onClick={() => usePlayer.setState({ speed: speed === 1 ? 2 : 1 })}
+          onClick={() => {
+            const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+            usePlayer.setState({ speed: next });
+            speedChanged(next);
+          }}
         >
-          {speed}×
+          {String(speed).replace(".", ",")}×
         </button>
         <button className="ask" disabled={busy || recording} onClick={() => void suggest(index)} aria-label="Föreslå ordning" data-tip="Handledaren föreslår en logisk ordning">
           <Sparkles size={18} aria-hidden />

@@ -326,6 +326,29 @@ test.describe("med Claude", () => {
     expect(await claude()).toHaveLength(1);
   });
 
+  test("A-VOICE-07: hastigheten ändrar farten på Claudes röst mitt i frasen, inom det den klarar", async ({ page }) => {
+    await withVoice(page);
+    await page.evaluate(async () => {
+      const w = window as unknown as { rates: number[]; said: unknown[] };
+      w.rates = [];
+      const tts = (await window.claude!.use("tts")) as Record<string, unknown>;
+      tts.speak = (...a: unknown[]) => (w.said.push(a), new Promise(() => undefined));
+      tts.setRate = async (r: number) => void w.rates.push(r);
+    });
+    await draw(page, [100, 220], [300, 230]);
+    await page.getByRole("button", { name: "Spela upp" }).click();
+    await page.getByRole("button", { name: "Berätta" }).click();
+    const box = page.getByTestId("recorder");
+    await box.getByRole("textbox", { name: "Beskrivning" }).fill("En lång fras om strecket som ritas här på sidan");
+    await box.getByRole("button", { name: "Klar och lyssna" }).click();
+    const said = () => page.evaluate(() => (window as unknown as { said: unknown[] }).said.length);
+    await expect.poll(said).toBe(1);
+    for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Hastighet" }).click();
+    expect(await page.evaluate(() => (window as unknown as { rates: number[] }).rates)).toEqual([1.375, 1.5, 0.825, 1.1]);
+    // Samma läsning fortsätter.
+    expect(await said()).toBe(1);
+  });
+
   test("A-VOICE-06: bara en röst i taget, och enhetens röst startar direkt i trycket", async ({ page }) => {
     await page.addInitScript(() => {
       const w = window as unknown as Record<string, unknown>;

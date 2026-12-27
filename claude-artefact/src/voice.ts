@@ -111,6 +111,8 @@ const CLAUDE = "claude";
 const CLAUDE_VOICE = "buttery";
 /** Claudes röst är lite långsam på svenska. */
 const CLAUDE_RATE = 1.1;
+/** Claudes röst klarar 0,7 till 1,5. */
+const claudeRate = (rate: number): number => Math.round(Math.max(0.7, Math.min(1.5, rate * CLAUDE_RATE)) * 1000) / 1000;
 /** Claudes röst, om den finns och ingen annan är vald. */
 const withClaude = (id: string): Tts | null => (id === "" || id === CLAUDE ? tts : null);
 
@@ -119,6 +121,17 @@ export const voiceKey = (): string => {
   const id = preferredVoice();
   return withClaude(id) ? CLAUDE : id === CLAUDE ? "" : id;
 };
+
+/** Röstens fart när uppspelningen går i den här hastigheten, 1 = normal. */
+export const voiceRate = (speed: number): number => (withClaude(preferredVoice()) ? claudeRate(speed) / CLAUDE_RATE : speed);
+
+/** Byt fart på det som läses. false = rösten kan inte det, frasen måste läsas om. */
+export function changeRate(rate: number): boolean {
+  const claude = withClaude(preferredVoice());
+  if (!claude?.setRate) return false;
+  void claude.setRate(claudeRate(rate)).catch(() => undefined);
+  return true;
+}
 
 export const voiceChoices = (): VoiceChoice[] => [...(tts ? [{ id: CLAUDE, name: "Claude (Buttery)" }] : []), ...browserVoices()];
 
@@ -139,7 +152,7 @@ export async function say(text: string, { rate = 1, onStart, onHeard, voice }: S
     // En ny läsning med Claudes röst ersätter den förra, men enhetens röst måste tystas här.
     stopSpeaking();
     try {
-      await claude.speak(spokenText(text).slice(0, 2000), { voice: CLAUDE_VOICE, language: "sv", rate: Math.min(1.5, rate * CLAUDE_RATE) });
+      await claude.speak(spokenText(text).slice(0, 2000), { voice: CLAUDE_VOICE, language: "sv", rate: claudeRate(rate) });
       start();
       return "ok";
     } catch (e) {

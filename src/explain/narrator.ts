@@ -31,6 +31,9 @@ export class Narrator {
   private reading: Reading | null = null;
   private state: "none" | "speaking" | "done" | "silent" = "none";
   private since = 0;
+  private rate = 1;
+  /** Så mycket var läst när farten ändrades. */
+  private from = { part: 0, at: 0, ms: 0 };
   private last: number | null = null;
   private stopped: Unread | null = null;
   private say: (text: string, rate: number) => Reading;
@@ -62,6 +65,8 @@ export class Narrator {
     this.cue = i;
     this.state = "speaking";
     this.since = now;
+    this.rate = rate;
+    this.from = { part: 0, at: 0, ms: 0 };
     this.reading = this.say(text, rate);
     const end = (state: "done" | "silent") => {
       if (this.cue === i && this.state === "speaking") this.state = state;
@@ -76,11 +81,15 @@ export class Narrator {
   private left(text: string, total: number, now: number): number {
     const { startedAt, heard } = this.reading!;
     if (startedAt === null) return total;
-    if (!heard) return Math.max(0, total - (now - startedAt));
-    const part = "chars" in heard ? heard.chars / spokenText(text).length : heard.ms / total;
-    // Efter en bit av frasen visar orden röstens verkliga fart.
-    const real = "chars" in heard && part > 0.2 ? (heard.at - startedAt) / part : total;
-    return Math.max(0, real * (1 - part) - (now - heard.at));
+    if (heard && "chars" in heard) {
+      const part = heard.chars / spokenText(text).length;
+      // Efter en bit av frasen visar orden röstens verkliga fart.
+      const real = part > 0.2 ? (heard.at - startedAt) / part : total;
+      return Math.max(0, real * (1 - part) - (now - heard.at));
+    }
+    const { part, at, ms } = this.from;
+    const since = heard ? heard.ms - ms + (now - heard.at) : now - Math.max(startedAt, at);
+    return Math.max(0, total * (1 - part) - since);
   }
 
   /** Tiden efter nästa bildruta. dt är i tidslinjens ms, now i verkliga. */
@@ -122,6 +131,15 @@ export class Narrator {
       return Math.max(plain, following ? until - pauseBefore(following.step) : until);
     }
 
+    if (opts.rate !== this.rate) {
+      // Ny fart mitt i frasen: det som är läst är läst, resten går i den nya.
+      const old = (phraseMs(c.text) * this.pace()) / this.rate;
+      const heard = this.reading!.heard;
+      const ms = heard && "ms" in heard ? heard.ms + (opts.now - heard.at) : 0;
+      this.from = { part: this.reading!.startedAt === null ? 0 : 1 - this.left(c.text, old, opts.now) / old, at: opts.now, ms };
+      this.rate = opts.rate;
+      this.since = opts.now;
+    }
     // Tempot läses varje gång, fast tidslinjen har det som gällde när spelaren öppnades:
     // har rösten visat sig långsammare ska pennan gå lugnare redan i nästa fras.
     const base = phraseMs(c.text) / opts.rate;

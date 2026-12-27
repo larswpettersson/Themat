@@ -50,6 +50,12 @@ export interface SayOptions {
 /** Rösten som läser, för tempot i pace.ts. */
 export const voiceKey = (): string => preferredVoice();
 
+/** Röstens fart när uppspelningen går i den här hastigheten, 1 = normal. */
+export const voiceRate = (speed: number): number => speed;
+
+/** Byt fart på det som läses. false = rösten kan inte det, frasen måste läsas om. */
+export const changeRate = (_rate: number): boolean => false;
+
 /** Läs upp. Börja i ett klick, se speaker.ts. */
 export function say(text: string, { rate = 1, onStart, onHeard, voice }: SayOptions = {}): Promise<SpeechResult> {
   return new Promise((resolve) => {
