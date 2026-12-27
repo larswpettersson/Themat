@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { Volume2, X } from "lucide-react";
 import { markupPath } from "../hints/markup";
-import { canSpeakAloud, onVoicesChanged, speakAloud } from "../speech";
+import { canNarrate, onVoiceChange, say } from "../voice";
 import { bubbleBox, bubbleTail, leaderLine, speakButtonCenter } from "../hints/bubble";
 import { isLoose } from "../hints/link";
 import { CORNERS, cornerOf, resizeBox, scalableBox, type Corner } from "../resize";
@@ -145,8 +145,8 @@ function HintBubble({ hint, dimAll, loose }: { hint: HintEl; dimAll: boolean; lo
 
 /** Webbläsarens röster laddas ibland efter sidan, därför följer knapparna röstlistan. */
 function useCanSpeakAloud(): boolean {
-  const [can, setCan] = useState(canSpeakAloud);
-  useEffect(() => onVoicesChanged(() => setCan(canSpeakAloud())), []);
+  const [can, setCan] = useState(canNarrate);
+  useEffect(() => onVoiceChange(() => setCan(canNarrate())), []);
   return can;
 }
 
@@ -1064,7 +1064,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
-              speakAloud(hint.text);
+              void say(hint.text);
             }}
           >
             <Volume2 size={16} aria-hidden />

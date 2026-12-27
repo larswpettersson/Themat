@@ -121,6 +121,8 @@ export interface Cue {
   end: number;
   /** Dragen frasen hör till. */
   ids: string[];
+  /** Steget den läses i. */
+  step: number;
 }
 
 export interface Timeline {
@@ -134,14 +136,16 @@ export interface Timeline {
 
 /** Ungefär hur lång tid en fras tar att läsa upp. */
 export const phraseMs = (text: string): number => 500 + 65 * spokenText(text).length;
-const GAP_PHRASE_MS = 300;
+/** Pausen efter en fras: kort inom ett steg, längre före nästa steg så att man hinner titta. */
+export const GAP_PHRASE_MS = 300;
+export const GAP_TALK_MS = 600;
 
 /**
  * Tidslinjen: varje drag med sin egen inspelade rörelse, korta pauser emellan.
  * En fras börjar när dess första drag ritas, och inget drag i nästa fras börjar
- * förrän den förra är uppläst.
+ * förrän den förra är uppläst. pace: röstens tempo, se pace.ts.
  */
-export function schedule(page: Page, steps: ExplainStep[], phrases: Phrase[] = []): Timeline {
+export function schedule(page: Page, steps: ExplainStep[], phrases: Phrase[] = [], pace = 1): Timeline {
   const byId = new Map(pageStrokes(page).map((s) => [s.id, s]));
   const items: Scheduled[] = [];
   const stepStarts: number[] = [];
@@ -155,13 +159,12 @@ export function schedule(page: Page, steps: ExplainStep[], phrases: Phrase[] = [
     if (!own.length && p.ids.length) after.set(p.ids[0], [...(after.get(p.ids[0]) ?? []), i]);
   });
   const started = new Set<number>();
-  let voiceFree = 0;
-  const cue = (i: number, at: number) => {
-    const start = Math.max(at, voiceFree);
-    const end = start + phraseMs(phrases[i].text);
+  const cue = (i: number, at: number, step: number) => {
+    const last = cues.at(-1);
+    const start = Math.max(at, last ? last.end + (last.step === step ? GAP_PHRASE_MS : GAP_TALK_MS) : 0);
+    const end = start + phraseMs(phrases[i].text) * pace;
     started.add(i);
-    cues.push({ text: phrases[i].text, start, end, ids: phrases[i].ids });
-    voiceFree = end + GAP_PHRASE_MS;
+    cues.push({ text: phrases[i].text, start, end, ids: phrases[i].ids, step });
     return start;
   };
 
@@ -173,7 +176,7 @@ export function schedule(page: Page, steps: ExplainStep[], phrases: Phrase[] = [
       const s = byId.get(id);
       if (!s) continue;
       const p = owner.get(id);
-      if (p !== undefined && !started.has(p)) t = cue(p, t);
+      if (p !== undefined && !started.has(p)) t = cue(p, t, si);
       if (first) stepStarts.push(t);
       first = false;
       let times = s.times?.length === s.points.length ? s.times : s.points.map((_, i) => i * MS_PER_POINT);
@@ -181,7 +184,7 @@ export function schedule(page: Page, steps: ExplainStep[], phrases: Phrase[] = [
       if (raw > MAX_STROKE_MS) times = times.map((x) => (x * MAX_STROKE_MS) / raw);
       const dur = Math.max(times.at(-1) ?? 0, 1);
       items.push({ stroke: s, step: si, start: t, dur, times });
-      for (const i of after.get(id) ?? []) cue(i, t + dur);
+      for (const i of after.get(id) ?? []) cue(i, t + dur, si);
       t += dur + GAP_STROKE_MS;
     }
     if (first) stepStarts.push(t);

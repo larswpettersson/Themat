@@ -71,7 +71,9 @@ export interface Dictation {
   onState(f: (e: { state: "idle" | "starting" | "listening" | "finishing"; reason?: string }) => void): Off;
 }
 export interface Tts {
-  speak(text: string, opts?: { language?: string; rate?: number }): Promise<{ playedMs: number }>;
+  speak(text: string, opts?: { voice?: string; language?: string; rate?: number }): Promise<{ playedMs: number }>;
+  /** Hur mycket ljud som hörts av det som läses. */
+  onPosition?(f: (e: { ms: number }) => void): () => void;
   stop(): Promise<void>;
   /** Saknas i äldre versioner av Claude. */
   languages?(): Promise<string[]>;

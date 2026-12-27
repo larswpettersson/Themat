@@ -15,6 +15,7 @@ Beskriv bara det markerade:
 
 Regler:
 - En till två korta meningar per fras, högst 200 tecken. En fras för varje naturligt steg, och tillsammans ska fraserna täcka alla regioner. Använd varje region i högst en fras.
+- Fraserna läses upp i en följd. Låt dem hänga ihop som när man förklarar för en kompis: bind ihop dem med ord som "först", "därför", "då" och "till sist" där de passar, och variera hur meningarna börjar. Bindeorden får inte påstå något som inte syns på sidan.
 - Texten läses upp: skriv matematik med ord ("x i kvadrat", "tre fjärdedelar", "är lika med"). Inga symboler, ingen LaTeX och ingen markdown.
 - Skriv i jag-form, som om eleven själv förklarar, på samma språk som eleven, annars svenska.
 - ${

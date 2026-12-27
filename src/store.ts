@@ -16,7 +16,9 @@ import { usePlayer } from "./explain/player";
 import { addToStep, currentStep, hideSteps, resolve, schedule, showHidden } from "./explain/order";
 import { layoutNotes } from "./tutor/layout";
 import { speakInClick } from "./explain/speaker";
-import { preferVoice, speakAloud, stopSpeaking, unlockSpeech } from "./speech";
+import { paceOf } from "./explain/pace";
+import { preferVoice } from "./speech";
+import { hush, prepareVoice, say } from "./voice";
 import type { Effort } from "./tutor/prompt";
 import * as folder from "./folder";
 import { ARTEFACT } from "./platform";
@@ -745,7 +747,7 @@ export const useStore = create<State>()((set, get) => ({
     const nb = get().notebook;
     if (!nb) return;
     get().checkpoint();
-    stopSpeaking();
+    hush();
     const { selection } = get();
     const ids = selection?.ids.filter((i) => i !== id) ?? [];
     set({
@@ -796,7 +798,7 @@ export const useStore = create<State>()((set, get) => ({
     usePlayer.getState().open(i);
     const page = nb.pages[i];
     const phrases = activePhrases(page);
-    if (phrases.length && usePlayer.getState().voice) speakInClick(schedule(page, resolve(page), phrases), 0);
+    if (phrases.length && usePlayer.getState().voice) speakInClick(schedule(page, resolve(page), phrases, paceOf()), 0);
   },
   closeExplain: () => usePlayer.getState().close(),
   setExplain(pageIndex, explain) {
@@ -942,8 +944,8 @@ export const useStore = create<State>()((set, get) => ({
   async askTutor(lasso, question) {
     const { notebook, activePage, settings, tutor } = get();
     if (!notebook || tutor.kind === "thinking") return;
-    if (settings.readAloud) unlockSpeech();
-    else stopSpeaking();
+    if (settings.readAloud) prepareVoice();
+    else hush();
     if (lasso) get().doneWithLasso();
     if (!ARTEFACT && !settings.apiKey) {
       set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
@@ -989,7 +991,7 @@ export const useStore = create<State>()((set, get) => ({
         tutor: hints.length ? { kind: "idle" } : { kind: "error", message: "Handledaren hade inget att skriva den här gången." },
         hintsDimmed: false,
       });
-      if (hints.length && get().settings.readAloud) speakAloud(hints.map((hint) => hint.text).join(" "));
+      if (hints.length && get().settings.readAloud) void say(hints.map((hint) => hint.text).join(" "));
     } catch (e) {
       console.error(e);
       set({ lasso: null, tutor: { kind: "error", message: describeError(e) } });

@@ -73,7 +73,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Röstfrågan använder webbläsarens taligenkänning, som skickar ljudet till Google (Chrome) eller Apple (iPad). Den finns därför inte i versionen utan Google.
 - **Ljud sparas aldrig**, bara texten. Rutans mikrofon skickar ljudet till webbläsarens taligenkänning (Google eller Apple) och i artefakten i första hand till Claudes diktering. I Claude-appen på iPad och iPhone, i versionen utan Google och i offlinefilen har rutan ingen egen mikrofon, bara tangentbordets.
 - **Rösten läser tecken som ord** ("är lika med", "i kvadrat", "ger"), oavsett ämne. Texten på skärmen ändras aldrig, och vid tvekan läses tecknet som det står.
-- Uppläsningen av handledartips använder webbläsarens talsyntes. En nätverksröst (till exempel "Google svenska" i Chrome) skickar texten till röstens tjänst, därför använder versionen utan Google bara röster som finns på enheten; finns ingen sådan läses inget upp. I webbappen och artefakten kan alltså texten skickas till Google eller Apple, beroende på vald röst; artefakten använder i första hand Claudes röst där den finns på svenska. Automatisk uppläsning är av från början och slås på i ⚙. Texten finns alltid kvar i pratbubblan.
+- Uppläsningen av handledartips använder webbläsarens talsyntes. En nätverksröst (till exempel "Google svenska" i Chrome) skickar texten till röstens tjänst, därför använder versionen utan Google bara röster som finns på enheten; finns ingen sådan läses inget upp. I webbappen och artefakten kan alltså texten skickas till Google eller Apple, beroende på vald röst; artefakten använder i första hand Claudes röst Buttery där den finns på svenska, även för tipsen. Automatisk uppläsning är av från början och slås på i ⚙. Texten finns alltid kvar i pratbubblan.
 
 ## 11. Spara det som behövs för att kunna spela upp
 - Varje penndrag sparas med tid för varje punkt, och suddade drag sparas med när de suddades. Det kan inte läggas till i efterhand, så det sparas från början.
@@ -87,6 +87,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Det som ritas med spelaren öppen hamnar i steget man står på.
 - **Beskrivningen** är fraser som hör till dragen, inte till stegen. Den följer med när ordningen ändras och försvinner med det den beskriver.
 - Varje fras läses upp medan dess drag ritas, och nästa väntar tills både rösten och pennan är klara. Texten syns alltid som undertext, och rösten går att stänga av.
+- **Pennan följer rösten.** En fras läses i taget, och pennan går lite fortare eller lugnare så att de blir klara samtidigt. Appen lär sig hur fort rösten på enheten läser. Mellan stegen är pausen längre, så att man hinner titta.
 - Beskrivningen kommer till på tre sätt som ger samma resultat: tala, be om ett förslag eller skriv den själv. Den går alltid att rätta, i rutan eller i Ordningen.
 - **Den som berättar bestämmer takten.** Explanogrammet gås igenom en del i taget, och delarna är samma som stegen i Ordningen. Delen ritas i vanlig hastighet och väntar. Texten i rutan hör alltid till den del som visas, så ingen behöver koppla något själv.
 - **Ett flöde, överallt.** ▶, Berätta, Nästa, Klar och lyssna. Det kräver ingen markering och är likadant i alla versioner; det enda som skiljer är om rutan har en egen mikrofon.

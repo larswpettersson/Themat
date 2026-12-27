@@ -276,8 +276,53 @@ test.describe("med Claude", () => {
     await expect(page.getByTestId("explain-subtitle")).toHaveText("Här är x = 5");
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { said: unknown[] }).said))
-      .toEqual([["Här är x är lika med 5", { language: "sv", rate: 1 }]]);
+      .toEqual([["Här är x är lika med 5", { voice: "buttery", language: "sv", rate: 1 }]]);
     expect(await page.evaluate(() => (window as unknown as { language: string }).language)).toBe("sv");
+  });
+
+  test("A-VOICE-04: tipsen läses också med Claudes röst, och ett eget röstval respekteras", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as Record<string, unknown>;
+      w.device = [];
+      w.SpeechSynthesisUtterance = class {
+        text: string;
+        constructor(text: string) {
+          this.text = text;
+        }
+      };
+      Object.defineProperty(window, "speechSynthesis", {
+        configurable: true,
+        value: {
+          cancel: () => undefined,
+          speak: (u: { text: string; onstart?: () => void; onend?: () => void }) => {
+            (w.device as string[]).push(u.text);
+            u.onstart?.();
+            setTimeout(() => u.onend?.(), 50);
+          },
+          getVoices: () => [{ lang: "sv-SE", localService: true, default: true, name: "Alma", voiceURI: "a" }],
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        },
+      });
+    });
+    await withVoice(page);
+    const claude = () => page.evaluate(() => (window as unknown as { said: [string, { voice: string }][] }).said.map((x) => x[1].voice));
+    const device = () => page.evaluate(() => (window as unknown as { device: string[] }).device.filter(Boolean).length);
+    await draw(page, [100, 220], [300, 230]);
+    await page.getByRole("button", { name: "Fråga handledaren" }).click();
+    const speak = page.getByTestId("hint-speak").first();
+    await speak.click();
+    await expect.poll(claude).toEqual(["buttery"]);
+    expect(await device()).toBe(0);
+
+    await menuItem(page, "Inställningar");
+    const dialog = page.getByRole("dialog", { name: "Inställningar" });
+    await expect(dialog.getByRole("radio", { name: "Claude (Buttery)" })).toBeVisible();
+    await dialog.getByRole("radio", { name: "Alma" }).check();
+    await dialog.getByRole("button", { name: "Spara" }).click();
+    await speak.click();
+    await expect.poll(device).toBe(1);
+    expect(await claude()).toHaveLength(1);
   });
 
   test("A-VOICE-02: finns inte svensk diktering går det att skriva i stället", async ({ page }) => {

@@ -143,7 +143,7 @@ const START_MS = 3000;
 
 export function speakAloud(
   text: string,
-  opts: { rate?: number; voice?: string; onStart?: () => void; onEnd?: (r: SpeechResult) => void } = {},
+  opts: { rate?: number; voice?: string; onStart?: () => void; onWord?: (at: number) => void; onEnd?: (r: SpeechResult) => void } = {},
 ): Spoken | null {
   const message = spokenText(text);
   const s = synthesis();
@@ -164,6 +164,7 @@ export function speakAloud(
         clearTimeout(timer);
         opts.onStart?.();
       };
+      utterance.onboundary = (e) => opts.onWord?.(e.charIndex);
       utterance.onend = () => {
         clearTimeout(timer);
         opts.onEnd?.(current === utterance ? "ok" : "stopped");

@@ -22,6 +22,7 @@ import { activePhrases, stepOfPhrase, withNarration, withoutOrder } from "../exp
 import { Narrator } from "../explain/narrator";
 import { narrate, rateOf, silence, speakInClick } from "../explain/speaker";
 import { cueAt, currentStep, resolve, schedule } from "../explain/order";
+import { paceOf } from "../explain/pace";
 import { playUntil, usePlayer } from "../explain/player";
 import { hasMic, useRecorder } from "../explain/recorder";
 import { unionBox } from "../geometry";
@@ -58,7 +59,9 @@ function Player({ index, page }: { index: number; page: Page }) {
   }, [page, parts]);
   // Under inspelningen är det hon som talar: då läses och visas inget annat.
   const phrases = useMemo(() => (parts ? [] : activePhrases(page)), [page, parts]);
-  const tl = useMemo(() => schedule(page, steps, phrases), [page, steps, phrases]);
+  // Tempot som gällde när spelaren öppnades: tidslinjen får inte flytta sig medan den spelas.
+  const [pace] = useState(paceOf);
+  const tl = useMemo(() => schedule(page, steps, phrases, pace), [page, steps, phrases, pace]);
   const narrated = phrases.length > 0;
 
   useLayoutEffect(() => {
@@ -67,7 +70,7 @@ function Player({ index, page }: { index: number; page: Page }) {
 
   useEffect(() => {
     if (!playing) return;
-    const narrator = new Narrator(narrate);
+    const narrator = new Narrator(narrate, paceOf);
     let last = performance.now();
     let raf = 0;
     const tick = (now: number) => {

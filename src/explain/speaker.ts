@@ -1,5 +1,7 @@
-import { canNarrate, hush, prepareVoice, say } from "../voice";
-import { cueAt, type Timeline } from "./order";
+import { canNarrate, hush, prepareVoice, say, type Heard } from "../voice";
+import type { Reading } from "./narrator";
+import { cueAt, phraseMs, type Timeline } from "./order";
+import { learnPace } from "./pace";
 import { usePlayer } from "./player";
 
 /*
@@ -7,13 +9,23 @@ import { usePlayer } from "./player";
  * tryck. Därför börjar frasen läsas redan i klicket, och Narrator tar över den.
  */
 
-let ahead: { text: string; done: Promise<boolean> } | null = null;
+let ahead: { text: string; reading: Reading } | null = null;
 
-function speak(text: string, rate: number): Promise<boolean> {
-  return say(text, rate, () => usePlayer.setState({ voiceFailed: false })).then((r) => {
+function speak(text: string, rate: number): Reading {
+  const reading: Reading = { startedAt: null, heard: null, done: Promise.resolve(false) };
+  reading.done = say(text, {
+    rate,
+    onStart: () => {
+      reading.startedAt = performance.now();
+      usePlayer.setState({ voiceFailed: false });
+    },
+    onHeard: (h: Heard) => (reading.heard = { ...h, at: performance.now() }),
+  }).then((r) => {
     if (r === "failed") usePlayer.setState({ voiceFailed: true });
+    if (r === "ok" && reading.startedAt !== null) learnPace((performance.now() - reading.startedAt) * rate, phraseMs(text));
     return r === "ok";
   });
+  return reading;
 }
 
 export const rateOf = (speed: number): number => (speed === 1 ? 1 : 1.5);
@@ -24,15 +36,15 @@ export function speakInClick(tl: Timeline, t: number): void {
   if (!canNarrate()) return;
   usePlayer.setState({ voiceFailed: false });
   const cue = cueAt(tl, t);
-  if (cue && t < cue.end) ahead = { text: cue.text, done: speak(cue.text, rateOf(usePlayer.getState().speed)) };
+  if (cue && t < cue.end) ahead = { text: cue.text, reading: speak(cue.text, rateOf(usePlayer.getState().speed)) };
   else prepareVoice();
 }
 
 /** Läs en fras, eller ta över den som redan börjat i klicket. */
-export function narrate(text: string, rate: number): Promise<boolean> {
+export function narrate(text: string, rate: number): Reading {
   const started = ahead;
   ahead = null;
-  return started?.text === text ? started.done : speak(text, rate);
+  return started?.text === text ? started.reading : speak(text, rate);
 }
 
 export function silence(): void {
