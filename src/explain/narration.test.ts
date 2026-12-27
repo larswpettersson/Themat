@@ -5,7 +5,7 @@ import { phrasesFromReply } from "./describePrompt";
 import { activePhrases, describe, partAt, tell, withoutOrder } from "./narration";
 import { Narrator, SLOWEST, type Reading } from "./narrator";
 import { nextPace } from "./pace";
-import { cueAt, GAP_STROKE_MS, hideSteps, phraseMs, resolve, schedule, type Timeline } from "./order";
+import { cueAt, GAP_PHRASE_MS, GAP_STROKE_MS, hideSteps, phraseMs, resolve, schedule, type Timeline } from "./order";
 
 const s = (id: string, y: number, t0: number): StrokeEl => ({
   id, type: "stroke", meta: { author: "student", createdAt: t0 }, points: [[100, y, 0.5], [120, y, 0.5]],
@@ -77,7 +77,7 @@ suite("rösten och pennan följs åt (K-EXPL-05, K-EXPL-12)", () => {
     return tl;
   };
   /** En röst som tar voiceMs. report: den talar om var den är. */
-  const play = async (tl: Timeline, voiceMs: number, opts: { pace?: number; report?: boolean; from?: number; until?: number } = {}) => {
+  const play = async (tl: Timeline, voiceMs: number, opts: { pace?: number; report?: boolean; from?: number; until?: number; unread?: boolean } = {}) => {
     const said: string[] = [];
     const log: { now: number; t: number }[] = [];
     let now = 0;
@@ -88,7 +88,7 @@ suite("rösten och pennan följs åt (K-EXPL-05, K-EXPL-12)", () => {
       said.push(phrase);
       end = now + (said.length === 1 ? voiceMs : 200);
       return (reading = { startedAt: now, heard: null, done: new Promise((r) => (finish = r)) });
-    }, () => opts.pace ?? 1);
+    }, () => opts.pace ?? 1, () => opts.unread ?? false);
     let t = opts.from ?? 0;
     for (; now < (opts.until ?? 60_000) && t < tl.total; now += 50) {
       if (said.length && now >= end) finish(true);
@@ -99,7 +99,7 @@ suite("rösten och pennan följs åt (K-EXPL-05, K-EXPL-12)", () => {
       log.push({ now, t });
     }
     const when = (at: number) => log.find((x) => x.t >= at)?.now ?? Infinity;
-    return { said, t, when };
+    return { said, t, when, unread: n.unread };
   };
 
   it("läser en fras i taget, och nästa väntar in både rösten och pennan", async () => {
@@ -141,6 +141,46 @@ suite("rösten och pennan följs åt (K-EXPL-05, K-EXPL-12)", () => {
     const pause = r.when(tl.cues[1].start) - 1000;
     expect(pause).toBeGreaterThan(400);
     expect(pause).toBeLessThan(900);
+  });
+
+  it("pausen före nästa steg finns kvar när rösten är långsammare än beräknat", async () => {
+    const tl = lineOf(500);
+    for (const slower of [1.2, 1.4, 3]) {
+      const r = await play(tl, est * slower);
+      const pause = r.when(tl.cues[1].start) - est * slower;
+      expect(pause).toBeGreaterThan(500);
+      expect(pause).toBeLessThan(750);
+    }
+  });
+
+  it("samma paus inom ett steg vare sig rösten eller pennan blir klar sist", () => {
+    const long = { ...s("a", 100, 0), times: [0, 5000] };
+    const p = page({ elements: [long, s("b", 300, 6000)] });
+    const phrases = [{ text: "Kort", ids: ["a"] }, { text: "Två", ids: ["b"] }];
+    const tl = schedule(p, [{ ids: ["a", "b"] }], phrases);
+    expect(tl.cues[1].start - (tl.items[0].start + tl.items[0].dur)).toBe(GAP_PHRASE_MS);
+  });
+
+  it("paus när pennan hunnit förbi rösten: frasen läses om, men inte efter ett hopp", async () => {
+    const tl = lineOf(est * 2);
+    const stopped = await play(tl, est * 1.6, { until: est * 1.5 });
+    expect(stopped.t).toBeGreaterThan(tl.cues[0].end);
+    expect(stopped.unread).toEqual({ t: stopped.t, text });
+    expect((await play(tl, est, { from: stopped.t, unread: true })).said).toEqual([text, "Två"]);
+    expect((await play(tl, est, { from: stopped.t })).said).toEqual(["Två"]);
+    // Är frasen uppläst finns inget att läsa om.
+    expect((await play(tl, 500, { until: 1000 })).unread).toBeNull();
+  });
+
+  it("steg utan beskrivning ritas i vanlig fart", async () => {
+    const plain = { ...s("b", 300, 10_000), times: [0, 4000] };
+    const p = page({ elements: [s("a", 100, 0), plain] });
+    const tl = schedule(p, [{ ids: ["a"] }, { ids: ["b"] }], [{ text, ids: ["a"] }]);
+    const b = tl.items[1];
+    for (const voiceMs of [500, est, est * 2]) {
+      const r = await play(tl, voiceMs);
+      expect(Math.abs(r.when(b.start + b.dur - 1) - r.when(b.start) - b.dur)).toBeLessThan(150);
+    }
   });
 
   it("mitt i en fras läses den om från början, och efter den bara nästa", async () => {

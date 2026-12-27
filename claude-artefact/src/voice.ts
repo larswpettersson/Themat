@@ -140,7 +140,9 @@ export async function say(text: string, { rate = 1, onStart, onHeard, voice }: S
         muted = true;
         changed();
       }
-      if (code !== "unavailable" && code !== "upstream_error") return "stopped";
+      if (code === "stopped" || code === "not_granted") return "stopped";
+      // Tillfälligt: för många läsningar, mikrofonen är på eller ett tryck saknas. Säg till och låt användaren försöka igen.
+      if (code !== "unavailable" && code !== "upstream_error") return "failed";
       tts = null;
       changed();
     } finally {

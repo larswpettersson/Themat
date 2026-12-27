@@ -20,7 +20,7 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { activePhrases, stepOfPhrase, withNarration, withoutOrder } from "../explain/narration";
 import { Narrator } from "../explain/narrator";
-import { narrate, rateOf, silence, speakInClick } from "../explain/speaker";
+import { isUnread, narrate, rateOf, silence, speakInClick } from "../explain/speaker";
 import { cueAt, currentStep, resolve, schedule } from "../explain/order";
 import { paceOf } from "../explain/pace";
 import { playUntil, usePlayer } from "../explain/player";
@@ -70,7 +70,7 @@ function Player({ index, page }: { index: number; page: Page }) {
 
   useEffect(() => {
     if (!playing) return;
-    const narrator = new Narrator(narrate, paceOf);
+    const narrator = new Narrator(narrate, paceOf, isUnread);
     let last = performance.now();
     let raf = 0;
     const tick = (now: number) => {
@@ -92,7 +92,7 @@ function Player({ index, page }: { index: number; page: Page }) {
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
-      if (narrator.speaking) silence();
+      if (narrator.speaking) silence(narrator.unread);
     };
     // Rösten av eller på: börja om med frasen som pågår.
   }, [playing, voice, attempt]);

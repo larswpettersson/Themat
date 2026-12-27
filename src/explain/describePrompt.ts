@@ -73,7 +73,7 @@ export function describeContext(
   return {
     regions,
     text: `Det markerade:\n${JSON.stringify(ctx)}${told ? `\n\nRedan sagt om andra delar, upprepa inte: """${told.slice(-2000)}"""` : ""}${
-      opts.brief ? "\n\nDet markerade är en enda del. Svara med en enda kort fras, helst en mening, som täcker alla regioner." : ""
+      opts.brief ? "\n\nDet markerade är en enda del. Svara med en enda fras, kort och helst på en mening, som täcker alla regioner." : ""
     }${wish ? `\n\nEleven skriver: """${wish.slice(0, 1000)}"""` : ""}`,
   };
 }

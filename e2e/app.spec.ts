@@ -2083,6 +2083,28 @@ test("K-EXPL-12: appen lär sig röstens tempo och minns det", async ({ page }) 
   await expect.poll(async () => Number(await slider.getAttribute("max"))).toBeGreaterThan(before);
 });
 
+test("K-EXPL-12: pausar man innan rösten är klar läses frasen om", async ({ page }) => {
+  await fakeVoice(page, "slow");
+  await draw(page, [100, 100], [300, 100]);
+  await draw(page, [100, 450], [300, 450]);
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  const player = page.getByRole("region", { name: "Spela upp" });
+  await player.getByRole("button", { name: "Berätta" }).click();
+  const box = page.getByTestId("recorder");
+  await box.getByRole("textbox", { name: "Beskrivning" }).fill("Ett");
+  await box.getByRole("button", { name: "Nästa" }).click();
+  await box.getByRole("textbox", { name: "Beskrivning" }).fill("Två");
+  await box.getByRole("button", { name: "Klar och lyssna" }).click();
+  const first = async () => (await said(page)).filter((x) => x === "Ett").length;
+  await expect.poll(first).toBe(1);
+  // Frasen är beräknad till under en sekund, men rösten tar tre.
+  await page.waitForTimeout(1500);
+  await player.getByRole("button", { name: "Pausa" }).click();
+  await player.getByRole("button", { name: "Spela", exact: true }).click();
+  await expect.poll(first).toBe(2);
+  await expect(page.getByTestId("explain-subtitle")).toHaveText("Två", { timeout: 10_000 });
+});
+
 test("K-EXPL-10: välj röst i inställningarna och prova den", async ({ page }) => {
   await fakeVoice(page);
   await menuItem(page, "Inställningar");

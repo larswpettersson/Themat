@@ -1,5 +1,5 @@
 import { canNarrate, hush, prepareVoice, say, type Heard } from "../voice";
-import type { Reading } from "./narrator";
+import type { Reading, Unread } from "./narrator";
 import { cueAt, phraseMs, type Timeline } from "./order";
 import { learnPace } from "./pace";
 import { usePlayer } from "./player";
@@ -10,6 +10,10 @@ import { usePlayer } from "./player";
  */
 
 let ahead: { text: string; reading: Reading } | null = null;
+/** Frasen som avbröts sist. Gäller bara om uppspelningen fortsätter från samma tid. */
+let unread: Unread | null = null;
+
+export const isUnread = (t: number, text: string): boolean => unread?.t === t && unread.text === text;
 
 function speak(text: string, rate: number): Reading {
   const reading: Reading = { startedAt: null, heard: null, done: Promise.resolve(false) };
@@ -36,7 +40,7 @@ export function speakInClick(tl: Timeline, t: number): void {
   if (!canNarrate()) return;
   usePlayer.setState({ voiceFailed: false });
   const cue = cueAt(tl, t);
-  if (cue && t < cue.end) ahead = { text: cue.text, reading: speak(cue.text, rateOf(usePlayer.getState().speed)) };
+  if (cue && (t < cue.end || isUnread(t, cue.text))) ahead = { text: cue.text, reading: speak(cue.text, rateOf(usePlayer.getState().speed)) };
   else prepareVoice();
 }
 
@@ -47,7 +51,9 @@ export function narrate(text: string, rate: number): Reading {
   return started?.text === text ? started.reading : speak(text, rate);
 }
 
-export function silence(): void {
+/** stopped: frasen som inte hann läsas klart. */
+export function silence(stopped: Unread | null = null): void {
   ahead = null;
+  unread = stopped;
   hush();
 }

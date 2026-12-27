@@ -11,6 +11,12 @@ export interface Reading {
   done: Promise<boolean>;
 }
 
+/** En fras som avbröts innan den var uppläst, och tiden då. */
+export interface Unread {
+  t: number;
+  text: string;
+}
+
 /** Så mycket får pennans fart ändras för att följa rösten. */
 export const SLOWEST = 0.7;
 export const FASTEST = 2;
@@ -26,18 +32,30 @@ export class Narrator {
   private state: "none" | "speaking" | "done" | "silent" = "none";
   private since = 0;
   private last: number | null = null;
+  private stopped: Unread | null = null;
   private say: (text: string, rate: number) => Reading;
   private pace: () => number;
+  private isUnread: (t: number, text: string) => boolean;
 
-  /** pace: röstens tempo, se pace.ts. */
-  constructor(say: (text: string, rate: number) => Reading, pace: () => number) {
+  /** pace: röstens tempo, se pace.ts. isUnread: läsningen av text avbröts när tiden var t. */
+  constructor(
+    say: (text: string, rate: number) => Reading,
+    pace: () => number,
+    isUnread: (t: number, text: string) => boolean = () => false,
+  ) {
     this.say = say;
     this.pace = pace;
+    this.isUnread = isUnread;
   }
 
   /** Något läses upp just nu. */
   get speaking(): boolean {
     return this.state === "speaking";
+  }
+
+  /** Frasen som läses, om uppspelningen stannar nu. */
+  get unread(): Unread | null {
+    return this.speaking ? this.stopped : null;
   }
 
   private start(i: number, text: string, rate: number, now: number) {
@@ -67,6 +85,12 @@ export class Narrator {
 
   /** Tiden efter nästa bildruta. dt är i tidslinjens ms, now i verkliga. */
   step(tl: Timeline, t: number, dt: number, opts: { voice: boolean; rate: number; now: number }): number {
+    const next = this.advance(tl, t, dt, opts);
+    this.stopped = this.cue >= 0 ? { t: next, text: tl.cues[this.cue]?.text ?? "" } : null;
+    return next;
+  }
+
+  private advance(tl: Timeline, t: number, dt: number, opts: { voice: boolean; rate: number; now: number }): number {
     const real = this.last === null ? dt : opts.now - this.last;
     this.last = opts.now;
     const plain = Math.min(t + dt, tl.total);
@@ -75,7 +99,8 @@ export class Narrator {
     if (at < 0) return plain;
     const c = tl.cues[at];
     if (at !== this.cue) {
-      if (t < c.end) this.start(at, c.text, opts.rate, opts.now);
+      // Pennan kan ha hunnit förbi frasens slut innan den var uppläst.
+      if (t < c.end || this.isUnread(t, c.text)) this.start(at, c.text, opts.rate, opts.now);
       else {
         this.cue = at;
         this.state = "silent";
@@ -85,13 +110,16 @@ export class Narrator {
 
     const following = tl.cues[at + 1];
     const until = following?.start ?? tl.total;
-    const drawing = tl.items.some((it) => it.start <= t && t < it.start + it.dur);
+    const pauseBefore = (step: number) => (step === c.step ? GAP_PHRASE_MS : GAP_TALK_MS);
+    // Bara frasens egna drag följer rösten. Andra ritas i vanlig fart.
+    const own = tl.items.filter((it) => it.start >= c.start && it.start < until && c.ids.includes(it.stroke.id));
     if (this.state === "done") {
       // Rita klart lite fortare, och hoppa över väntan men inte pausen.
-      if (drawing) return Math.min(t + dt * FASTEST, until);
-      const gap = following?.step === c.step ? GAP_PHRASE_MS : GAP_TALK_MS;
-      const wait = Math.min(until, tl.items.find((it) => it.start > t)?.start ?? until);
-      return Math.max(plain, wait - gap);
+      if (own.some((it) => it.start <= t && t < it.start + it.dur)) return Math.min(t + dt * FASTEST, until);
+      if (tl.items.some((it) => it.start <= t && t < it.start + it.dur)) return plain;
+      const item = tl.items.find((it) => it.start > t && it.start < until);
+      if (item) return Math.max(plain, item.start - pauseBefore(item.step));
+      return Math.max(plain, following ? until - pauseBefore(following.step) : until);
     }
 
     const total = (phraseMs(c.text) * this.pace()) / opts.rate;
@@ -101,12 +129,16 @@ export class Narrator {
       return plain;
     }
     // Bli klar med dragen samtidigt som rösten, men börja inte på nästa fras.
-    const drawn = tl.items.reduce((m, it) => (it.start < until ? Math.max(m, it.start + it.dur) : m), 0);
+    const endOf = (items: typeof own) => items.reduce((m, it) => Math.max(m, it.start + it.dur), 0);
+    const drawn = endOf(own);
     let step = dt;
     if (t < drawn) {
       const wanted = (real * (drawn - t)) / Math.max(1, this.left(c.text, total, opts.now));
       step = Math.max(dt * SLOWEST, Math.min(dt * FASTEST, wanted));
     }
-    return t + step >= until ? Math.max(t, until - 1) : t + step;
+    // Vänta in rösten före pausen, så att pausen finns kvar när den är klar.
+    const pause = following ? pauseBefore(following.step) : 0;
+    const hold = Math.min(until - 1, Math.max(endOf(tl.items.filter((it) => it.start < until)), until - pause));
+    return Math.max(t, Math.min(t + step, hold));
   }
 }

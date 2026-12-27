@@ -250,6 +250,7 @@ test.describe("med Claude", () => {
           languages: async () => ["en", "sv"],
           speak: async (text: string, o: unknown) => {
             said.push([text, o]);
+            if (w.ttsError) throw { code: w.ttsError, message: "" };
             await new Promise((r) => setTimeout(r, 100));
             return { playedMs: 100 };
           },
@@ -323,6 +324,22 @@ test.describe("med Claude", () => {
     await speak.click();
     await expect.poll(device).toBe(1);
     expect(await claude()).toHaveLength(1);
+  });
+
+  test("A-VOICE-05: kan Claudes röst inte läsa just nu får man veta det och kan försöka igen", async ({ page }) => {
+    await withVoice(page);
+    await page.evaluate(() => ((window as unknown as { ttsError: string | null }).ttsError = "rate_limited"));
+    await draw(page, [100, 220], [300, 230]);
+    await page.getByRole("button", { name: "Spela upp" }).click();
+    await page.getByRole("button", { name: "Berätta" }).click();
+    const box = page.getByTestId("recorder");
+    await box.getByRole("textbox", { name: "Beskrivning" }).fill("Ett streck");
+    await box.getByRole("button", { name: "Klar och lyssna" }).click();
+    const alert = page.getByTestId("explain-subtitle").getByRole("alert");
+    await expect(alert).toContainText("Rösten hörs inte");
+    await page.evaluate(() => ((window as unknown as { ttsError: string | null }).ttsError = null));
+    await page.getByRole("button", { name: "Försök med rösten igen" }).click();
+    await expect(alert).toHaveCount(0);
   });
 
   test("A-VOICE-02: finns inte svensk diktering går det att skriva i stället", async ({ page }) => {

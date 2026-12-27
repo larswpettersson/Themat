@@ -176,7 +176,11 @@ export function schedule(page: Page, steps: ExplainStep[], phrases: Phrase[] = [
       const s = byId.get(id);
       if (!s) continue;
       const p = owner.get(id);
-      if (p !== undefined && !started.has(p)) t = cue(p, t, si);
+      if (p !== undefined && !started.has(p)) {
+        // Samma paus mellan fraserna även när det är pennan som blir klar sist.
+        const pause = !first && cues.length ? GAP_PHRASE_MS - GAP_STROKE_MS : 0;
+        t = cue(p, t + pause, si);
+      }
       if (first) stepStarts.push(t);
       first = false;
       let times = s.times?.length === s.points.length ? s.times : s.points.map((_, i) => i * MS_PER_POINT);
