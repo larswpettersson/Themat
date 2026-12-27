@@ -99,7 +99,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 ## 13. Markera först, välj sedan
 - Det finns ett enda lasso. Det är det enda sättet att peka ut en del av sidan. **Lassot väljer och anpassar, det skapar aldrig något.**
 - Skrift ringas in. Förklaringsrutor och bilder väljs med ett tryck, så att de inte följer med av misstag.
-- **Markeringen visar precis det som är valt:** formen man ritade är kvar, och de valda dragen får en svag blå kant. En handpekare visar vad som går att ta i.
+- **Markeringen visar precis det som är valt:** formen man ritade är kvar, och de valda dragen får en svag blå kant. En nästan rak ram eller ellips rättas till, men aldrig så att annan skrift väljs. En handpekare visar vad som går att ta i.
 - När något är inringat kommer en rad under det med det man kan göra: **?** (fråga), **Skriv en fråga eller beskrivning** (tangentbord eller handskrift), **Säg en fråga**, **Zooma**, **Välj alla** och **Radera**. Efteråt är pennan tillbaka.
 - Raden ligger alltid helt inne på skärmen, även när det inringade når kanten.
 

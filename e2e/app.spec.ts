@@ -604,14 +604,14 @@ test("K-LASSO-04: inringning väljer bara skriften, formen är kvar när den dra
   const strokes = page.locator('path[data-author="student"]');
   const bubble = page.getByTestId("hint-bubble");
   const [b0, s1, s2] = [await boxOf(bubble), await boxOf(strokes.nth(1)), await boxOf(strokes.nth(2))];
-  // En femhörning runt det vänstra strecket, ovanpå rutan.
-  await lassoAround(page, [[o.x + 10, o.y + 2], [o.x + 80, o.y + 2], [o.x + 84, o.y + 16], [o.x + 80, o.y + 30], [o.x + 10, o.y + 30], [o.x + 10, o.y + 4]]);
+  // En trekant runt det vänstra strecket, ovanpå rutan.
+  await lassoAround(page, [[o.x + 10, o.y - 40], [o.x + 84, o.y + 17], [o.x + 10, o.y + 60], [o.x + 10, o.y - 38]]);
   const area = page.getByTestId("selection-area");
   await expect(area).toHaveCount(1);
   await expect(page.locator("path.picked")).toHaveCount(1);
   const a0 = await boxOf(area);
   // Den ritade formen, inte en ruta runt drag eller förklaringsruta.
-  expect(((await area.getAttribute("d")) ?? "").split("L").length).toBeGreaterThan(8);
+  expect((((await area.getAttribute("d")) ?? "").match(/L/g) ?? []).length).toBeGreaterThan(8);
   const bar = await boxOf(page.getByTestId("selection-bar"));
   expect(bar.y >= a0.y + a0.height || bar.y + bar.height <= a0.y).toBe(true);
 
@@ -678,6 +678,22 @@ test("K-LASSO-05: tryck med lassot väljer en förklaringsruta, och en tom plats
   await bar.getByRole("button", { name: "Radera" }).click();
   await expect(page.getByTestId("hint")).toHaveCount(0);
   await expect(page.locator('path[data-author="student"]')).toHaveCount(3);
+});
+
+test("K-LASSO-07: en nästan rak ram blir en rektangel, men inte om den då väljer annan skrift", async ({ page }) => {
+  await draw(page, [150, 150], [300, 150]);
+  const area = page.getByTestId("selection-area");
+  const corners = async () => ((await area.getAttribute("d")) ?? "").split("L").length;
+  await lassoAround(page, [[100, 100], [250, 106], [400, 98], [394, 160], [402, 220], [250, 214], [104, 222], [100, 104]]);
+  expect(await corners()).toBe(4);
+  await expect(page.locator("path.picked")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  // Ett streck i en liten grop i kanten: rektangeln skulle ta med det.
+  await page.getByRole("button", { name: "Penna", exact: true }).click();
+  await draw(page, [235, 205], [265, 205]);
+  await lassoAround(page, [[100, 100], [400, 100], [400, 220], [280, 220], [275, 190], [225, 190], [220, 220], [100, 220], [100, 104]]);
+  await expect(page.locator("path.picked")).toHaveCount(1);
+  expect(await corners()).toBeGreaterThan(8);
 });
 
 test("K-LASSO-06: en egen beskrivning sparas ord för ord, utan AI", async ({ page }) => {
@@ -1751,7 +1767,7 @@ test("K-EXPL-02: handledaren föreslår en logisk ordning, som går att ändra o
       bodies.length === 1
         ? [{ title: "Svaret", regions: ["r2"] }, { title: "Uppgiften", regions: ["r1"] }]
         : [{ title: "Uppgiften", regions: ["r1"] }, { title: "Svaret", regions: ["r2"] }];
-    await route.fulfill({ json: { ...mockReply([]), content: [{ type: "text", text: JSON.stringify({ steps }) }] } });
+    await route.fulfill({ json: { ...mockReply([]), content: [{ type: "text", text: JSON.stringify({ steps, message: "" }) }] } });
   });
   await draw(page, [100, 100], [400, 100]);
   await draw(page, [100, 500], [400, 500]);

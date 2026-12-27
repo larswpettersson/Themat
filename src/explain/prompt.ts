@@ -10,7 +10,8 @@ Regler:
 - Ändra inget innehåll och hitta inte på något. Du bestämmer bara ordningen.
 - Använd varje region en gång. Regioner som hör ihop (t.ex. en rad i en uträkning) kan ligga i samma steg.
 - Ge varje steg en kort rubrik på svenska, högst 5 ord, som beskriver vad steget visar (inte svaret).
-- Om eleven har skrivit en kommentar om ordningen: följ den, och ändra så lite som möjligt i övrigt.`;
+- Om eleven har skrivit en kommentar om ordningen: följ den, och ändra så lite som möjligt i övrigt.
+- Du kan bara ändra ordning och rubriker. Ber eleven om något annat, till exempel att skriva, lösa eller rita: svara med en tom lista steg, och säg det kort i "message". Annars är "message" tom.`;
 
 export const ExplainReplySchema = z.object({
   steps: z
@@ -19,14 +20,29 @@ export const ExplainReplySchema = z.object({
         title: z.string().describe("Kort rubrik, högst 5 ord"),
         regions: z.array(z.string()).describe("Regionernas id i den ordning de ritas"),
       }),
-    )
-    .min(1),
+    ),
+  message: z.string().describe("Tom, utom när det eleven ber om inte går att göra genom att ändra ordningen"),
 });
 export type ExplainReply = z.infer<typeof ExplainReplySchema>;
 
 /** Svarsformatet i text, för artefakten (där sample inte tar ett schema). */
 export const EXPLAIN_FORMAT = `Svara med enbart ett JSON-objekt, utan annan text, i exakt den här formen:
-{"steps": [{"title": "kort rubrik", "regions": ["r1", "r2"]}]}`;
+{"steps": [{"title": "kort rubrik", "regions": ["r1", "r2"]}], "message": ""}`;
+
+const LooseStep = z.object({ title: z.string().nullish(), regions: z.array(z.union([z.string(), z.number()])) });
+const LooseReply = z.object({ steps: z.array(LooseStep).nullish(), message: z.string().nullish() });
+
+/** Artefaktens svar följer inte alltid formatet: godta en lista utan "steps", saknade rubriker och id utan r. */
+export function readExplainReply(raw: unknown): ExplainReply | null {
+  const parsed = LooseReply.safeParse(Array.isArray(raw) ? { steps: raw } : raw);
+  if (!parsed.success) return null;
+  const steps = (parsed.data.steps ?? []).map((s) => ({
+    title: s.title ?? "",
+    regions: s.regions.map((r) => (/^\d+$/.test(String(r)) ? `r${r}` : String(r))),
+  }));
+  const message = parsed.data.message?.trim() ?? "";
+  return steps.length || message ? { steps, message } : null;
+}
 
 /** Det som skickas tillsammans med sidbilden. Koordinater i bildens pixlar. */
 export function explainContext(

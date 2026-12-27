@@ -9,7 +9,7 @@ import { followTargets } from "./hints/link";
 import { scaleArea, scaleEl } from "./resize";
 import { placeHint } from "./hints/placement";
 import { studentRegions } from "./tutor/context";
-import { areaAround, boxArea, CARET_H, frameOf, strokesIn } from "./selection";
+import { areaAround, boxArea, CARET_H, frameOf, strokesIn, tidyArea } from "./selection";
 import { activePhrases, describe, sentences } from "./explain/narration";
 import type { DescribeOptions } from "./explain/describePrompt";
 import { usePlayer } from "./explain/player";
@@ -548,9 +548,12 @@ export const useStore = create<State>()((set, get) => ({
     const old = get().selection;
     const add = old?.pageIndex === pageIndex && !old.point ? old : null;
     const ids = strokesIn(page.elements, area);
+    // Den rättade formen används bara när den väljer precis samma skrift som den ritade.
+    const tidy = tidyArea(area);
+    const frame = strokesIn(page.elements, tidy).join() === ids.join() ? tidy : area;
     // Även en inringning utan drag (t.ex. runt en tryckt uppgift) går att fråga om och zooma till.
     set({
-      selection: makeSelection(pageIndex, [...(add?.ids ?? []), ...ids], [...(add?.areas ?? []), area], add?.seq),
+      selection: makeSelection(pageIndex, [...(add?.ids ?? []), ...ids], [...(add?.areas ?? []), frame], add?.seq),
       activePage: pageIndex,
     });
   },

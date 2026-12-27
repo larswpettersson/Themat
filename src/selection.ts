@@ -78,3 +78,72 @@ export function objectAt(elements: El[], x: number, y: number): HintEl | ImageEl
     null
   );
 }
+
+/** Så stor del av ytan ska stämma för att den ritade formen ska rättas till. */
+const TIDY = 0.85;
+
+const median = (ns: number[]) => ns.sort((a, b) => a - b)[ns.length >> 1];
+
+/** Punkter längs den slutna linjen med lika långt emellan. En snabb penna ger annars få punkter på raka sidor. */
+function alongEdge(area: Area, n = 240): Area {
+  const len = area.map(([x, y], i) => {
+    const [a, b] = area[(i + 1) % area.length];
+    return Math.hypot(a - x, b - y);
+  });
+  const gap = len.reduce((a, b) => a + b, 0) / n;
+  if (!gap) return [];
+  const out: Area = [];
+  let at = 0;
+  area.forEach(([x, y], i) => {
+    const [a, b] = area[(i + 1) % area.length];
+    for (; at < len[i]; at += gap) out.push([x + ((a - x) * at) / len[i], y + ((b - y) * at) / len[i]]);
+    at -= len[i];
+  });
+  return out;
+}
+
+/** Hur väl två former täcker varandra: 1 = samma yta. */
+function overlap(a: Area, b: Area): number {
+  const box = boundsOf([...a, ...b].map(([x, y]) => [x, y, 0.5]));
+  const N = 48;
+  let both = 0;
+  let any = 0;
+  for (let i = 0; i < N; i++)
+    for (let j = 0; j < N; j++) {
+      const x = box.x + ((i + 0.5) * box.w) / N;
+      const y = box.y + ((j + 0.5) * box.h) / N;
+      const inA = pointInPolygon(x, y, a);
+      const inB = pointInPolygon(x, y, b);
+      if (inA && inB) both++;
+      if (inA || inB) any++;
+    }
+  return any ? both / any : 0;
+}
+
+/** Nästan en rektangel blir en rektangel, nästan en ring eller ellips blir en ellips. Annars är formen kvar. */
+export function tidyArea(area: Area): Area {
+  if (area.length < 3) return area;
+  const edge = alongEdge(area);
+  if (!edge.length) return area;
+  const b = boundsOf(edge.map(([x, y]) => [x, y, 0.5]));
+  const [cx, cy] = [b.x + b.w / 2, b.y + b.h / 2];
+  // Varje sida ligger där linjen närmast den sidan ligger för det mesta.
+  const side: Record<"l" | "r" | "t" | "b", number[]> = { l: [], r: [], t: [], b: [] };
+  for (const [x, y] of edge) {
+    const [u, v] = [(x - cx) / (b.w || 1), (y - cy) / (b.h || 1)];
+    if (Math.abs(u) > Math.abs(v)) side[u < 0 ? "l" : "r"].push(x);
+    else side[v < 0 ? "t" : "b"].push(y);
+  }
+  const shapes: Area[] = [
+    Array.from({ length: 48 }, (_, i) => {
+      const a = (i / 48) * 2 * Math.PI;
+      return [cx + (b.w / 2) * Math.cos(a), cy + (b.h / 2) * Math.sin(a)];
+    }),
+  ];
+  if (Object.values(side).every((s) => s.length)) {
+    const [l, r, t, d] = [median(side.l), median(side.r), median(side.t), median(side.b)];
+    shapes.push(boxArea({ x: l, y: t, w: r - l, h: d - t }, 0));
+  }
+  const [best] = shapes.map((shape) => ({ shape, fit: overlap(area, shape) })).sort((p, q) => q.fit - p.fit);
+  return best.fit >= TIDY ? best.shape : area;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaAround, inSelection, objectAt, placeBar, selectionBounds, strokesIn } from "./selection";
+import { areaAround, inSelection, objectAt, placeBar, selectionBounds, strokesIn, tidyArea } from "./selection";
 import { askInstruction } from "./tutor/prompt";
 import { dragZoom, fitZoom } from "./zoom";
 import type { El } from "./types";
@@ -103,5 +103,39 @@ describe("fråga om det inringade", () => {
     expect(askInstruction(true, "Varför blir det minus?")).toContain('"""Varför blir det minus?"""');
     expect(askInstruction(true, "  ")).not.toContain("Elevens fråga");
     expect(askInstruction(false)).toBe("Titta på sidan och skriv din anteckning.");
+  });
+});
+
+describe("lassots form rättas till när den nästan är en rektangel eller ellips (K-LASSO-07)", () => {
+  type P = [number, number];
+  /** Skakig linje: punkterna flyttas lite fram och tillbaka. */
+  const shaky = (pts: P[], by: number): P[] => pts.map(([x, y], i) => [x + by * Math.sin(i * 1.7), y + by * Math.cos(i * 2.3)]);
+  const line = (corners: P[]): P[] =>
+    corners.flatMap(([x, y], i) => {
+      const [a, b] = corners[(i + 1) % corners.length];
+      return Array.from({ length: 12 }, (_, k): P => [x + ((a - x) * k) / 12, y + ((b - y) * k) / 12]);
+    });
+  const round = (w: number, h: number): P[] =>
+    Array.from({ length: 40 }, (_, i): P => [300 + w * Math.cos(i / 6.4), 300 + h * Math.sin(i / 6.4)]);
+  const isBox = (a: P[]) => a.length === 4 && a[0][1] === a[1][1] && a[1][0] === a[2][0];
+
+  it("den vågiga formen runt en uträkning blir en rak rektangel", () => {
+    const drawn: P[] = [[36, 33], [62, 43], [150, 32], [250, 22], [366, 18], [361, 60], [365, 110], [378, 180], [392, 235], [411, 256], [390, 255], [300, 235], [220, 229], [130, 236], [70, 245], [36, 246]];
+    expect(isBox(tidyArea(drawn))).toBe(true);
+  });
+  it("en skakig rektangel blir rak, även med få punkter på sidorna", () => {
+    expect(isBox(tidyArea(shaky(line([[100, 100], [400, 104], [396, 250], [102, 246]]), 5)))).toBe(true);
+    expect(isBox(tidyArea([[100, 100], [400, 104], [396, 250], [102, 246]]))).toBe(true);
+  });
+  it("en ring och en ellips blir jämna", () => {
+    for (const [w, h] of [[80, 80], [200, 70]]) {
+      const t = tidyArea(shaky(round(w, h), 4));
+      expect(t).toHaveLength(48);
+      expect(Math.max(...t.map((p) => p[0])) - 300).toBeGreaterThan(w - 6);
+    }
+  });
+  it("en triangel, ett L och en linje är kvar som de ritades", () => {
+    const shapes = [line([[100, 300], [250, 100], [400, 300]]), line([[100, 100], [180, 100], [180, 300], [400, 300], [400, 380], [100, 380]]), [[1, 1], [50, 1], [90, 1]] as P[]];
+    for (const s of shapes) expect(tidyArea(s)).toBe(s);
   });
 });
