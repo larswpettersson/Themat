@@ -14,7 +14,8 @@ Beskriv bara det markerade:
 - Står det under "Redan sagt" vad som berättats om andra delar: upprepa inget av det.
 
 Regler:
-- En till två korta meningar per fras, högst 200 tecken. En fras för varje naturligt steg, och tillsammans ska fraserna täcka alla regioner. Använd varje region i högst en fras.
+- Fatta dig kort: helst en mening per fras och under 80 tecken, aldrig över 140. Säg det viktigaste och hoppa över utfyllnad ("Jag kontrollerar svaret genom att sätta in fyra" räcker). En fras för varje naturligt steg, och tillsammans ska fraserna täcka alla regioner. Använd varje region i högst en fras.
+- Fraserna läses upp i en följd. Låt dem hänga ihop som när man förklarar för en kompis: bind ihop dem med ord som "först", "därför", "då" och "till sist" där de passar, och variera hur meningarna börjar. Bindeorden får inte påstå något som inte syns på sidan.
 - Texten läses upp: skriv matematik med ord ("x i kvadrat", "tre fjärdedelar", "är lika med"). Inga symboler, ingen LaTeX och ingen markdown.
 - Skriv i jag-form, som om eleven själv förklarar, på samma språk som eleven, annars svenska.
 - ${
@@ -44,7 +45,7 @@ export interface DescribeOptions {
   instruction?: string;
   /** Det som redan berättats om andra delar. */
   told?: string[];
-  /** En enda del: en fras på en till två meningar. */
+  /** En enda del: en enda kort fras. */
   brief?: boolean;
 }
 
@@ -72,7 +73,7 @@ export function describeContext(
   return {
     regions,
     text: `Det markerade:\n${JSON.stringify(ctx)}${told ? `\n\nRedan sagt om andra delar, upprepa inte: """${told.slice(-2000)}"""` : ""}${
-      opts.brief ? "\n\nDet markerade är en enda del. Svara med en enda fras på en till två korta meningar som täcker alla regioner." : ""
+      opts.brief ? "\n\nDet markerade är en enda del. Svara med en enda fras, kort och helst på en mening, som täcker alla regioner." : ""
     }${wish ? `\n\nEleven skriver: """${wish.slice(0, 1000)}"""` : ""}`,
   };
 }

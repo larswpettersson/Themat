@@ -4,6 +4,7 @@ import {
   canSpeakAloud,
   listenOn,
   onVoicesChanged,
+  preferredVoice,
   speakAloud,
   stopSpeaking,
   unlockSpeech,
@@ -33,10 +34,33 @@ export const startDictation = (h: DictationHandlers): Listening | null => listen
 
 export const canNarrate = (): boolean => canSpeakAloud();
 
-/** Läs upp. onStart: när rösten hörs. voice: en annan röst än den valda. Börja i ett klick, se speaker.ts. */
-export function say(text: string, rate: number, onStart?: () => void, voice?: string): Promise<SpeechResult> {
+/** Hur långt rösten har kommit: tecken in i texten, eller ms ljud. */
+export type Heard = { chars: number } | { ms: number };
+
+export interface SayOptions {
+  rate?: number;
+  /** När rösten hörs. */
+  onStart?: () => void;
+  /** Bara från röster som talar om var de är. */
+  onHeard?: (h: Heard) => void;
+  /** En annan röst än den valda. */
+  voice?: string;
+}
+
+/** Rösten som läser, för tempot i pace.ts. */
+export const voiceKey = (): string => preferredVoice();
+
+/** Röstens fart när uppspelningen går i den här hastigheten, 1 = normal. */
+export const voiceRate = (speed: number): number => speed;
+
+/** Byt fart på det som läses. false = rösten kan inte det, frasen måste läsas om. */
+export const changeRate = (_rate: number): boolean => false;
+
+/** Läs upp. Börja i ett klick, se speaker.ts. */
+export function say(text: string, { rate = 1, onStart, onHeard, voice }: SayOptions = {}): Promise<SpeechResult> {
   return new Promise((resolve) => {
-    if (!speakAloud(text, { rate, voice, onStart, onEnd: resolve })) resolve("failed");
+    const started = speakAloud(text, { rate, voice, onStart, onWord: (chars) => onHeard?.({ chars }), onEnd: resolve });
+    if (!started) resolve("failed");
   });
 }
 

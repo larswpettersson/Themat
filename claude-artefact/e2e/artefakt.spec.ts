@@ -250,6 +250,7 @@ test.describe("med Claude", () => {
           languages: async () => ["en", "sv"],
           speak: async (text: string, o: unknown) => {
             said.push([text, o]);
+            if (w.ttsError) throw { code: w.ttsError, message: "" };
             await new Promise((r) => setTimeout(r, 100));
             return { playedMs: 100 };
           },
@@ -276,8 +277,147 @@ test.describe("med Claude", () => {
     await expect(page.getByTestId("explain-subtitle")).toHaveText("Här är x = 5");
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { said: unknown[] }).said))
-      .toEqual([["Här är x är lika med 5", { language: "sv", rate: 1 }]]);
+      .toEqual([["Här är x är lika med 5", { voice: "buttery", language: "sv", rate: 1.1 }]]);
     expect(await page.evaluate(() => (window as unknown as { language: string }).language)).toBe("sv");
+  });
+
+  test("A-VOICE-04: tipsen läses också med Claudes röst, och ett eget röstval respekteras", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as Record<string, unknown>;
+      w.device = [];
+      w.SpeechSynthesisUtterance = class {
+        text: string;
+        constructor(text: string) {
+          this.text = text;
+        }
+      };
+      Object.defineProperty(window, "speechSynthesis", {
+        configurable: true,
+        value: {
+          cancel: () => undefined,
+          speak: (u: { text: string; onstart?: () => void; onend?: () => void }) => {
+            (w.device as string[]).push(u.text);
+            u.onstart?.();
+            setTimeout(() => u.onend?.(), 50);
+          },
+          getVoices: () => [{ lang: "sv-SE", localService: true, default: true, name: "Alma", voiceURI: "a" }],
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        },
+      });
+    });
+    await withVoice(page);
+    const claude = () => page.evaluate(() => (window as unknown as { said: [string, { voice: string }][] }).said.map((x) => x[1].voice));
+    const device = () => page.evaluate(() => (window as unknown as { device: string[] }).device.filter(Boolean).length);
+    await draw(page, [100, 220], [300, 230]);
+    await page.getByRole("button", { name: "Fråga handledaren" }).click();
+    const speak = page.getByTestId("hint-speak").first();
+    await speak.click();
+    await expect.poll(claude).toEqual(["buttery"]);
+    expect(await device()).toBe(0);
+
+    await menuItem(page, "Inställningar");
+    const dialog = page.getByRole("dialog", { name: "Inställningar" });
+    await expect(dialog.getByRole("radio", { name: "Claude (Buttery)" })).toBeVisible();
+    await dialog.getByRole("radio", { name: "Alma" }).check();
+    await dialog.getByRole("button", { name: "Spara" }).click();
+    await speak.click();
+    await expect.poll(device).toBe(1);
+    expect(await claude()).toHaveLength(1);
+  });
+
+  test("A-VOICE-07: hastigheten ändrar farten på Claudes röst mitt i frasen, inom det den klarar", async ({ page }) => {
+    await withVoice(page);
+    await page.evaluate(async () => {
+      const w = window as unknown as { rates: number[]; said: unknown[] };
+      w.rates = [];
+      const tts = (await window.claude!.use("tts")) as Record<string, unknown>;
+      tts.speak = (...a: unknown[]) => (w.said.push(a), new Promise(() => undefined));
+      tts.setRate = async (r: number) => void w.rates.push(r);
+    });
+    await draw(page, [100, 220], [300, 230]);
+    await page.getByRole("button", { name: "Spela upp" }).click();
+    await page.getByRole("button", { name: "Berätta" }).click();
+    const box = page.getByTestId("recorder");
+    await box.getByRole("textbox", { name: "Beskrivning" }).fill("En lång fras om strecket som ritas här på sidan");
+    await box.getByRole("button", { name: "Klar och lyssna" }).click();
+    const said = () => page.evaluate(() => (window as unknown as { said: unknown[] }).said.length);
+    await expect.poll(said).toBe(1);
+    for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Hastighet" }).click();
+    expect(await page.evaluate(() => (window as unknown as { rates: number[] }).rates)).toEqual([1.375, 1.5, 0.825, 1.1]);
+    // Samma läsning fortsätter.
+    expect(await said()).toBe(1);
+  });
+
+  test("A-VOICE-06: bara en röst i taget, och enhetens röst startar direkt i trycket", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as Record<string, unknown>;
+      const log: string[] = [];
+      w.log = log;
+      w.SpeechSynthesisUtterance = class {
+        text: string;
+        constructor(text: string) {
+          this.text = text;
+        }
+      };
+      Object.defineProperty(window, "speechSynthesis", {
+        configurable: true,
+        value: {
+          speaking: false,
+          cancel() {
+            this.speaking = false;
+            log.push("enheten stoppas");
+          },
+          speak(u: { text: string; onstart?: () => void }) {
+            if (!u.text) return;
+            this.speaking = true;
+            log.push(`enheten läser${window.event?.type === "click" ? " i trycket" : ""}`);
+            u.onstart?.();
+          },
+          getVoices: () => [{ lang: "sv-SE", localService: true, default: true, name: "Alma", voiceURI: "a" }],
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        },
+      });
+    });
+    const log = () => page.evaluate(() => (window as unknown as { log: string[] }).log.splice(0));
+    const dialog = page.getByRole("dialog", { name: "Inställningar" });
+    // Utan Claudes röst, som i Claude-appen på iPhone.
+    await page.reload();
+    await menuItem(page, "Inställningar");
+    await dialog.getByRole("button", { name: "Lyssna på Automatisk" }).click();
+    expect(await log()).toEqual(["enheten läser i trycket"]);
+
+    await withVoice(page);
+    await page.evaluate(async () => {
+      const w = window as unknown as { log: string[] };
+      const tts = (await window.claude!.use("tts")) as { speak: unknown; stop: unknown };
+      tts.speak = () => (w.log.push("Claude läser"), new Promise(() => undefined));
+      tts.stop = async () => void w.log.push("Claude stoppas");
+    });
+    await menuItem(page, "Inställningar");
+    await dialog.getByRole("button", { name: "Lyssna på Claude (Buttery)" }).click();
+    expect(await log()).toEqual(["Claude läser"]);
+    await dialog.getByRole("button", { name: "Lyssna på Alma" }).click();
+    expect(await log()).toEqual(["Claude stoppas", "enheten läser i trycket"]);
+    await dialog.getByRole("button", { name: "Lyssna på Claude (Buttery)" }).click();
+    expect(await log()).toEqual(["enheten stoppas", "Claude läser"]);
+  });
+
+  test("A-VOICE-05: kan Claudes röst inte läsa just nu får man veta det och kan försöka igen", async ({ page }) => {
+    await withVoice(page);
+    await page.evaluate(() => ((window as unknown as { ttsError: string | null }).ttsError = "rate_limited"));
+    await draw(page, [100, 220], [300, 230]);
+    await page.getByRole("button", { name: "Spela upp" }).click();
+    await page.getByRole("button", { name: "Berätta" }).click();
+    const box = page.getByTestId("recorder");
+    await box.getByRole("textbox", { name: "Beskrivning" }).fill("Ett streck");
+    await box.getByRole("button", { name: "Klar och lyssna" }).click();
+    const alert = page.getByTestId("explain-subtitle").getByRole("alert");
+    await expect(alert).toContainText("Rösten hörs inte");
+    await page.evaluate(() => ((window as unknown as { ttsError: string | null }).ttsError = null));
+    await page.getByRole("button", { name: "Försök med rösten igen" }).click();
+    await expect(alert).toHaveCount(0);
   });
 
   test("A-VOICE-02: finns inte svensk diktering går det att skriva i stället", async ({ page }) => {

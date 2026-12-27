@@ -111,8 +111,9 @@ export const spoken = (page: Page) => page.evaluate(() => (window as unknown as 
  * Låtsas-mikrofon och låtsas-röst. window.hear(text, klar) är det som sägs;
  * det som läses upp hamnar i window.said och tar 150 ms. iphone: bara tal som
  * börjar i ett tryck hörs. silent: rösten kommer aldrig igång.
+ * slow: talet tar 3 sekunder.
  */
-export async function fakeVoice(page: Page, kind: "normal" | "iphone" | "silent" = "normal") {
+export async function fakeVoice(page: Page, kind: "normal" | "iphone" | "silent" | "slow" = "normal") {
   await page.addInitScript((kind) => {
     const w = window as unknown as Record<string, unknown>;
     let current: { finals: string[]; onresult?: (e: unknown) => void; onend?: () => void } | null = null;
@@ -170,7 +171,7 @@ export async function fakeVoice(page: Page, kind: "normal" | "iphone" | "silent"
           timer = window.setTimeout(() => {
             this.speaking = false;
             u.onend?.();
-          }, 150);
+          }, kind === "slow" ? 3000 : 150);
         },
         getVoices: () => [{ lang: "sv-SE", localService: true, default: true, name: "Alma", voiceURI: "a" }],
         addEventListener: () => undefined,

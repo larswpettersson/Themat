@@ -1,5 +1,7 @@
-import { canNarrate, hush, prepareVoice, say } from "../voice";
-import { cueAt, type Timeline } from "./order";
+import { canNarrate, changeRate, hush, prepareVoice, say, voiceKey, voiceRate, type Heard } from "../voice";
+import type { Reading, Unread } from "./narrator";
+import { cueAt, phraseMs, type Timeline } from "./order";
+import { learnPace } from "./pace";
 import { usePlayer } from "./player";
 
 /*
@@ -7,35 +9,101 @@ import { usePlayer } from "./player";
  * tryck. Därför börjar frasen läsas redan i klicket, och Narrator tar över den.
  */
 
-let ahead: { text: string; done: Promise<boolean> } | null = null;
+let ahead: { text: string; reading: Reading } | null = null;
+/** Frasen som avbröts sist. Gäller bara om uppspelningen fortsätter från samma tid. */
+let unread: Unread | null = null;
 
-function speak(text: string, rate: number): Promise<boolean> {
-  return say(text, rate, () => usePlayer.setState({ voiceFailed: false })).then((r) => {
-    if (r === "failed") usePlayer.setState({ voiceFailed: true });
-    return r === "ok";
+export const isUnread = (t: number, text: string): boolean => unread?.t === t && unread.text === text;
+
+/** Läsningen som pågår. */
+let active: { rate: number; setRate(rate: number): void; cancel(): void } | null = null;
+/** Så länge väntar en omläsning, så att man hinner trycka fram rätt hastighet. */
+const RESTART_MS = 400;
+
+function speak(text: string, rate: number): Reading {
+  const reading: Reading = { startedAt: null, heard: null, done: Promise.resolve(false) };
+  let timer = 0;
+  /** Räknas upp när frasen läses om, så att den avbrutna läsningen inte räknas. */
+  let round = 0;
+  let changed = false;
+  reading.done = new Promise((resolve) => {
+    const begin = () => {
+      const mine = ++round;
+      const voice = voiceKey();
+      void say(text, {
+        rate: me.rate,
+        onStart: () => {
+          if (mine !== round) return;
+          reading.startedAt = performance.now();
+          usePlayer.setState({ voiceFailed: false });
+        },
+        onHeard: (h: Heard) => {
+          if (mine === round) reading.heard = { ...h, at: performance.now() };
+        },
+      }).then((r) => {
+        if (mine !== round) return;
+        if (active === me) active = null;
+        if (r === "failed") usePlayer.setState({ voiceFailed: true });
+        // Bara normal fart hela vägen säger något om tempot, och bara om ingen annan röst tog över.
+        const normal = rate === 1 && !changed;
+        if (r === "ok" && reading.startedAt !== null && normal && voiceKey() === voice) learnPace(performance.now() - reading.startedAt, phraseMs(text));
+        resolve(r === "ok");
+      });
+    };
+    const me = {
+      rate,
+      setRate(next: number) {
+        if (next === me.rate) return;
+        me.rate = next;
+        changed = true;
+        if (changeRate(next)) return;
+        // Enhetens röst kan inte byta fart mitt i: läs om frasen. Pausen behövs också för
+        // att iPhone och iPad inte ska tysta tal direkt efter ett avbrott.
+        round++;
+        reading.startedAt = null;
+        reading.heard = null;
+        hush();
+        clearTimeout(timer);
+        timer = window.setTimeout(begin, RESTART_MS);
+      },
+      cancel() {
+        clearTimeout(timer);
+      },
+    };
+    active = me;
+    begin();
   });
+  return reading;
 }
 
-export const rateOf = (speed: number): number => (speed === 1 ? 1 : 1.5);
+/** Hastigheten har ändrats: låt rösten följa med direkt. */
+export function speedChanged(speed: number): void {
+  active?.setRate(voiceRate(speed));
+}
 
 /** Anropas direkt i klicket som startar uppspelningen vid tiden t. */
 export function speakInClick(tl: Timeline, t: number): void {
   ahead = null;
+  active?.cancel();
   if (!canNarrate()) return;
   usePlayer.setState({ voiceFailed: false });
   const cue = cueAt(tl, t);
-  if (cue && t < cue.end) ahead = { text: cue.text, done: speak(cue.text, rateOf(usePlayer.getState().speed)) };
+  if (cue && (t < cue.end || isUnread(t, cue.text))) ahead = { text: cue.text, reading: speak(cue.text, voiceRate(usePlayer.getState().speed)) };
   else prepareVoice();
 }
 
 /** Läs en fras, eller ta över den som redan börjat i klicket. */
-export function narrate(text: string, rate: number): Promise<boolean> {
+export function narrate(text: string, rate: number): Reading {
   const started = ahead;
   ahead = null;
-  return started?.text === text ? started.done : speak(text, rate);
+  return started?.text === text ? started.reading : speak(text, rate);
 }
 
-export function silence(): void {
+/** stopped: frasen som inte hann läsas klart. */
+export function silence(stopped: Unread | null = null): void {
   ahead = null;
+  active?.cancel();
+  active = null;
+  unread = stopped;
   hush();
 }

@@ -1737,7 +1737,7 @@ async function expectPlayback(page: Page, expected: string[]) {
   const player = page.getByRole("region", { name: "Spela upp" });
   await expect(player).toBeVisible();
   const speed = player.getByRole("button", { name: "Hastighet" });
-  if ((await speed.innerText()).trim() === "1×") await speed.click();
+  while ((await speed.innerText()).trim() !== "1,5×") await speed.click();
   const paths = page.getByTestId("explain-page").locator("path[data-id]");
   await expect
     .poll(
@@ -1988,7 +1988,7 @@ test("K-EXPL-05: berätta en del i taget utan att markera något, och hör det d
   // Utan röst: bara undertext.
   await player.getByRole("button", { name: "Stäng av rösten" }).click();
   await player.getByRole("button", { name: "Spela", exact: true }).click();
-  await expect(subtitle).toHaveText("Sedan ett till.");
+  await expect(subtitle).toHaveText("Sedan ett till.", { timeout: 10_000 });
   expect(await said(page)).toHaveLength(6);
 });
 
@@ -2060,6 +2060,101 @@ test("K-EXPL-09: hörs ingen röst får man veta det, och kan försöka igen", a
   await expect(player).toHaveAttribute("data-ended", "true");
   await player.getByRole("button", { name: "Försök med rösten igen" }).click();
   await expect(player.getByRole("button", { name: "Pausa" })).toBeVisible();
+});
+
+test("K-EXPL-12: appen lär sig röstens tempo och minns det", async ({ page }) => {
+  await fakeVoice(page, "slow");
+  await draw(page, [100, 100], [300, 100]);
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  const player = page.getByRole("region", { name: "Spela upp" });
+  await player.getByRole("button", { name: "Berätta" }).click();
+  await page.getByTestId("recorder").getByRole("textbox", { name: "Beskrivning" }).fill("Ett streck, helt rakt");
+  await page.getByTestId("recorder").getByRole("button", { name: "Klar och lyssna" }).click();
+  await expect(player).toHaveAttribute("data-ended", "true");
+  // Rösten tog längre tid än gissat.
+  const pace = await page.evaluate(() => JSON.parse(localStorage.getItem("themat.pace")!)[""] as number);
+  expect(pace).toBeGreaterThan(1.1);
+  expect(pace).toBeLessThan(2);
+  const slider = player.getByRole("slider", { name: "Tidslinje" });
+  const before = Number(await slider.getAttribute("max"));
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  await expect.poll(async () => Number(await slider.getAttribute("max"))).toBeGreaterThan(before);
+});
+
+test("K-EXPL-12: pausar man innan rösten är klar läses frasen om", async ({ page }) => {
+  await fakeVoice(page, "slow");
+  await draw(page, [100, 100], [300, 100]);
+  await draw(page, [100, 450], [300, 450]);
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  const player = page.getByRole("region", { name: "Spela upp" });
+  await player.getByRole("button", { name: "Berätta" }).click();
+  const box = page.getByTestId("recorder");
+  await box.getByRole("textbox", { name: "Beskrivning" }).fill("Ett");
+  await box.getByRole("button", { name: "Nästa" }).click();
+  await box.getByRole("textbox", { name: "Beskrivning" }).fill("Två");
+  await box.getByRole("button", { name: "Klar och lyssna" }).click();
+  const first = async () => (await said(page)).filter((x) => x === "Ett").length;
+  await expect.poll(first).toBe(1);
+  // Frasen är beräknad till under en sekund, men rösten tar tre.
+  await page.waitForTimeout(1500);
+  await player.getByRole("button", { name: "Pausa" }).click();
+  await player.getByRole("button", { name: "Spela", exact: true }).click();
+  await expect.poll(first).toBe(2);
+  await expect(page.getByTestId("explain-subtitle")).toHaveText("Två", { timeout: 10_000 });
+});
+
+test("K-EXPL-13: hastigheten växlar i fyra steg, och frasen läses om i den nya farten", async ({ page }) => {
+  await fakeVoice(page, "iphone");
+  // Långsam röst som minns farten den fick.
+  await page.addInitScript(() => {
+    const w = window as unknown as { rates: number[]; speechSynthesis: { speak(u: unknown): void } };
+    w.rates = [];
+    const s = w.speechSynthesis;
+    const speak = s.speak;
+    let timer = 0;
+    s.speak = function (u) {
+      const real = u as { text: string; rate: number; onstart?: () => void; onend?: () => void };
+      clearTimeout(timer);
+      const heard = (window as unknown as { said: string[] }).said.length;
+      const end = real.onend;
+      real.onend = undefined;
+      speak.call(this, u);
+      if ((window as unknown as { said: string[] }).said.length === heard) return;
+      w.rates.push(real.rate);
+      timer = window.setTimeout(() => end?.(), 4000 / real.rate);
+    };
+  });
+  await page.reload();
+  await draw(page, [100, 100], [300, 100]);
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  const player = page.getByRole("region", { name: "Spela upp" });
+  await player.getByRole("button", { name: "Berätta" }).click();
+  const box = page.getByTestId("recorder");
+  await box.getByRole("textbox", { name: "Beskrivning" }).fill("Ett");
+  await box.getByRole("button", { name: "Klar och lyssna" }).click();
+  const rates = () => page.evaluate(() => (window as unknown as { rates: number[] }).rates);
+  await expect.poll(rates).toEqual([1]);
+
+  const speed = player.getByRole("button", { name: "Hastighet" });
+  await expect(speed).toHaveText("1×");
+  // Flera snabba tryck ger bara en omläsning, i den sista farten.
+  await speed.click();
+  await expect(speed).toHaveText("1,25×");
+  await speed.click();
+  await expect(speed).toHaveText("1,5×");
+  await expect.poll(rates).toEqual([1, 1.5]);
+  await speed.click();
+  await expect(speed).toHaveText("0,75×");
+  await expect.poll(rates).toEqual([1, 1.5, 0.75]);
+  await expect(player.getByRole("alert")).toHaveCount(0);
+  await speed.click();
+  await expect(speed).toHaveText("1×");
+  // Pausar man innan omläsningen börjar är det tyst.
+  await player.getByRole("button", { name: "Pausa" }).click();
+  await page.waitForTimeout(700);
+  expect(await rates()).toEqual([1, 1.5, 0.75]);
 });
 
 test("K-EXPL-10: välj röst i inställningarna och prova den", async ({ page }) => {

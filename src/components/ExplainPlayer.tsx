@@ -20,15 +20,16 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { activePhrases, stepOfPhrase, withNarration, withoutOrder } from "../explain/narration";
 import { Narrator } from "../explain/narrator";
-import { narrate, rateOf, silence, speakInClick } from "../explain/speaker";
+import { isUnread, narrate, silence, speakInClick, speedChanged } from "../explain/speaker";
 import { cueAt, currentStep, resolve, schedule } from "../explain/order";
-import { playUntil, usePlayer } from "../explain/player";
+import { paceOf } from "../explain/pace";
+import { playUntil, SPEEDS, usePlayer } from "../explain/player";
 import { hasMic, useRecorder } from "../explain/recorder";
 import { unionBox } from "../geometry";
 import { boxOf } from "../selection";
 import { useStore } from "../store";
 import type { ExplainStep, Page, Phrase } from "../types";
-import { canNarrate, onVoiceChange } from "../voice";
+import { canNarrate, onVoiceChange, voiceRate } from "../voice";
 import { showBox } from "../zoom";
 
 /**
@@ -58,7 +59,9 @@ function Player({ index, page }: { index: number; page: Page }) {
   }, [page, parts]);
   // Under inspelningen är det hon som talar: då läses och visas inget annat.
   const phrases = useMemo(() => (parts ? [] : activePhrases(page)), [page, parts]);
-  const tl = useMemo(() => schedule(page, steps, phrases), [page, steps, phrases]);
+  // Tempot som gällde när spelaren öppnades: tidslinjen får inte flytta sig medan den spelas.
+  const [pace] = useState(paceOf);
+  const tl = useMemo(() => schedule(page, steps, phrases, pace), [page, steps, phrases, pace]);
   const narrated = phrases.length > 0;
 
   useLayoutEffect(() => {
@@ -67,14 +70,14 @@ function Player({ index, page }: { index: number; page: Page }) {
 
   useEffect(() => {
     if (!playing) return;
-    const narrator = new Narrator(narrate);
+    const narrator = new Narrator(narrate, paceOf, isUnread);
     let last = performance.now();
     let raf = 0;
     const tick = (now: number) => {
       const s = usePlayer.getState();
       const next = narrator.step(s.tl, s.t, (now - last) * (s.parts ? 1 : s.speed), {
         voice: s.voice && !s.voiceFailed && !useRecorder.getState().on && canNarrate(),
-        rate: rateOf(s.speed),
+        rate: voiceRate(s.speed),
         now,
       });
       last = now;
@@ -89,7 +92,7 @@ function Player({ index, page }: { index: number; page: Page }) {
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
-      if (narrator.speaking) silence();
+      if (narrator.speaking) silence(narrator.unread);
     };
     // Rösten av eller på: börja om med frasen som pågår.
   }, [playing, voice, attempt]);
@@ -204,9 +207,13 @@ function Player({ index, page }: { index: number; page: Page }) {
           aria-label="Hastighet"
           data-tip="Hastighet"
           disabled={recording}
-          onClick={() => usePlayer.setState({ speed: speed === 1 ? 2 : 1 })}
+          onClick={() => {
+            const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+            usePlayer.setState({ speed: next });
+            speedChanged(next);
+          }}
         >
-          {speed}×
+          {String(speed).replace(".", ",")}×
         </button>
         <button className="ask" disabled={busy || recording} onClick={() => void suggest(index)} aria-label="Föreslå ordning" data-tip="Handledaren föreslår en logisk ordning">
           <Sparkles size={18} aria-hidden />

@@ -2,7 +2,7 @@
 // alltså i Chrome och skrivbordsappen, annars webbläsarens (Safari). I Claude-appen
 // på iPad och iPhone finns ingen mikrofon för artefakter: då används tangentbordets.
 
-import type { DictationHandlers } from "../../src/voice";
+import type { DictationHandlers, Heard, SayOptions } from "../../src/voice";
 import { spokenText } from "../../src/spoken";
 import {
   browserVoices,
@@ -22,6 +22,8 @@ import { cap, errorCode, type Dictation, type Tts } from "./claude";
 
 let dictation: Dictation | null = null;
 let tts: Tts | null = null;
+/** Den som följer läsningen som pågår. */
+let heard: ((h: Heard) => void) | null = null;
 /** Användaren har stängt av uppläsning för artefakten: läs då inte med någon annan röst heller. */
 let muted = false;
 const listeners = new Set<() => void>();
@@ -37,6 +39,7 @@ void cap("tts").then(async (t) => {
   const langs = await Promise.resolve(t.languages?.()).catch(() => undefined);
   if (langs?.some((l) => l.toLowerCase().startsWith("sv"))) {
     tts = t;
+    t.onPosition?.((e) => heard?.({ ms: e.ms }));
     changed();
   }
 });
@@ -104,29 +107,74 @@ export function startDictation(h: DictationHandlers): Listening | null {
 export const canNarrate = (): boolean => !muted && (tts !== null || canSpeakAloud());
 
 const CLAUDE = "claude";
+/** Rösten som lät bäst på svenska. */
+const CLAUDE_VOICE = "buttery";
+/** Claudes röst är lite långsam på svenska. */
+const CLAUDE_RATE = 1.1;
+/** Claudes röst klarar 0,7 till 1,5. */
+const claudeRate = (rate: number): number => Math.round(Math.max(0.7, Math.min(1.5, rate * CLAUDE_RATE)) * 1000) / 1000;
 /** Claudes röst, om den finns och ingen annan är vald. */
 const withClaude = (id: string): Tts | null => (id === "" || id === CLAUDE ? tts : null);
 
-export const voiceChoices = (): VoiceChoice[] => [...(tts ? [{ id: CLAUDE, name: "Claudes röst" }] : []), ...browserVoices()];
+/** Rösten som läser, för tempot i pace.ts. "" = enhetens automatiska. */
+export const voiceKey = (): string => {
+  const id = preferredVoice();
+  return withClaude(id) ? CLAUDE : id === CLAUDE ? "" : id;
+};
 
-export async function say(text: string, rate: number, onStart?: () => void, voice?: string): Promise<SpeechResult> {
+/** Röstens fart när uppspelningen går i den här hastigheten, 1 = normal. */
+export const voiceRate = (speed: number): number => (withClaude(preferredVoice()) ? claudeRate(speed) / CLAUDE_RATE : speed);
+
+/** Byt fart på det som läses. false = rösten kan inte det, frasen måste läsas om. */
+export function changeRate(rate: number): boolean {
+  const claude = withClaude(preferredVoice());
+  if (!claude?.setRate) return false;
+  void claude.setRate(claudeRate(rate)).catch(() => undefined);
+  return true;
+}
+
+export const voiceChoices = (): VoiceChoice[] => [...(tts ? [{ id: CLAUDE, name: "Claude (Buttery)" }] : []), ...browserVoices()];
+
+export async function say(text: string, { rate = 1, onStart, onHeard, voice }: SayOptions = {}): Promise<SpeechResult> {
   if (muted) return "stopped";
   const claude = withClaude(voice ?? preferredVoice());
   if (claude) {
+    let started = false;
+    const start = () => {
+      if (!started) onStart?.();
+      started = true;
+    };
+    const follow = (h: Heard) => {
+      start();
+      onHeard?.(h);
+    };
+    heard = follow;
+    // En ny läsning med Claudes röst ersätter den förra, men enhetens röst måste tystas här.
+    stopSpeaking();
     try {
-      await claude.speak(spokenText(text).slice(0, 2000), { language: "sv", rate: Math.min(1.5, rate) });
-      onStart?.();
+      await claude.speak(spokenText(text).slice(0, 2000), { voice: CLAUDE_VOICE, language: "sv", rate: claudeRate(rate) });
+      start();
       return "ok";
     } catch (e) {
       const code = errorCode(e);
-      if (code === "not_granted") muted = true;
-      if (code !== "unavailable" && code !== "upstream_error") return "stopped";
+      if (code === "not_granted") {
+        muted = true;
+        changed();
+      }
+      if (code === "stopped" || code === "not_granted") return "stopped";
+      // Tillfälligt: för många läsningar, mikrofonen är på eller ett tryck saknas. Säg till och låt användaren försöka igen.
+      if (code !== "unavailable" && code !== "upstream_error") return "failed";
       tts = null;
       changed();
+    } finally {
+      if (heard === follow) heard = null;
     }
   }
+  // Direkt i trycket: iPhone och iPad tystar annars enhetens röst.
+  void tts?.stop().catch(() => undefined);
   return new Promise((resolve) => {
-    if (!speakAloud(text, { rate, voice, onStart, onEnd: resolve })) resolve("failed");
+    const started = speakAloud(text, { rate, voice, onStart, onWord: (chars) => onHeard?.({ chars }), onEnd: resolve });
+    if (!started) resolve("failed");
   });
 }
 

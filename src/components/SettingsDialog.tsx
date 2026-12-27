@@ -190,7 +190,7 @@ function VoicePicker({ value, onChange }: { value: string; onChange: (id: string
   const current = voices.some((v) => v.id === value) ? value : "";
   const listen = (id: string) => {
     setResult({ id, text: "Startar…" });
-    void say(SAMPLE, 1, () => setResult({ id, text: "Läser…" }), id).then((r) =>
+    void say(SAMPLE, { onStart: () => setResult({ id, text: "Läser…" }), voice: id }).then((r) =>
       setResult((old) =>
         old?.id !== id
           ? old
