@@ -1,4 +1,4 @@
-import { canNarrate, hush, prepareVoice, say, type Heard } from "../voice";
+import { canNarrate, hush, prepareVoice, say, voiceKey, type Heard } from "../voice";
 import type { Reading, Unread } from "./narrator";
 import { cueAt, phraseMs, type Timeline } from "./order";
 import { learnPace } from "./pace";
@@ -17,6 +17,7 @@ export const isUnread = (t: number, text: string): boolean => unread?.t === t &&
 
 function speak(text: string, rate: number): Reading {
   const reading: Reading = { startedAt: null, heard: null, done: Promise.resolve(false) };
+  const voice = voiceKey();
   reading.done = say(text, {
     rate,
     onStart: () => {
@@ -26,7 +27,8 @@ function speak(text: string, rate: number): Reading {
     onHeard: (h: Heard) => (reading.heard = { ...h, at: performance.now() }),
   }).then((r) => {
     if (r === "failed") usePlayer.setState({ voiceFailed: true });
-    if (r === "ok" && reading.startedAt !== null) learnPace((performance.now() - reading.startedAt) * rate, phraseMs(text));
+    // Tog en annan röst över säger tiden inget om någon av dem.
+    if (r === "ok" && reading.startedAt !== null && voiceKey() === voice) learnPace((performance.now() - reading.startedAt) * rate, phraseMs(text));
     return r === "ok";
   });
   return reading;

@@ -183,6 +183,18 @@ suite("rösten och pennan följs åt (K-EXPL-05, K-EXPL-12)", () => {
     }
   });
 
+  it("en röst som aldrig säger till släpps efter några sekunder, men en långsam hinner klart", async () => {
+    const tl = lineOf(500);
+    const stuck = await play(tl, Infinity);
+    expect(stuck.t).toBe(tl.total);
+    expect(stuck.when(tl.cues[1].start)).toBeLessThan(est * 2.5 + 3000 + 1500);
+    // Dubbelt så långsam som gissat: nästa fras börjar inte förrän den är klar.
+    const slow = await play(tl, est * 2);
+    expect(slow.when(tl.cues[1].start)).toBeGreaterThanOrEqual(est * 2);
+    const learned = await play(tl, est * 2.9, { pace: 2 });
+    expect(learned.when(tl.cues[1].start)).toBeGreaterThanOrEqual(est * 2.9);
+  });
+
   it("mitt i en fras läses den om från början, och efter den bara nästa", async () => {
     const tl = lineOf(500);
     expect((await play(tl, est, { from: est / 2 })).said).toEqual([text, "Två"]);

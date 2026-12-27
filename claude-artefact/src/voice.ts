@@ -114,6 +114,12 @@ const CLAUDE_RATE = 1.1;
 /** Claudes röst, om den finns och ingen annan är vald. */
 const withClaude = (id: string): Tts | null => (id === "" || id === CLAUDE ? tts : null);
 
+/** Rösten som läser, för tempot i pace.ts. "" = enhetens automatiska. */
+export const voiceKey = (): string => {
+  const id = preferredVoice();
+  return withClaude(id) ? CLAUDE : id === CLAUDE ? "" : id;
+};
+
 export const voiceChoices = (): VoiceChoice[] => [...(tts ? [{ id: CLAUDE, name: "Claude (Buttery)" }] : []), ...browserVoices()];
 
 export async function say(text: string, { rate = 1, onStart, onHeard, voice }: SayOptions = {}): Promise<SpeechResult> {
@@ -130,6 +136,8 @@ export async function say(text: string, { rate = 1, onStart, onHeard, voice }: S
       onHeard?.(h);
     };
     heard = follow;
+    // En ny läsning med Claudes röst ersätter den förra, men enhetens röst måste tystas här.
+    stopSpeaking();
     try {
       await claude.speak(spokenText(text).slice(0, 2000), { voice: CLAUDE_VOICE, language: "sv", rate: Math.min(1.5, rate * CLAUDE_RATE) });
       start();
@@ -149,6 +157,8 @@ export async function say(text: string, { rate = 1, onStart, onHeard, voice }: S
       if (heard === follow) heard = null;
     }
   }
+  // Direkt i trycket: iPhone och iPad tystar annars enhetens röst.
+  void tts?.stop().catch(() => undefined);
   return new Promise((resolve) => {
     const started = speakAloud(text, { rate, voice, onStart, onWord: (chars) => onHeard?.({ chars }), onEnd: resolve });
     if (!started) resolve("failed");

@@ -122,9 +122,13 @@ export class Narrator {
       return Math.max(plain, following ? until - pauseBefore(following.step) : until);
     }
 
-    const total = (phraseMs(c.text) * this.pace()) / opts.rate;
-    // Webbläsare glömmer ibland att säga till när talet är klart.
-    if (opts.now - this.since > 3 * total + 5000) {
+    // Tempot läses varje gång, fast tidslinjen har det som gällde när spelaren öppnades:
+    // har rösten visat sig långsammare ska pennan gå lugnare redan i nästa fras.
+    const base = phraseMs(c.text) / opts.rate;
+    const total = base * this.pace();
+    // Webbläsare glömmer ibland att säga till när talet är klart. En röst som är
+    // mycket långsammare än gissat ska ändå hinna läsa klart.
+    if (opts.now - this.since > Math.max(1.5 * total, 2.5 * base) + 3000) {
       this.state = "silent";
       return plain;
     }

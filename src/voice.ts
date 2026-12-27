@@ -4,6 +4,7 @@ import {
   canSpeakAloud,
   listenOn,
   onVoicesChanged,
+  preferredVoice,
   speakAloud,
   stopSpeaking,
   unlockSpeech,
@@ -45,6 +46,9 @@ export interface SayOptions {
   /** En annan röst än den valda. */
   voice?: string;
 }
+
+/** Rösten som läser, för tempot i pace.ts. */
+export const voiceKey = (): string => preferredVoice();
 
 /** Läs upp. Börja i ett klick, se speaker.ts. */
 export function say(text: string, { rate = 1, onStart, onHeard, voice }: SayOptions = {}): Promise<SpeechResult> {

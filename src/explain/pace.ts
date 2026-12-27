@@ -1,4 +1,4 @@
-import { preferredVoice } from "../speech";
+import { voiceKey } from "../voice";
 
 /*
  * Röstens tempo: hur lång tid den tar på sig jämfört med phraseMs. Mäts när den
@@ -21,7 +21,7 @@ let cache: Record<string, number> | null = null;
 
 /** 1 = som phraseMs, 2 = dubbelt så lång tid. */
 export function paceOf(): number {
-  const p = (cache ??= load())[preferredVoice()];
+  const p = (cache ??= load())[voiceKey()];
   return typeof p === "number" && Number.isFinite(p) ? clamp(p) : 1;
 }
 
@@ -32,7 +32,7 @@ export const nextPace = (old: number, measured: number): number => clamp(old + (
 export function learnPace(ms: number, expected: number): void {
   // För korta läsningar säger inget om tempot.
   if (ms < 800 || expected < 800) return;
-  cache = { ...(cache ?? load()), [preferredVoice()]: nextPace(paceOf(), ms / expected) };
+  cache = { ...(cache ?? load()), [voiceKey()]: nextPace(paceOf(), ms / expected) };
   try {
     localStorage.setItem(KEY, JSON.stringify(cache));
   } catch {
