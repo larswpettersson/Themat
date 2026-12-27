@@ -343,7 +343,7 @@ test.describe("med Claude", () => {
     await box.getByRole("button", { name: "Klar och lyssna" }).click();
     const said = () => page.evaluate(() => (window as unknown as { said: unknown[] }).said.length);
     await expect.poll(said).toBe(1);
-    for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Hastighet" }).click();
+    for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Hastighet" }).click();
     expect(await page.evaluate(() => (window as unknown as { rates: number[] }).rates)).toEqual([1.375, 1.5, 0.825, 1.1]);
     // Samma läsning fortsätter.
     expect(await said()).toBe(1);

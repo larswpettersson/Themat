@@ -189,7 +189,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-EXPL-10 | Under Inställningar går det att välja bland enhetens svenska röster och lyssna på dem | e2e |
 | K-EXPL-11 | Matematik, enheter, kemi, årtal, pilar, förkortningar och andra symboler läses som svenska ord; vanlig text och texten på skärmen ändras inte | enhet, e2e |
 | K-EXPL-12 | En fras läses i taget. Pennan går mellan 0,7 och 2 gånger så fort för att bli klar samtidigt som rösten, pausen är längre mellan steg än inom ett steg, och röstens tempo lärs in och sparas på enheten | enhet, e2e |
-| K-EXPL-13 | Hastigheten växlar 1, 1,25, 1,5, 2 och 0,75 och gäller både pennan och rösten direkt. Enhetens röst läser om frasen i den nya farten | enhet, e2e |
+| K-EXPL-13 | Hastigheten växlar 1, 1,25, 1,5 och 0,75 och gäller både pennan och rösten direkt. Enhetens röst läser om frasen i den nya farten | enhet, e2e |
 | A-VOICE-07 | Claudes röst byter fart mitt i frasen, mellan 0,7 och 1,5 | e2e |
 | A-VOICE-06 | Claudes röst och enhetens röst hörs aldrig samtidigt, och enhetens röst startar direkt i trycket | e2e |
 | A-VOICE-05 | Kan Claudes röst inte läsa just nu visas ett besked, och det går att försöka igen | e2e |

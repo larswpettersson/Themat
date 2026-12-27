@@ -1737,7 +1737,7 @@ async function expectPlayback(page: Page, expected: string[]) {
   const player = page.getByRole("region", { name: "Spela upp" });
   await expect(player).toBeVisible();
   const speed = player.getByRole("button", { name: "Hastighet" });
-  while ((await speed.innerText()).trim() !== "2×") await speed.click();
+  while ((await speed.innerText()).trim() !== "1,5×") await speed.click();
   const paths = page.getByTestId("explain-page").locator("path[data-id]");
   await expect
     .poll(
@@ -2105,7 +2105,7 @@ test("K-EXPL-12: pausar man innan rösten är klar läses frasen om", async ({ p
   await expect(page.getByTestId("explain-subtitle")).toHaveText("Två", { timeout: 10_000 });
 });
 
-test("K-EXPL-13: hastigheten växlar i fem steg, och frasen läses om i den nya farten", async ({ page }) => {
+test("K-EXPL-13: hastigheten växlar i fyra steg, och frasen läses om i den nya farten", async ({ page }) => {
   await fakeVoice(page, "iphone");
   // Långsam röst som minns farten den fick.
   await page.addInitScript(() => {
@@ -2145,8 +2145,6 @@ test("K-EXPL-13: hastigheten växlar i fem steg, och frasen läses om i den nya 
   await speed.click();
   await expect(speed).toHaveText("1,5×");
   await expect.poll(rates).toEqual([1, 1.5]);
-  await speed.click();
-  await expect(speed).toHaveText("2×");
   await speed.click();
   await expect(speed).toHaveText("0,75×");
   await expect.poll(rates).toEqual([1, 1.5, 0.75]);

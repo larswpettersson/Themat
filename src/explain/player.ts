@@ -43,7 +43,7 @@ interface PlayerState {
 }
 
 /** Hastigheterna i den ordning knappen växlar. */
-export const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
+export const SPEEDS = [1, 1.25, 1.5, 0.75];
 
 export const EMPTY_TIMELINE: Timeline = { items: [], stepStarts: [], cues: [], total: 0 };
 
