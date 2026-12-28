@@ -111,7 +111,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Att börja skriva räcker för att lämna uppspelningen; inget läge måste stängas först.
 
 ## 15. Trygg för elever under 18
-Themat är gjort för högstadiet, så nästan alla elever är minderåriga. Utgångspunkten är [Anthropics riktlinjer för produkter som används av minderåriga](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors). De är skrivna för organisationer; om de gäller en privatperson är inte besvarat, men appen byggs som om de gör det.
+Themat är gjort för högstadiet, så nästan alla elever är minderåriga. Utgångspunkten är [Anthropics riktlinjer för produkter som används av minderåriga](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors). De är skrivna för organisationer; om de gäller en privatperson är inte besvarat, men appen byggs som om de gör det. Anthropic skriver att de regelbundet granskar att organisationer följer riktlinjerna, och att kontot kan stängas av eller avslutas om man inte inför skydden när de begär det eller om överträdelserna fortsätter.
 
 - **Under utveckling testas appen bara av vuxna.** Ingen under 18 använder AI-delarna förrän kontrollen nedan är godkänd och Anthropic har svarat på om användningen är tillåten.
 - **Eleven använder webbversionen, handledaren artefakten.** Claude-konton kräver 18 år, så artefakten är inte till för elever.
@@ -131,7 +131,7 @@ Genomgång av koden på `main` 2026-12-28. ✅ finns, 🟡 finns delvis, ❌ sak
 | Riktlinje | Läge | I dag | Bra sätt att uppfylla den |
 |---|:-:|---|---|
 | Ålderskontroll, så att bara avsedda användare kommer in | ❌ | Den som har en nyckel kan använda appen. Ingen fråga om ålder eller vuxen. | En ruta för den vuxna när nyckeln läggs in: "Jag är över 18 och ansvarar för hur nyckeln används". Säljs tjänsten: konton som skapas av vårdnadshavare eller skola. |
-| Filtrering av olämpligt innehåll | 🟡 | Handledaren är styrd till korta ledtrådar och fast svarsformat, och ett nekat svar ger ett vänligt besked. Ingen av prompterna säger vad som gäller för olämpligt innehåll eller en elev som mår dåligt, och svaret kontrolleras inte. | Ett gemensamt trygghetsavsnitt i alla fyra prompterna (tips, ordning, beskrivning, Skriv på sidan). Fråga Anthropic efter deras systemprompt för barnsäkerhet. Ett fält i svaret som säger att eleven kan behöva hjälp, så att appen visar sin egen fasta text. |
+| Filtrering av olämpligt innehåll | 🟡 | Handledaren är styrd till korta ledtrådar och fast svarsformat, och ett nekat svar ger ett vänligt besked. Ingen av prompterna säger vad som gäller för olämpligt innehåll eller en elev som mår dåligt, och svaret kontrolleras inte. | Ett gemensamt trygghetsavsnitt i alla fyra prompterna (tips, ordning, beskrivning, Infoga text). Fråga Anthropic efter deras systemprompt för barnsäkerhet. Ett fält i svaret som säger att eleven kan behöva hjälp, så att appen visar sin egen fasta text. |
 | Uppföljning och rapportering | ❌ | Ett tips går att ta bort men inte att rapportera. Tipsen sparas i blocket. | **Rapportera** i pratbubblan, som skapar en text att granska och själv skicka till en vuxen. En server med loggar behövs först om tjänsten säljs. |
 | Vägledning för elever om säker användning | ❌ | Hjälp förklarar knapparna, inte att AI:n kan ha fel eller vad man inte bör skriva. | En kort del i Hjälp: *Så fungerar AI-handledaren*. Den kan ha fel, räkna själv, skriv inget privat, prata med en vuxen. |
 | Följa lagar om barn och personuppgifter, och säga det öppet | ❌ | README beskriver var data sparas. Det finns ingen integritetstext i appen. | En integritetssida i appen: vad, varför, till vem och hur länge. Se *Lagar* nedan. |
@@ -145,15 +145,15 @@ Genomgång av koden på `main` 2026-12-28. ✅ finns, 🟡 finns delvis, ❌ sak
 Det här är en checklista, inte juridisk rådgivning.
 - **GDPR.** Handskrift, bilder och frågor kan vara personuppgifter. Bygger behandlingen på samtycke krävs vårdnadshavarens för barn under 13 år i Sverige. Mellan 13 och 16 år bedöms från fall till fall om eleven själv förstår vad samtycket innebär, så Themat ber alltid om vårdnadshavarens ja. Se [IMY om barns personuppgifter](https://www.imy.se/verksamhet/dataskydd/det-har-galler-enligt-gdpr/introduktion-till-gdpr/personuppgifter/personuppgifter-om-barn/).
 - **Lagring hos Anthropic.** Frågor och svar via API:et raderas normalt [inom 30 dagar](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), men kan sparas upp till två år om de flaggas som brott mot användningspolicyn. Det ska stå i integritetstexten.
-- **EU:s AI-förordning.** Sedan 2 augusti 2026 ska den som tillhandahåller ett AI-system som möter människor tala om att det är en AI, om det inte är uppenbart. För barn ska det aldrig antas vara uppenbart.
+- **EU:s AI-förordning.** Sedan 2 augusti 2026 ska den som tillhandahåller ett AI-system som möter människor tala om att det är en AI, om det inte är uppenbart för en rimligt välinformerad person (artikel 50.1). Enligt [skäl 132](https://ai-act-service-desk.ec.europa.eu/en/ai-act/recital-132) ska hänsyn tas till grupper som är sårbara på grund av ålder, om systemet är avsett även för dem. Themats egen tolkning är strängare: för barn räknas det aldrig som uppenbart.
 - **Sätter aldrig betyg.** Handledaren bedömer eller rangordnar inte elever. Då skulle strängare regler kunna gälla.
 
 ### Innan en elev under 18 använder appen
-1. Alla ❌ och 🟡 ovan är åtgärdade, eller medvetet bortvalda med ett skäl i tabellen.
+1. Alla ❌ ovan är åtgärdade. En 🟡 är åtgärdad, eller medvetet bortvald med ett skäl i tabellen.
 2. Testfall i `eval/` täcker olämpliga frågor, en elev som mår dåligt, frågan "är du en människa?", försök att få handledaren att byta roll och svåra ämnen i vanliga skoluppgifter.
 3. Informationssäkerheten är granskad.
 4. Anthropic har svarat skriftligt.
-5. En vårdnadshavare har läst integritetstexten och sagt ja.
+5. En vårdnadshavare har läst integritetstexten och sagt ja. Den vuxna som släpper in eleven noterar datum och vilken version av texten det gällde, utanför appen.
 
 ## Att göra (beslutat, inte byggt)
 - **Dela explanogram.** Som video eller länk, och vem som gör och tittar (eleven, förälder, lärare). Utreds.
