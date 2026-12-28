@@ -53,3 +53,12 @@ test("K-TOOLBAR-01 / K-HELP-01: lugn verktygsrad på en rad, och Hjälp förklar
   await checkCalmToolbar(page);
   await checkHelpCoversAll(page);
 });
+
+test("A-HAND-01: Infoga text finns inte, eleven skriver själv", async ({ page }) => {
+  await page.goto(pathToFileURL(file).href);
+  await expect(page.getByTestId("page").first()).toBeVisible();
+  await menuItem(page, "Redigera explanogram");
+  const player = page.getByRole("region", { name: "Spela upp" });
+  await expect(player.getByRole("button", { name: "Berätta" })).toBeVisible();
+  await expect(player.getByRole("button", { name: "Infoga text" })).toHaveCount(0);
+});

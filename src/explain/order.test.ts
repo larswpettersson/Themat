@@ -1,7 +1,7 @@
 import { readExplainReply } from "./prompt";
 import { describe, expect, it } from "vitest";
 import type { Page, StrokeEl } from "../types";
-import { addToStep, currentStep, GAP_STEP_MS, GAP_STROKE_MS, hideSteps, regionsOf, resolve, schedule, showHidden, stepsAsRegions, stepsFromRegions, timeOrder, visiblePoints } from "./order";
+import { addToStep, currentStep, GAP_STEP_MS, GAP_STROKE_MS, hideSteps, insertAfter, keepPlaying, moveTime, pausedAt, regionsOf, resolve, schedule, showHidden, stepsAsRegions, stepsFromRegions, timeOrder, visiblePoints } from "./order";
 
 function s(id: string, x: number, y: number, t0: number, ms = 100): StrokeEl {
   const points: [number, number, number][] = [
@@ -118,5 +118,60 @@ describe("svar på Föreslå ordning i artefakten (A-EXPL-02)", () => {
   it("ett meddelande utan steg är ett svar, men inte något tomt eller trasigt", () => {
     expect(readExplainReply({ steps: [], message: "Det går inte." })).toEqual({ steps: [], message: "Det går inte." });
     for (const raw of [{ steps: [] }, {}, null, "text", { steps: "r1" }]) expect(readExplainReply(raw)).toBeNull();
+  });
+});
+
+describe("pausa och skriv (K-EXPL-04)", () => {
+  const [a, b, c, x, y] = [s("a", 100, 100, 0), s("b", 125, 100, 500), s("c", 100, 500, 50_000), s("x", 400, 100, 90_000), s("y", 430, 100, 91_000)];
+  const base = page([a, b, c]);
+  const line = (p: Page) => schedule(p, resolve(p));
+  const order = (p: Page) => resolve(p).map((st) => st.ids.join(""));
+  /** Pausa vid t och skriv dragen ett i taget, som appen gör. */
+  const write = (p: Page, t: number, ...els: StrokeEl[]) => {
+    for (const el of els) {
+      const tl = line(p);
+      const next = { ...p, elements: [...p.elements, el], explain: insertAfter(p, pausedAt(tl, t).after, el.id) };
+      t = moveTime(tl, t, line(next), { id: el.id });
+      p = next;
+    }
+    return { p, t };
+  };
+
+  it("mitt i ett steg, i början och i slutet, och flera drag behåller sin ordning", () => {
+    expect(order(write(base, 50, x, y).p)).toEqual(["axyb", "c"]);
+    expect(order(write(base, 0, x, y).p)).toEqual(["xyab", "c"]);
+    expect(order(write(base, line(base).total, x, y).p)).toEqual(["ab", "cxy"]);
+  });
+  it("i pausen före nästa steg hör det nya till steget som är klart", () => {
+    const tl = line(base);
+    expect(pausedAt(tl, tl.stepStarts[1])).toEqual({ after: "b", step: 0 });
+    expect(order(write(base, tl.stepStarts[1], x).p)).toEqual(["abx", "c"]);
+  });
+  it("på en tom sida", () => {
+    const { p, t } = write(page([]), 0, x, y);
+    expect(order(p)).toEqual(["xy"]);
+    expect(t).toBe(line(p).total);
+  });
+  it("tas det nya bort står man kvar efter draget före", () => {
+    const { p, t } = write(base, 50, x);
+    const undone = line(base);
+    expect(pausedAt(undone, moveTime(line(p), t, undone, null)).after).toBe("a");
+  });
+  it("ett valt steg ger tiden efter stegets sista drag", () => {
+    const tl = line(base);
+    expect(pausedAt(tl, moveTime(tl, 0, tl, { id: "a", step: true })).after).toBe("b");
+    expect(moveTime(tl, 0, tl, "end")).toBe(tl.total);
+  });
+  it("läggs något in medan det spelas är man kvar på samma ställe i samma drag", () => {
+    const tl = line(base);
+    const next = line({ ...base, elements: [...base.elements, x], explain: insertAfter(base, "a", "x") });
+    const t = tl.items[2].start + 30;
+    expect(keepPlaying(tl, t, next)).toBe(next.items.find((it) => it.stroke.id === "c")!.start + 30);
+    expect(keepPlaying(tl, 50, next)).toBe(50);
+    expect(keepPlaying(tl, tl.total, line(page([])))).toBe(0);
+  });
+  it("beskrivningarna hör kvar till sina drag", () => {
+    const told = { ...base, explain: { ...insertAfter(base, "c"), narration: [{ text: "Hej.", ids: ["a", "b"] }] } };
+    expect(write(told, 50, x).p.explain?.narration).toEqual([{ text: "Hej.", ids: ["a", "b"] }]);
   });
 });

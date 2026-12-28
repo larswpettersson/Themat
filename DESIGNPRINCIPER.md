@@ -50,7 +50,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 ## 7. Handledaren ger aldrig svaret
 - Den ställer sokratiska frågor och ger ledtrådar, en eller två korta anteckningar åt gången.
 - Elevens skrift, uppgiften och handledarens anteckningar hålls isär (`meta.author`), så att handledaren aldrig tar sina egna tips för elevens lösning.
-- **Text som AI:n skriver i handstil** är något annat än handledarens tips. Eleven skriver själv, så funktionen finns inte i lassot. Den hör hemma i explanogrammet, och bara i artefakten. Den räknas aldrig som elevens arbete.
+- **Text som AI:n skriver i handstil** är något annat än handledarens tips. Eleven skriver själv, så funktionen finns inte i lassot. Den heter **Infoga text** och finns i explanogrammet när det är pausat, bara i artefakten. Texten hamnar alltid där man pausade, och svaret avbryter aldrig den som har gått vidare. Den räknas aldrig som elevens arbete.
 - Text som AI:n skrivit är märkt i blocket (`meta.author: "ai"`), så att handledaren aldrig räknar den som elevens arbete, även om den ser ut som hennes skrift.
 - Texten byggs av elevens egna bokstäver. Bara tecken som saknas ritas av modellen. Saknas ett tecken helt skrivs ingenting: en text med luckor är värre än ingen.
 - Anteckningarna kan dämpas eller tas bort.
@@ -84,7 +84,9 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Ordningen är logisk, inte nödvändigtvis den skrivna. Handledaren föreslår, eleven putsar: flyttar, byter rubrik, tar bort steg eller skriver en kommentar. Ingenting behöver skrivas om.
 - Hennes egen handstil i rörelse, med korta jämna pauser i stället för de verkliga.
 - Ett steg som tas bort döljs bara i uppspelningen. Skriften på sidan rörs aldrig av ordningen.
-- Det som ritas med spelaren öppen hamnar i steget man står på.
+- **Pausa och skriv.** Pausad visar sidan allt, men det som inte är uppspelat är blekare. Det man skriver spelas upp precis där man pausade. Så kan en lärare eller klasskompis peka ut något i det eleven skrivit.
+- När det spelas tittar man, och när det är pausat kan man ändra. Verktygen för att ändra syns först då.
+- **Klar** i stället för ett kryss: allt sparas hela tiden, och inget går förlorat när man lämnar.
 - **Beskrivningen** är fraser som hör till dragen, inte till stegen. Den följer med när ordningen ändras och försvinner med det den beskriver.
 - Varje fras läses upp medan dess drag ritas, och nästa väntar tills både rösten och pennan är klara. Texten syns alltid som undertext, och rösten går att stänga av.
 - **Pennan följer rösten.** En fras läses i taget, och pennan går lite fortare eller lugnare så att de blir klara samtidigt. Appen lär sig hur fort rösten på enheten läser. Mellan stegen är pausen längre, så att man hinner titta.
@@ -110,7 +112,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 ## 14. En vy
 - Allt sker på sidan. Ett läge, som uppspelningen, lägger till en rad eller en panel men byter aldrig ut sidan.
 - Då fungerar pennan, suddet, lassot, zoomen och snabbmenyn likadant överallt, och handen behöver inte lära om.
-- Att börja skriva räcker för att lämna uppspelningen; inget läge måste stängas först.
+- Att börja skriva räcker för att pausa uppspelningen; inget läge måste stängas först.
 
 ## Att göra (beslutat, inte byggt)
 - **Dela explanogram.** Som video eller länk, och vem som gör och tittar (eleven, förälder, lärare). Utreds.

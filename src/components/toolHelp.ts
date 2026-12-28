@@ -30,6 +30,7 @@ import {
   Undo2,
   ZoomIn,
   Keyboard,
+  ListVideo,
   Mic,
   ScanSearch,
 } from "lucide-react";
@@ -118,7 +119,10 @@ export const TOOLS = {
     label: "Spela upp",
     icon: Play,
     tip: "Spela upp sidan som ett explanogram",
-    help: "Spelar upp sidan steg för steg, som en förklaring i din egen handstil. Det suddade kommer inte med. Sidan spelas där den ligger, och du kan när som helst ta pennan och rita vidare. Berätta går igenom en del i taget: skriv eller tala in vad som händer i det gula och tryck Nästa. Klar och lyssna spelar upp allt med röst. Föreslå ordning låter handledaren ordna stegen logiskt. I Ordningen flyttar du steg, byter rubrik, tar bort steg eller ber om ett nytt förslag.",
+    help:
+      "Spelar upp sidan steg för steg, som en förklaring i din egen handstil. Det suddade kommer inte med. Pausa för att lägga till något: det som inte är uppspelat än blir blekare, och det du skriver kommer in precis där du pausade. Sätter du pennan på sidan pausas det direkt. När det är pausat finns också Berätta, där du skriver eller säger vad som händer i en del i taget, Ordningen, där du flyttar steg, byter rubrik och tar bort steg, och Föreslå ordning, där handledaren ordnar stegen logiskt." +
+      (ARTEFACT ? " Med Infoga text skrivs det du ber om i sidans handstil: tryck på knappen och sedan på platsen." : "") +
+      " Klar stänger. Allt sparas hela tiden.",
   },
   help: { label: "Hjälp", icon: CircleHelp, tip: "Hjälp", help: "Visar den här rutan." },
   more: { label: "Mer", icon: Ellipsis, tip: "Mer", help: "Det som används mer sällan." },
@@ -126,6 +130,12 @@ export const TOOLS = {
 
 /** Det som ligger under Mer, i den ordning det visas. */
 export const MORE = {
+  explain: {
+    label: "Redigera explanogram",
+    icon: ListVideo,
+    tip: "Redigera explanogram",
+    help: "Öppnar uppspelningen pausad i slutet, med stegen bredvid. Dra i tidslinjen eller tryck på ett steg för att komma till rätt plats, och skriv.",
+  },
   newNotebook: { label: "Nytt block", icon: FilePlus, tip: "Nytt block", help: "Börja på ett nytt, tomt block." },
   rename: { label: "Byt namn", icon: PencilLine, tip: "Byt namn", help: "Byt namn på blocket." },
   delete: {
