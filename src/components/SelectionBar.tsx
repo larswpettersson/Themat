@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { placeBar, selectionBounds } from "../selection";
 import { canSpeak, listen, type Listening } from "../speech";
-import { usePlayer } from "../explain/player";
+import { isShowing, usePlayer } from "../explain/player";
+import { ARTEFACT } from "../platform";
 import { useStore } from "../store";
 import { PAGE_H, PAGE_W } from "../types";
 import { viewRect, zoomToBox } from "../zoom";
@@ -30,29 +31,22 @@ function BarButton({ t, onClick, disabled, active }: { t: ToolHelp; onClick: () 
  */
 export function SelectionBar() {
   const seq = useStore((s) => s.selection?.seq);
+  const point = useStore((s) => !!s.selection?.point);
   // Ny inringning: ny rad, med tom fråga.
-  return seq === undefined ? null : <Bar key={seq} />;
+  return seq === undefined ? null : ARTEFACT && point ? <InsertText key={seq} /> : <Bar key={seq} />;
 }
 
-function Bar() {
+/** Placerar raden vid det markerade och flyttar med den när sidan scrollas eller zoomas. */
+function usePlaced() {
   const selection = useStore((s) => s.selection);
   const elements = useStore((s) => (s.selection ? s.notebook?.pages[s.selection.pageIndex]?.elements : undefined));
   // Zoomen flyttar markeringen på skärmen: rita om raden då.
   useStore((s) => s.zoom);
   // Ordningen tar plats på skärmen när den öppnas.
   usePlayer((p) => p.panel);
-  const thinking = useStore((s) => s.tutor.kind === "thinking");
   const ref = useRef<HTMLDivElement>(null);
-  const [asking, setAsking] = useState(false);
-  const [question, setQuestion] = useState("");
-  const [speechError, setSpeechError] = useState<string | null>(null);
-  const listening = useRef<Listening | null>(null);
-  const [isListening, setIsListening] = useState(false);
   const [, setTick] = useState(0);
-
   const box = selection && elements ? selectionBounds(elements, selection) : null;
-
-  useEffect(() => () => listening.current?.stop(), []);
 
   // Följ med när sidan scrollas eller fönstret ändrar storlek.
   useEffect(() => {
@@ -85,8 +79,71 @@ function Bar() {
     el.style.top = `${Math.round(top)}px`;
   });
 
+  return { selection, elements, box, ref };
+}
+
+/** Text i sidans handstil, på platsen man tryckte på. Finns bara i artefakten, när explanogrammet är pausat. */
+function InsertText() {
+  const { selection, ref } = usePlaced();
+  const thinking = useStore((s) => s.tutor.kind === "thinking");
+  const [text, setText] = useState("");
+  if (!selection?.point) return null;
+  const { pageIndex, areas, ids, point } = selection;
+  const s = useStore.getState();
+  const send = () => {
+    if (text.trim() && !thinking) void s.writeOnPage({ pageIndex, areas, ids, point }, text);
+  };
+  return (
+    <div ref={ref} className="selbar no-print" role="dialog" aria-label="Infoga text" onPointerDown={(e) => e.stopPropagation()}>
+      <form
+        className="selbar-ask"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+      >
+        <textarea
+          aria-label="Vad ska stå här?"
+          placeholder="Vad ska stå här? T.ex. x = 4, eller: lös ekvationen"
+          rows={2}
+          autoFocus
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              send();
+            }
+            if (e.key === "Escape") s.clearSelection();
+          }}
+        />
+        <div className="selbar-actions">
+          <button type="button" onClick={() => s.clearSelection()}>
+            Avbryt
+          </button>
+          <button type="submit" className="primary" disabled={thinking || !text.trim()}>
+            Infoga
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function Bar() {
+  const { selection, elements, box, ref } = usePlaced();
+  const thinking = useStore((s) => s.tutor.kind === "thinking");
+  const [asking, setAsking] = useState(false);
+  const [question, setQuestion] = useState("");
+  const [speechError, setSpeechError] = useState<string | null>(null);
+  const listening = useRef<Listening | null>(null);
+  const [isListening, setIsListening] = useState(false);
+
+  useEffect(() => () => listening.current?.stop(), []);
+
   // Under uppspelningen visas sidan som den växer fram, utan markering.
-  const showing = usePlayer((p) => p.showing);
+  const showing = usePlayer(isShowing);
   if (!selection || !box || showing) return null;
   const s = useStore.getState;
   const lasso = { pageIndex: selection.pageIndex, areas: selection.areas, ids: selection.ids };

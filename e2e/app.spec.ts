@@ -1875,42 +1875,105 @@ test("K-EXPL-03: steg som tas bort döljs bara i uppspelningen och går att visa
   await expectPlayback(page, ids);
 });
 
-test("K-EXPL-04: uppspelningen sker på sidan, och pennan pausar den och ritar vidare i steget", async ({ page }) => {
-  await draw(page, [100, 100], [300, 100]);
+test("K-EXPL-04: pausad visas resten blekare, och det man skriver spelas upp precis där man pausade", async ({ page }) => {
+  // Två drag i samma steg, och ett tredje långt ned.
+  await draw(page, [100, 100], [200, 100]);
+  await draw(page, [220, 100], [320, 100]);
   await draw(page, [100, 500], [300, 500]);
+  const strokes = page.locator('path[data-author="student"]');
+  const faded = page.locator("path.unplayed");
+  const ids = () => strokes.evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")!));
   await page.getByRole("button", { name: "Spela upp" }).click();
   const player = page.getByRole("region", { name: "Spela upp" });
-  await player.getByRole("slider", { name: "Tidslinje" }).fill("0");
-  await expect(page.getByTestId("explain-page")).toHaveCount(1);
-  // Första steget: allt är inte ritat än.
-  await expect(page.getByTestId("explain-page").locator("path")).toHaveCount(1);
+  const time = player.getByRole("slider", { name: "Tidslinje" });
+
+  // I början: allt finns kvar, men blekare. Verktygen syns bara när det är pausat.
+  await time.fill("0");
+  await expect(page.getByTestId("explain-page")).toHaveCount(0);
+  await expect(strokes).toHaveCount(3);
+  await expect(faded).toHaveCount(3);
+  for (const name of ["Berätta", "Ordningen", "Föreslå ordning", "Klar"]) await expect(player.getByRole("button", { name })).toBeVisible();
+  await expect(player.getByRole("button", { name: "Infoga text" })).toHaveCount(0);
 
   // Knapparnas tips syns ovanför raden, inne på skärmen.
   await player.getByRole("button", { name: "Hastighet" }).hover();
   const tip = await boxOf(page.getByRole("tooltip"));
   expect(tip.y + tip.height).toBeLessThanOrEqual(page.viewportSize()!.height);
 
-  // Snabbmenyn fungerar som vanligt. Blå penna: hela sidan visas och går att rita på.
+  // Efter det första draget, mitt i steget.
+  await time.fill("20");
+  await expect(faded).toHaveCount(2);
+  await expect(player.getByTestId("explain-where")).toHaveText("Pausad i steg 1 av 2. Det du skriver läggs in här.");
+
+  // Snabbmenyn fungerar som vanligt, och två nya drag behåller sin ordning.
   const box = await boxOf(page.getByTestId("page").first());
   await page.mouse.click(box.x + 400, box.y + 300, { button: "right" });
   await page.getByRole("menu", { name: "Snabbmeny" }).getByRole("menuitem", { name: "Penna Blå" }).click();
-  const strokes = page.locator('path[data-author="student"]');
-  await expect(strokes).toHaveCount(2);
-  await draw(page, [350, 100], [500, 100]);
-  await expect(strokes).toHaveCount(3);
-  await expect(player).toBeVisible();
+  await draw(page, [350, 100], [450, 100]);
+  await draw(page, [470, 100], [570, 100]);
+  await expect(strokes).toHaveCount(5);
+  await expect(faded).toHaveCount(2);
+  const [a, b, c, x, y] = await ids();
 
-  // Det nya draget spelas i steget man stod på (det första), före det andra steget.
-  const ids = await strokes.evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")!));
-  await player.getByRole("slider", { name: "Tidslinje" }).fill("0");
-  await player.getByRole("button", { name: "Spela", exact: true }).click();
-  await expectPlayback(page, [ids[0], ids[2], ids[1]]);
+  // Ångra och gör om: man står kvar på rätt plats.
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(strokes).toHaveCount(4);
+  await expect(faded).toHaveCount(2);
+  await page.getByRole("button", { name: "Gör om" }).click();
+  await expect(strokes).toHaveCount(5);
 
-  // Att börja skriva direkt på sidan pausar också.
+  await time.fill("0");
   await player.getByRole("button", { name: "Spela", exact: true }).click();
+  await expectPlayback(page, [a, x, y, b, c]);
+  await expect(player.getByTestId("explain-where")).toHaveText("I slutet. Det du skriver läggs in sist.");
+
+  // Att börja skriva direkt på sidan pausar, och strecket infogas där.
+  await time.fill("0");
+  await player.getByRole("button", { name: "Spela", exact: true }).click();
+  await expect(page.getByTestId("explain-page")).toHaveCount(1);
+  await expect(player.getByRole("button", { name: "Berätta" })).toHaveCount(0);
+  await expect(page.getByTestId("explain-page").locator("path")).not.toHaveCount(0);
   await draw(page, [350, 300], [500, 300]);
   await expect(page.getByTestId("explain-page")).toHaveCount(0);
-  await expect(strokes).toHaveCount(4);
+  await expect(strokes).toHaveCount(6);
+  const all = await ids();
+  await time.fill("0");
+  await player.getByRole("button", { name: "Spela", exact: true }).click();
+  await expect(player.getByRole("button", { name: "Pausa" })).toHaveCount(0, { timeout: 15_000 });
+  const order = await page.getByTestId("explain-page").locator("path[data-id]").evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")));
+  expect(order).toHaveLength(6);
+  expect(order.at(-1)).toBe(c);
+  expect(order.indexOf(all[5])).toBeGreaterThan(0);
+
+  await player.getByRole("button", { name: "Klar" }).click();
+  await expect(player).toHaveCount(0);
+  await expect(faded).toHaveCount(0);
+});
+
+test("K-EXPL-16: Redigera explanogram öppnar pausat i slutet, och ett steg i ordningen visar var man är", async ({ page }) => {
+  await draw(page, [100, 100], [300, 100]);
+  await draw(page, [100, 500], [300, 500]);
+  await menuItem(page, "Redigera explanogram");
+  const player = page.getByRole("region", { name: "Spela upp" });
+  const panel = page.getByRole("complementary", { name: "Ordningen" });
+  const strokes = page.locator('path[data-author="student"]');
+  const faded = page.locator("path.unplayed");
+  await expect(panel.getByTestId("explain-step")).toHaveCount(2);
+  await expect(player.getByRole("button", { name: "Spela", exact: true })).toBeVisible();
+  await expect(player.getByTestId("explain-where")).toHaveText("I slutet. Det du skriver läggs in sist.");
+  await expect(faded).toHaveCount(0);
+
+  // Steg 1: det andra steget blir blekare, och det nya hamnar sist i det första.
+  await panel.getByRole("button", { name: "Steg 1", exact: true }).click();
+  await expect(faded).toHaveCount(1);
+  await expect(player.getByTestId("explain-where")).toContainText("Pausad i steg 1 av 2.");
+  await page.getByRole("button", { name: "Penna", exact: true }).click();
+  await draw(page, [350, 100], [400, 100]);
+  await expect(faded).toHaveCount(1);
+  const [a, b, x] = await strokes.evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")!));
+  await player.getByRole("slider", { name: "Tidslinje" }).fill("0");
+  await player.getByRole("button", { name: "Spela", exact: true }).click();
+  await expectPlayback(page, [a, x, b]);
   await page.keyboard.press("Escape");
   await expect(player).toHaveCount(0);
 });

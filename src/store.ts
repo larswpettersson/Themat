@@ -13,7 +13,7 @@ import { areaAround, boxArea, CARET_H, frameOf, strokesIn, tidyArea } from "./se
 import { activePhrases, describe, sentences } from "./explain/narration";
 import type { DescribeOptions } from "./explain/describePrompt";
 import { usePlayer } from "./explain/player";
-import { addToStep, currentStep, hideSteps, resolve, schedule, showHidden } from "./explain/order";
+import { addToStep, insertAfter, pausedAt, currentStep, hideSteps, resolve, schedule, showHidden } from "./explain/order";
 import { layoutNotes } from "./tutor/layout";
 import { speakInClick } from "./explain/speaker";
 import { paceOf } from "./explain/pace";
@@ -242,6 +242,8 @@ interface State {
   setSettingsOpen(open: boolean): void;
   setHelpOpen(open: boolean): void;
   openExplain(pageIndex?: number): void;
+  /** Öppna explanogrammet pausat, för att ändra det. */
+  editExplain(): void;
   closeExplain(): void;
   /** Spara explanogrammets ordning för en sida (går att ångra). */
   /** undefined: tillbaka till skrivordningen. */
@@ -674,14 +676,16 @@ export const useStore = create<State>()((set, get) => ({
     if (time?.times?.length === points.length) stroke.times = time.times;
     get().checkpoint();
     const nb = mapPage(notebook, pageIndex, (els) => [...els, stroke]);
-    // Med spelaren öppen hamnar det nya i steget man står på.
+    // Med spelaren öppen hamnar det nya precis där man pausade, eller i delen man berättar om.
     const player = usePlayer.getState();
     if (player.page === pageIndex) {
-      const page = nb.pages[pageIndex];
       const old = notebook.pages[pageIndex];
-      page.explain = addToStep(old, currentStep(player, resolve(old)), stroke.id);
+      nb.pages[pageIndex].explain = player.parts
+        ? addToStep(old, currentStep(player, resolve(old)), stroke.id)
+        : insertAfter(old, pausedAt(player.tl, player.t).after, stroke.id);
     }
     set({ notebook: nb });
+    if (player.page === pageIndex && !player.parts) usePlayer.setState({ land: { id: stroke.id } });
     return stroke.id;
   },
 
@@ -820,6 +824,12 @@ export const useStore = create<State>()((set, get) => ({
     const page = nb.pages[i];
     const phrases = activePhrases(page);
     if (phrases.length && usePlayer.getState().voice) speakInClick(schedule(page, resolve(page), phrases, paceOf()), 0);
+  },
+  editExplain: () => {
+    const nb = get().notebook;
+    if (!nb) return;
+    set({ pie: null, selection: null, selectedId: null });
+    usePlayer.getState().openPaused(Math.min(get().activePage, nb.pages.length - 1));
   },
   closeExplain: () => usePlayer.getState().close(),
   setExplain(pageIndex, explain) {
@@ -1021,13 +1031,15 @@ export const useStore = create<State>()((set, get) => ({
 
   async writeOnPage(lasso, instruction) {
     const { notebook, settings, tutor } = get();
-    if (!notebook || tutor.kind === "thinking" || !instruction.trim()) return;
+    // Eleven skriver själv: text i handstil finns bara i artefakten.
+    if (!ARTEFACT || !notebook || tutor.kind === "thinking" || !instruction.trim()) return;
     get().doneWithLasso();
-    if (!ARTEFACT && !settings.apiKey) {
-      set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
-      return;
-    }
     const { pageIndex } = lasso;
+    const now = () => {
+      const p = usePlayer.getState();
+      return pausedAt(p.tl, p.t).after;
+    };
+    const after = now();
     const pageId = notebook.pages[pageIndex]?.id;
     set({ tutor: { kind: "thinking", doing: "write" }, lasso });
     let mod: typeof import("./tutor/client");
@@ -1100,11 +1112,14 @@ export const useStore = create<State>()((set, get) => ({
       const ids = strokes.map((s) => s.id);
       get().checkpoint();
       const next = mapPage(nb, i, (els) => [...els, ...strokes]);
-      const player = usePlayer.getState();
-      if (player.page === i) next.pages[i].explain = addToStep(page, currentStep(player, resolve(page)), ...ids);
+      const open = usePlayer.getState().page === i;
+      // Där man stod när man bad om texten, även om man har skrivit eller spelat vidare sedan dess.
+      const strokeIds = new Set(page.elements.map((e) => e.id));
+      if (open) next.pages[i].explain = insertAfter(page, after !== null && strokeIds.has(after) ? after : now(), ...ids);
       set({ notebook: next, lasso: null, tutor: { kind: "idle" } });
       // Markerad direkt: går att dra till rätt plats eller radera.
       usePlayer.getState().edit();
+      if (open) usePlayer.setState({ land: { id: ids[ids.length - 1] } });
       get().selectIds(i, ids, true);
     } catch (e) {
       console.error(e);

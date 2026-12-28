@@ -493,6 +493,78 @@ test.describe("med Claude", () => {
     await expect(box.getByRole("button", { name: "Tala in" })).toHaveCount(0);
   });
 
+  test("A-HAND-01: Infoga text skriver i handstil där man pausade, med Opus och även lösningar", async ({ page }) => {
+    await draw(page, [100, 120], [120, 150]);
+    await draw(page, [100, 500], [300, 500]);
+    await page.getByRole("button", { name: "Spela upp" }).click();
+    const player = page.getByRole("region", { name: "Spela upp" });
+    await player.getByRole("slider", { name: "Tidslinje" }).fill("20");
+    const insert = player.getByRole("button", { name: "Infoga text" });
+    const box = (await page.getByTestId("page").first().boundingBox())!;
+    const dialog = page.getByRole("dialog", { name: "Infoga text" });
+
+    // Esc ångrar valet av plats, och spelaren är kvar.
+    await insert.click();
+    await expect(player.getByTestId("explain-where")).toHaveText("Tryck på sidan där texten ska stå.");
+    await page.keyboard.press("Escape");
+    await expect(insert).toHaveAttribute("aria-pressed", "false");
+    await expect(player).toBeVisible();
+
+    await insert.click();
+    await page.mouse.click(box.x + 300, box.y + 250);
+    await dialog.getByRole("textbox").fill("Lös ekvationen");
+    await dialog.getByRole("button", { name: "Infoga" }).click();
+    const made = page.locator('path[data-id][data-author="ai"]');
+    await expect(made).toHaveCount(3);
+    // Trycket ritade inget, och texten står där man tryckte.
+    await expect(page.locator('path[data-author="student"]')).toHaveCount(2);
+    const at = (await made.first().boundingBox())!;
+    expect(Math.abs(at.x - box.x - 300)).toBeLessThan(40);
+    // Bara det som kommer efter pausen är blekt.
+    await expect(page.locator("path.unplayed")).toHaveCount(1);
+
+    const [call] = await page.evaluate(() => window.__mock.sample);
+    expect(call.opts.model).toContain("opus");
+    expect(call.opts.modelTier).toBe("complex");
+    expect(call.prompt).toContain("även lösningar");
+    expect(call.prompt).toContain("Lös ekvationen");
+
+    const ids = await page.locator("path[data-id]").evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")));
+    await player.getByRole("slider", { name: "Tidslinje" }).fill("0");
+    await player.getByRole("button", { name: "Spela", exact: true }).click();
+    await expect(player).toHaveAttribute("data-ended", "true", { timeout: 15_000 });
+    const played = await page.getByTestId("explain-page").locator("path[data-id]").evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")));
+    expect(played).toEqual([ids[0], ids[2], ids[3], ids[4], ids[1]]);
+  });
+
+  test("A-HAND-02: Infoga text fungerar på en tom sida", async ({ page }) => {
+    await menuItem(page, "Redigera explanogram");
+    const player = page.getByRole("region", { name: "Spela upp" });
+    await player.getByRole("button", { name: "Infoga text" }).click();
+    const box = (await page.getByTestId("page").first().boundingBox())!;
+    await page.mouse.click(box.x + 150, box.y + 200);
+    const dialog = page.getByRole("dialog", { name: "Infoga text" });
+    await dialog.getByRole("textbox").fill("x = 2");
+    await dialog.getByRole("textbox").press("Enter");
+    await expect(page.locator('path[data-id][data-author="ai"]')).toHaveCount(3);
+    await expect(player.getByTestId("explain-where")).toHaveText("I slutet. Det du skriver läggs in sist.");
+  });
+
+  test("K-EXPL-17: alla knappar får plats i raden när det är pausat, på dator, iPad och telefon", async ({ page }) => {
+    await draw(page, [60, 120], [160, 130]);
+    await menuItem(page, "Redigera explanogram");
+    const player = page.getByRole("region", { name: "Spela upp" });
+    for (const [width, height, rows] of [[1366, 768, 1], [1180, 820, 1], [1024, 768, 2], [820, 1180, 2], [768, 1024, 2], [390, 844, 3]] as const) {
+      await page.setViewportSize({ width, height });
+      const outside = await player.locator("button, small").evaluateAll((els, w) => els.filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width === 0 || r.left < 0 || r.right > w || r.bottom > innerHeight;
+      }).length, width);
+      expect(outside, `${width} px`).toBe(0);
+      expect((await player.boundingBox())!.height, `${width} px`).toBeLessThan(30 + rows * 42);
+    }
+  });
+
   test("A-DRIVE-01: blocket sparas som en fil i Drive, ersätts och läses in igen", async ({ page }) => {
     test.setTimeout(120_000);
     await draw(page, [100, 120], [300, 130]);

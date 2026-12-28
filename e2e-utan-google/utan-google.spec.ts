@@ -157,6 +157,7 @@ test("K-EXPL-08: på pekskärm visas att tangentbordets mikrofon ska användas",
   await page.goto("/");
   await expect(page.getByTestId("page")).toHaveCount(1);
   // En del högst upp och en långt ned på sidan.
+  await expect(page.getByTestId("page")).toBeVisible();
   const box = (await page.getByTestId("page").boundingBox())!;
   for (const y of [30, 480]) {
     await page.mouse.move(box.x + 40, box.y + y);

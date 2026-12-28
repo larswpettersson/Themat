@@ -364,6 +364,8 @@ export function Toolbar() {
             />
             <MenuItem t={MORE.delete} close={close} onClick={deleteNotebook} />
             <hr />
+            <MenuItem t={MORE.explain} close={close} onClick={s.editExplain} />
+            <hr />
             {!ARTEFACT && <MenuItem t={MORE.save} close={close} onClick={() => s.setSaveOpen(true)} />}
             {!ARTEFACT && <MenuItem t={MORE.open} close={close} onClick={() => nbInput.current?.click()} />}
             {!ARTEFACT && GOOGLE && s.settings.googleClientId && (

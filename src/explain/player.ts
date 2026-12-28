@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { ExplainStep } from "../types";
-import type { Timeline } from "./order";
+import type { Land, Timeline } from "./order";
 
 /*
  * Uppspelningens läge. Egen liten store: tiden ändras vid varje bildruta, och
@@ -12,8 +12,12 @@ interface PlayerState {
   tl: Timeline;
   t: number;
   playing: boolean;
-  /** true: sidan visas som vid tiden t. false: hela sidan visas och går att rita på. */
+  /** Pausen kom från uppspelningen eller tidslinjen, och inget har ändrats sedan dess. Se isShowing. */
   showing: boolean;
+  /** Hit flyttas tiden när tidslinjen har räknats om. */
+  land: Land | null;
+  /** Nästa tryck på sidan väljer var text ska infogas. */
+  placing: boolean;
   speed: number;
   /** Ordningen visas vid sidan om. */
   panel: boolean;
@@ -29,12 +33,14 @@ interface PlayerState {
   /** Räknas upp när samma fras ska läsas en gång till. */
   attempt: number;
   open(page: number): void;
+  /** Öppna pausad i slutet, med ordningen vid sidan om. */
+  openPaused(page: number): void;
   close(): void;
   play(from?: number): void;
   pause(): void;
   /** Rita en del och stanna sedan. */
   playPart(i: number): void;
-  /** Pausa och visa hela sidan, så att det går att rita, sudda och markera. */
+  /** Pausa, så att det går att rita, sudda och markera. Tiden står kvar. */
   edit(): void;
   seek(t: number): void;
   select(id: string | null): void;
@@ -53,6 +59,8 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
   t: 0,
   playing: false,
   showing: false,
+  land: null,
+  placing: false,
   speed: 1,
   panel: false,
   selected: null,
@@ -61,17 +69,24 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
   voice: true,
   voiceFailed: false,
   attempt: 0,
-  open: (page) => set({ page, t: 0, playing: true, showing: true, panel: false, selected: null, speed: 1, voiceFailed: false, tl: EMPTY_TIMELINE }),
-  close: () => set({ page: null, parts: null, playing: false, showing: false, selected: null, tl: EMPTY_TIMELINE }),
-  play: (from) => set((s) => ({ t: from ?? s.t, playing: true, showing: true, selected: null })),
+  open: (page) =>
+    set({ page, t: 0, playing: true, showing: true, land: null, placing: false, panel: false, selected: null, speed: 1, voiceFailed: false, tl: EMPTY_TIMELINE }),
+  openPaused: (page) => {
+    get().open(page);
+    // På en telefon täcker ordningen nästan hela sidan.
+    set({ playing: false, showing: false, land: "end", panel: window.innerWidth > 600 });
+  },
+  close: () => set({ page: null, parts: null, playing: false, showing: false, land: null, placing: false, selected: null, tl: EMPTY_TIMELINE }),
+  play: (from) => set((s) => ({ t: from ?? s.t, playing: true, showing: true, land: null, placing: false, selected: null })),
   playPart: (part) => set((s) => ({ part, t: s.tl.stepStarts[part] ?? 0, playing: true, showing: true })),
   pause: () => set({ playing: false }),
   edit: () => {
-    if (get().showing) set({ playing: false, showing: false });
+    if (get().showing || get().placing) set({ playing: false, showing: false, placing: false });
   },
-  seek: (t) => set({ t, playing: false, showing: true, selected: null }),
-  select: (selected) => set({ selected, playing: false, showing: false }),
-  review: (selected) => set({ selected, panel: true, playing: false, showing: false }),
+  seek: (t) => set({ t, playing: false, showing: true, land: null, selected: null }),
+  // Sist i steget: det som skrivs hamnar efter det som redan finns där.
+  select: (selected) => set({ selected, playing: false, showing: false, land: selected === null ? null : { id: selected, step: true } }),
+  review: (selected) => set({ selected, panel: true, playing: false, showing: false, land: { id: selected, step: true } }),
 }));
 
 /** Hit spelas det: till slutet, eller till slutet av delen som spelas in. */
@@ -79,3 +94,11 @@ export function playUntil(s: Pick<PlayerState, "tl" | "parts" | "part">): number
   const next = s.parts ? s.tl.stepStarts[s.part + 1] : undefined;
   return next === undefined ? s.tl.total : next - 1;
 }
+
+type At = Pick<PlayerState, "page" | "tl" | "t" | "playing" | "showing" | "parts">;
+
+/** Sidan visas som vid tiden t: medan den spelas, i slutet och medan man berättar. */
+export const isShowing = (s: At): boolean => s.showing && (s.playing || s.parts !== null || s.t >= s.tl.total);
+
+/** Pausad mitt i: hela sidan visas, men det som inte är uppspelat är blekare. */
+export const isPaused = (s: At): boolean => s.page !== null && s.parts === null && !s.playing && !isShowing(s);

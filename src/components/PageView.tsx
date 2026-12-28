@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Volume2, X } from "lucide-react";
 import { markupPath } from "../hints/markup";
 import { canNarrate, onVoiceChange, say } from "../voice";
@@ -8,7 +8,7 @@ import { CORNERS, cornerOf, resizeBox, scalableBox, type Corner } from "../resiz
 import { unionBox } from "../geometry";
 import { strokePath } from "../ink";
 import { cueAt, visiblePoints } from "../explain/order";
-import { usePlayer } from "../explain/player";
+import { isPaused, isShowing, usePlayer } from "../explain/player";
 import { useStore } from "../store";
 import {
   clampCenter,
@@ -48,8 +48,9 @@ import {
 const ERASER_RADIUS = 10;
 
 /** Elevens färdiga drag. Memoiserad så att den inte ritas om vid varje pennrörelse. */
-const StrokeLayer = memo(function StrokeLayer({ elements, picked }: { elements: El[]; picked?: string[] }) {
+const StrokeLayer = memo(function StrokeLayer({ elements, picked, played }: { elements: El[]; picked?: string[]; played: Set<string> | null }) {
   const chosen = new Set(picked);
+  const look = (id: string) => [chosen.has(id) && "picked", played && !played.has(id) && "unplayed"].filter(Boolean).join(" ") || undefined;
   return (
     <g>
       {elements
@@ -61,7 +62,7 @@ const StrokeLayer = memo(function StrokeLayer({ elements, picked }: { elements: 
             fill={s.color}
             data-author={s.meta.author}
             data-id={s.id}
-            className={chosen.has(s.id) ? "picked" : undefined}
+            className={look(s.id)}
           />
         ))}
     </g>
@@ -433,7 +434,12 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const lassoPoints = useRef<[number, number][]>([]);
   const selection = useStore((s) => (s.selection?.pageIndex === index ? s.selection : null));
   /** Sidan spelas upp just nu: då visas den som vid den tidpunkten. */
-  const showing = usePlayer((s) => s.showing && s.page === index);
+  const showing = usePlayer((s) => s.page === index && isShowing(s));
+  // Pausad: det som inte är uppspelat är blekare. Antalet ändras bara när ett drag passeras.
+  const pausedTl = usePlayer((s) => (s.page === index && isPaused(s) ? s.tl : null));
+  const passed = usePlayer((s) => (s.page === index && isPaused(s) ? s.tl.items.filter((it) => it.start < s.t).length : 0));
+  const played = useMemo(() => (pausedTl ? new Set(pausedTl.items.slice(0, passed).map((it) => it.stroke.id)) : null), [pausedTl, passed]);
+  const placing = usePlayer((s) => s.placing && s.page === index);
   // Delen man berättar om, även när hela sidan visas för att rita.
   const telling = usePlayer((s) => (s.page === index ? s.parts?.[s.part]?.ids : undefined));
   const moveDrag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
@@ -665,6 +671,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
 
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const s = useStore.getState();
+    // Platsen för text väljs med klicket (onClick). Fingret får ändå scrolla när pennan används.
+    if (placing && !(e.pointerType === "touch" && s.penSeen)) return;
     if (rulerDown(e)) return;
     if (tool === "pan") return;
     if (hintDown(e)) return;
@@ -960,7 +968,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     <div className="page-wrap">
       <svg
         ref={svgRef}
-        className={`page tool-${tool}${canGrab && tool === "lassoSelect" ? " can-grab" : ""}`}
+        className={`page tool-${tool}${canGrab && tool === "lassoSelect" ? " can-grab" : ""}${placing ? " placing" : ""}`}
+        onClick={placing ? (e) => useStore.getState().selectPoint(index, ...toPage(e)) : undefined}
         data-testid="page"
         data-page-index={index}
         viewBox={`0 0 ${PAGE_W} ${PAGE_H}`}
@@ -993,7 +1002,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
           <HintBubble key={`bubble-${h.id}`} hint={h} dimAll={hintsDimmed} loose={isLoose(h, elements)} />
         ))}
         {telling && <About strokes={elements} ids={telling} />}
-        {showing ? <PlaybackLayer /> : <StrokeLayer elements={elements} picked={selection?.ids} />}
+        {showing ? <PlaybackLayer /> : <StrokeLayer elements={elements} picked={selection?.ids} played={played} />}
         {hints.map((h) => (
           <HintView key={h.id} hint={h} dimAll={hintsDimmed} loose={isLoose(h, elements)} interactive={tool === "select"} />
         ))}
