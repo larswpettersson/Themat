@@ -217,7 +217,16 @@ npm run eval         # pedagogisk utvärdering mot riktiga Claude, se nedan
 ```
 
 ### Granskning med en annan LLM
-I Claude Code sammanställer `/granskningsprompt 5` en färdig prompt för att granska PR #5: vad som är ogranskat, vad som är viktigast att kontrollera och hur svaret ska se ut. Kopiera den till en LLM som är kopplad till granskarkontot. Utan nummer görs en prompt för varje öppen PR. Skillen finns i `.claude/skills/granskningsprompt/` och skriver inget på GitHub.
+Skillen `granskningsprompt` sammanställer en färdig prompt för att granska en PR. Du kopierar den till en annan LLM, som är kopplad till granskarkontot på GitHub.
+
+1. Öppna repot i Claude Code och skriv `/granskningsprompt 5` för PR #5, eller `/granskningsprompt` för alla öppna PR:er.
+2. Kopiera prompten ur rutan och klistra in den i en ny konversation i den andra LLM:en. Är det flera prompter: kör dem i den ordning som står ovanför.
+3. Granskaren lämnar sin granskning på PR:en, eller svarar i chatten om den inte kan skriva på GitHub.
+
+Prompten säger vad som är ogranskat, vad ändringen ska göra, vad som är viktigast att kontrollera, hur testerna körs och hur svaret ska se ut. Granskaren får inte merga, pusha eller ändra något. Skillen läser bara från GitHub och kör aldrig prompten själv.
+
+- [SKILL.md](.claude/skills/granskningsprompt/SKILL.md): hur uppgifterna hämtas och vilka regler som gäller.
+- [mall.md](.claude/skills/granskningsprompt/mall.md): promptens mall. Den går också att fylla i för hand, utan Claude Code.
 
 ### Pedagogisk utvärdering (`npm run eval`)
 

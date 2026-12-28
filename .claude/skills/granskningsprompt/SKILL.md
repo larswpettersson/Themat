@@ -62,4 +62,4 @@ Skriv på svenska, i den här ordningen:
 1. En rad om vilken ordning prompterna ska köras i, om de är flera. Kör dem i var sin ny konversation.
 2. Varje prompt i ett eget kodblock, med rubriken `PR #N: titel` ovanför. Använd fyra backticks runt blocket, eftersom prompten själv innehåller kodblock.
 
-Inget mer, utom om något saknas eller är osäkert. Säg det då kort.
+Skriv hela prompten i svaret, inte bara en fil eller länk. Inget mer, utom om något saknas eller är osäkert. Säg det då kort.
