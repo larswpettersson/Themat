@@ -283,6 +283,7 @@ inte med webbappens block. Ingen kod som når Google finns med i bygget.
 ## Artefaktversionen (inuti Claude)
 
 Mappen [`claude-artefact/`](claude-artefact/README.md) bygger samma app som en
-Claude-artefakt: handledaren körs på elevens Claude-konto (ingen API-nyckel),
+Claude-artefakt: AI-handledaren körs på Claude-kontot hos den som använder artefakten (ingen API-nyckel),
+och eftersom kontot kräver 18 år är den till för vuxna handledare, inte för elever,
 blocken sparas i kontot och Google Drive nås via Claudes Drive-koppling.
 Fungerar i Claude-appen på t.ex. en iPad.
