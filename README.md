@@ -216,6 +216,9 @@ npm run test:e2e     # end-to-end i Chromium (Playwright); Claude mockas, ingen 
 npm run eval         # pedagogisk utvärdering mot riktiga Claude, se nedan
 ```
 
+### Granskning med en annan LLM
+I Claude Code sammanställer `/granskningsprompt 5` en färdig prompt för att granska PR #5: vad som är ogranskat, vad som är viktigast att kontrollera och hur svaret ska se ut. Kopiera den till en LLM som är kopplad till granskarkontot. Utan nummer görs en prompt för varje öppen PR. Skillen finns i `.claude/skills/granskningsprompt/` och skriver inget på GitHub.
+
 ### Pedagogisk utvärdering (`npm run eval`)
 
 Fotografera eller skriv ut riktiga uträkningar och lägg dem i `eval/cases/`, en bild och en JSON-fil per fall:
