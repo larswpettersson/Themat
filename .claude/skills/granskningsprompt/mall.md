@@ -40,6 +40,7 @@ Läs hela filerna runt ändringen, inte bara diffen. Kan du köra kod:
 
 ```bash
 git clone https://github.com/larswpettersson/Themat && cd Themat
+git fetch origin pull/{{N}}/head   # behövs när PR:en kommer från en fork
 git checkout {{head-sha}}
 npm ci
 npm run typecheck && npm run lint && npm test
