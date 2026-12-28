@@ -67,7 +67,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Allt ska gå med penna och fingrar, och allt ska gå med mus och tangentbord.
 
 ## 10. Integritet
-- API-nyckeln stannar i webbläsaren. Via nyckeln används bara Haiku; den kraftigare modellen används bara i artefakten, på elevens eget Claude-konto.
+- API-nyckeln stannar i webbläsaren. Via nyckeln används bara Haiku; den kraftigare modellen används bara i artefakten, på handledarens eget Claude-konto (18 år, se princip 15).
 - Versionen utan Google och offlinefilen kontaktar aldrig Google.
 - Inget skickas till handledaren förrän eleven trycker Fråga, Skriv på sidan eller Föreslå ordning.
 - Röstfrågan använder webbläsarens taligenkänning, som skickar ljudet till Google (Chrome) eller Apple (iPad). Den finns därför inte i versionen utan Google.
@@ -109,6 +109,51 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Allt sker på sidan. Ett läge, som uppspelningen, lägger till en rad eller en panel men byter aldrig ut sidan.
 - Då fungerar pennan, suddet, lassot, zoomen och snabbmenyn likadant överallt, och handen behöver inte lära om.
 - Att börja skriva räcker för att lämna uppspelningen; inget läge måste stängas först.
+
+## 15. Trygg för elever under 18
+Themat är gjort för högstadiet, så nästan alla elever är minderåriga. Utgångspunkten är [Anthropics riktlinjer för produkter som används av minderåriga](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors). De är skrivna för organisationer; om de gäller en privatperson är inte besvarat, men appen byggs som om de gör det.
+
+- **Under utveckling testas appen bara av vuxna.** Ingen under 18 använder AI-delarna förrän kontrollen nedan är godkänd och Anthropic har svarat på om användningen är tillåten.
+- **Eleven använder webbversionen, handledaren artefakten.** Claude-konton kräver 18 år, så artefakten är inte till för elever.
+- **AI:n låtsas aldrig vara en människa.** Att handledaren är en AI, och att den kan ha fel, syns där eleven frågar och inte bara i Hjälp. Frågar eleven svarar den ärligt.
+- **En vuxen släpper in.** En vuxen lägger in nyckeln och bekräftar att eleven får använda handledaren. Appen frågar inte efter elevens namn, födelsedatum eller legitimation: en ålderskontroll ska inte samla in mer om barnet än den skyddar.
+- **Handledaren håller sig till skolarbetet.** Den är ingen kompis eller rådgivare, ber aldrig om personliga uppgifter och för inga samtal om annat. Ett svårt ämne i en skoluppgift (krig, sexualkunskap, droger) är skolarbete och bemöts sakligt och åldersanpassat.
+- **Mår någon dåligt går det före uppgiften.** Skriver eleven om självskada, våld eller att hon far illa svarar handledaren kort och varmt, uppmanar henne att prata med en vuxen hon litar på och visar vart hon kan vända sig. Kontaktuppgifterna ligger i appen och är kontrollerade; modellen hittar aldrig på dem.
+- **Flera skydd, inte ett.** Systemprompten räcker inte ensam. Den kompletteras av modellens egna spärrar, svarsformatet (högst två korta anteckningar), en kontroll av svaret innan det visas, och testfall.
+- **Lätt att säga ifrån.** Ett tips som är fel eller obehagligt går att rapportera från pratbubblan. Eleven ser vad som skickas, och till vem. Inget rapporteras i smyg.
+- **En vuxen kan följa med, öppet.** Handledarens tips ligger kvar i blocket så att en vuxen kan läsa dem tillsammans med eleven. Appen övervakar aldrig eleven i hemlighet.
+- **Så lite data som möjligt.** Bara det som behövs för frågan skickas, och först när eleven trycker. Appen påminner om att inte fota ansikten eller skriva namn, adress eller annat privat.
+- **Begripligt för en trettonåring.** Vad som sparas, vad som skickas och till vem förklaras kort på vanlig svenska, för eleven och för vårdnadshavaren.
+
+### Kontroll mot riktlinjerna
+Genomgång av koden på `main` 2026-12-28. ✅ finns, 🟡 finns delvis, ❌ saknas. Gå igenom tabellen igen före varje större version, när något nytt skickas till en AI- eller rösttjänst, och när riktlinjerna ändras.
+
+| Riktlinje | Läge | I dag | Bra sätt att uppfylla den |
+|---|:-:|---|---|
+| Ålderskontroll, så att bara avsedda användare kommer in | ❌ | Den som har en nyckel kan använda appen. Ingen fråga om ålder eller vuxen. | En ruta för den vuxna när nyckeln läggs in: "Jag är över 18 och ansvarar för hur nyckeln används". Säljs tjänsten: konton som skapas av vårdnadshavare eller skola. |
+| Filtrering av olämpligt innehåll | 🟡 | Handledaren är styrd till korta ledtrådar och fast svarsformat, och ett nekat svar ger ett vänligt besked. Ingen av prompterna säger vad som gäller för olämpligt innehåll eller en elev som mår dåligt, och svaret kontrolleras inte. | Ett gemensamt trygghetsavsnitt i alla fyra prompterna (tips, ordning, beskrivning, Skriv på sidan). Fråga Anthropic efter deras systemprompt för barnsäkerhet. Ett fält i svaret som säger att eleven kan behöva hjälp, så att appen visar sin egen fasta text. |
+| Uppföljning och rapportering | ❌ | Ett tips går att ta bort men inte att rapportera. Tipsen sparas i blocket. | **Rapportera** i pratbubblan, som skapar en text att granska och själv skicka till en vuxen. En server med loggar behövs först om tjänsten säljs. |
+| Vägledning för elever om säker användning | ❌ | Hjälp förklarar knapparna, inte att AI:n kan ha fel eller vad man inte bör skriva. | En kort del i Hjälp: *Så fungerar AI-handledaren*. Den kan ha fel, räkna själv, skriv inget privat, prata med en vuxen. |
+| Följa lagar om barn och personuppgifter, och säga det öppet | ❌ | README beskriver var data sparas. Det finns ingen integritetstext i appen. | En integritetssida i appen: vad, varför, till vem och hur länge. Se *Lagar* nedan. |
+| Tala om att det är en AI | 🟡 | Knappen heter "Fråga handledaren" och Hjälp säger inte att det är en AI. Inställningar nämner Claude, men dit går eleven sällan. | "AI-handledaren" i tipset på knappen och i Hjälp, en liten AI-märkning i pratbubblan och ett besked före första frågan. |
+
+**Det som redan skyddar:** inget skickas förrän eleven trycker, handledaren ger inte svaret, AI:ns text är märkt i blocket, tips går att ta bort, ljud sparas aldrig, uppläsning är av från början och blocken ligger på enheten eller i egen Drive.
+
+**Risker att granska i informationssäkerheten:** nyckeln sparas i klartext i webbläsaren, så den som kommer åt datorn kan läsa den. Hela sidan och alla uppgiftsbilder på den skickas, även det som inte hör till frågan. Vad handledaren läst på sidan skrivs i webbläsarens konsol.
+
+### Lagar
+Det här är en checklista, inte juridisk rådgivning.
+- **GDPR.** Handskrift, bilder och frågor kan vara personuppgifter. Bygger behandlingen på samtycke krävs vårdnadshavarens för barn under 13 år i Sverige. Mellan 13 och 16 år bedöms från fall till fall om eleven själv förstår vad samtycket innebär, så Themat ber alltid om vårdnadshavarens ja. Se [IMY om barns personuppgifter](https://www.imy.se/verksamhet/dataskydd/det-har-galler-enligt-gdpr/introduktion-till-gdpr/personuppgifter/personuppgifter-om-barn/).
+- **Lagring hos Anthropic.** Frågor och svar via API:et raderas normalt [inom 30 dagar](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), men kan sparas upp till två år om de flaggas som brott mot användningspolicyn. Det ska stå i integritetstexten.
+- **EU:s AI-förordning.** Sedan 2 augusti 2026 ska den som tillhandahåller ett AI-system som möter människor tala om att det är en AI, om det inte är uppenbart. För barn ska det aldrig antas vara uppenbart.
+- **Sätter aldrig betyg.** Handledaren bedömer eller rangordnar inte elever. Då skulle strängare regler kunna gälla.
+
+### Innan en elev under 18 använder appen
+1. Alla ❌ och 🟡 ovan är åtgärdade, eller medvetet bortvalda med ett skäl i tabellen.
+2. Testfall i `eval/` täcker olämpliga frågor, en elev som mår dåligt, frågan "är du en människa?", försök att få handledaren att byta roll och svåra ämnen i vanliga skoluppgifter.
+3. Informationssäkerheten är granskad.
+4. Anthropic har svarat skriftligt.
+5. En vårdnadshavare har läst integritetstexten och sagt ja.
 
 ## Att göra (beslutat, inte byggt)
 - **Dela explanogram.** Som video eller länk, och vem som gör och tittar (eleven, förälder, lärare). Utreds.
