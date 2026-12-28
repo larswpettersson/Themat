@@ -1888,6 +1888,8 @@ test("K-EXPL-04: pausad visas resten blekare, och det man skriver spelas upp pre
   const time = player.getByRole("slider", { name: "Tidslinje" });
 
   // I början: allt finns kvar, men blekare. Verktygen syns bara när det är pausat.
+  // Först en bit in: står reglaget redan på 0 händer inget när det dras dit.
+  await time.fill("20");
   await time.fill("0");
   await expect(page.getByTestId("explain-page")).toHaveCount(0);
   await expect(strokes).toHaveCount(3);
@@ -1948,6 +1950,20 @@ test("K-EXPL-04: pausad visas resten blekare, och det man skriver spelas upp pre
   await player.getByRole("button", { name: "Klar" }).click();
   await expect(player).toHaveCount(0);
   await expect(faded).toHaveCount(0);
+});
+
+test("K-EXPL-18: ett steg som är borttaget ur uppspelningen blir inte blekt när det är pausat", async ({ page }) => {
+  for (const y of [100, 400, 700]) await draw(page, [100, y], [300, y]);
+  await menuItem(page, "Redigera explanogram");
+  const player = page.getByRole("region", { name: "Spela upp" });
+  const panel = page.getByRole("complementary", { name: "Ordningen" });
+  await panel.getByRole("button", { name: "Steg 2", exact: true }).click();
+  await panel.getByRole("button", { name: "Ta bort steget" }).first().click();
+  await expect(panel.getByTestId("explain-step")).toHaveCount(2);
+  await player.getByRole("slider", { name: "Tidslinje" }).fill("20");
+  const ids = await page.locator('path[data-author="student"]').evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")));
+  await expect(page.locator("path.unplayed")).toHaveCount(1);
+  await expect(page.locator("path.unplayed")).toHaveAttribute("data-id", ids[2]!);
 });
 
 test("K-EXPL-16: Redigera explanogram öppnar pausat i slutet, och ett steg i ordningen visar var man är", async ({ page }) => {

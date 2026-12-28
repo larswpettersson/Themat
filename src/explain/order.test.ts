@@ -1,7 +1,7 @@
 import { readExplainReply } from "./prompt";
 import { describe, expect, it } from "vitest";
 import type { Page, StrokeEl } from "../types";
-import { addToStep, currentStep, GAP_STEP_MS, GAP_STROKE_MS, hideSteps, insertAfter, moveTime, pausedAt, regionsOf, resolve, schedule, showHidden, stepsAsRegions, stepsFromRegions, timeOrder, visiblePoints } from "./order";
+import { addToStep, currentStep, GAP_STEP_MS, GAP_STROKE_MS, hideSteps, insertAfter, keepPlaying, moveTime, pausedAt, regionsOf, resolve, schedule, showHidden, stepsAsRegions, stepsFromRegions, timeOrder, visiblePoints } from "./order";
 
 function s(id: string, x: number, y: number, t0: number, ms = 100): StrokeEl {
   const points: [number, number, number][] = [
@@ -161,6 +161,14 @@ describe("pausa och skriv (K-EXPL-04)", () => {
     const tl = line(base);
     expect(pausedAt(tl, moveTime(tl, 0, tl, { id: "a", step: true })).after).toBe("b");
     expect(moveTime(tl, 0, tl, "end")).toBe(tl.total);
+  });
+  it("läggs något in medan det spelas är man kvar på samma ställe i samma drag", () => {
+    const tl = line(base);
+    const next = line({ ...base, elements: [...base.elements, x], explain: insertAfter(base, "a", "x") });
+    const t = tl.items[2].start + 30;
+    expect(keepPlaying(tl, t, next)).toBe(next.items.find((it) => it.stroke.id === "c")!.start + 30);
+    expect(keepPlaying(tl, 50, next)).toBe(50);
+    expect(keepPlaying(tl, tl.total, line(page([])))).toBe(0);
   });
   it("beskrivningarna hör kvar till sina drag", () => {
     const told = { ...base, explain: { ...insertAfter(base, "c"), narration: [{ text: "Hej.", ids: ["a", "b"] }] } };

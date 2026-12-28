@@ -183,3 +183,10 @@ test("K-EXPL-08: på pekskärm visas att tangentbordets mikrofon ska användas",
   expect(close.x + close.width).toBeLessThanOrEqual(390);
   await context.close();
 });
+
+test("A-HAND-01: Infoga text finns inte, eleven skriver själv", async ({ page }) => {
+  await menuItem(page, "Redigera explanogram");
+  const player = page.getByRole("region", { name: "Spela upp" });
+  await expect(player.getByRole("button", { name: "Berätta" })).toBeVisible();
+  await expect(player.getByRole("button", { name: "Infoga text" })).toHaveCount(0);
+});

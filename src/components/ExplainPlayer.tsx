@@ -22,7 +22,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { activePhrases, stepOfPhrase, withNarration, withoutOrder } from "../explain/narration";
 import { Narrator } from "../explain/narrator";
 import { isUnread, narrate, silence, speakInClick, speedChanged } from "../explain/speaker";
-import { cueAt, currentStep, moveTime, pausedAt, resolve, schedule } from "../explain/order";
+import { cueAt, currentStep, keepPlaying, moveTime, pausedAt, resolve, schedule } from "../explain/order";
 import { paceOf } from "../explain/pace";
 import { playUntil, SPEEDS, usePlayer } from "../explain/player";
 import { hasMic, useRecorder } from "../explain/recorder";
@@ -69,7 +69,7 @@ function Player({ index, page }: { index: number; page: Page }) {
   useLayoutEffect(() => {
     usePlayer.setState((s) => ({
       tl,
-      t: s.playing || s.parts ? Math.min(s.t, tl.total) : moveTime(s.tl, s.t, tl, s.land),
+      t: s.parts ? Math.min(s.t, tl.total) : s.playing ? keepPlaying(s.tl, s.t, tl) : moveTime(s.tl, s.t, tl, s.land),
       land: null,
     }));
   }, [tl, land]);
@@ -221,7 +221,7 @@ function Player({ index, page }: { index: number; page: Page }) {
               data-tip="Ordningen: flytta, ändra och ta bort steg"
               aria-expanded={panel}
               disabled={recording}
-              onClick={() => usePlayer.setState({ panel: !panel })}
+              onClick={() => usePlayer.setState({ panel: !panel, placing: false })}
             >
               <ListOrdered size={20} aria-hidden />
             </button>

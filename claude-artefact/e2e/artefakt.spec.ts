@@ -11,6 +11,8 @@ declare global {
       mcp: { tool: string; input: Record<string, unknown> }[];
       files: Record<string, { name: string; content: string; modified: string; trashed?: boolean; mime?: string; parent?: string }>;
       driveDown?: boolean;
+      /** Handledaren svarar inte förrän detta är false. */
+      hold?: boolean;
     };
   }
 }
@@ -56,6 +58,7 @@ function installMock() {
       json: async (prompt: string, opts: Record<string, unknown>) => {
         m.sample.push({ prompt, images: (opts.images as Blob[]).length, opts: { ...opts, images: undefined } });
         await new Promise((r) => setTimeout(r, 50));
+        while (m.hold) await new Promise((r) => setTimeout(r, 20));
         if (prompt.includes("handstil, av hennes egna"))
           return { text: "x=2", message: "", letters: [], drawn: ["x", "=", "2"].map((char) => ({ char, strokes: [[0, 40, 50, 100]] })) };
         const odd = (window as unknown as { odd?: unknown[] }).odd;
@@ -158,7 +161,7 @@ const folders = (page: Page) =>
       .map(([id, f]) => ({ id, ...f })),
   );
 
-async function draw(page: Page, from: [number, number], to: [number, number]) {
+async function draw(page: Page, from: [number, number], to: [number, number], pause = 0) {
   const box = (await page.getByTestId("page").first().boundingBox())!;
   const k = box.width / 794;
   await page.mouse.move(box.x + from[0] * k, box.y + from[1] * k);
@@ -166,6 +169,7 @@ async function draw(page: Page, from: [number, number], to: [number, number]) {
   for (let i = 1; i <= 8; i++) {
     const t = i / 8;
     await page.mouse.move(box.x + (from[0] + (to[0] - from[0]) * t) * k, box.y + (from[1] + (to[1] - from[1]) * t) * k);
+    if (pause) await page.waitForTimeout(pause);
   }
   await page.mouse.up();
 }
@@ -498,7 +502,7 @@ test.describe("med Claude", () => {
     await draw(page, [100, 500], [300, 500]);
     await page.getByRole("button", { name: "Spela upp" }).click();
     const player = page.getByRole("region", { name: "Spela upp" });
-    await player.getByRole("slider", { name: "Tidslinje" }).fill("20");
+    for (const t of ["40", "20"]) await player.getByRole("slider", { name: "Tidslinje" }).fill(t);
     const insert = player.getByRole("button", { name: "Infoga text" });
     const box = (await page.getByTestId("page").first().boundingBox())!;
     const dialog = page.getByRole("dialog", { name: "Infoga text" });
@@ -548,6 +552,157 @@ test.describe("med Claude", () => {
     await dialog.getByRole("textbox").press("Enter");
     await expect(page.locator('path[data-id][data-author="ai"]')).toHaveCount(3);
     await expect(player.getByTestId("explain-where")).toHaveText("I slutet. Det du skriver läggs in sist.");
+  });
+
+  /** Två drag av eleven, pausat efter det första (eller vid start), och en Infoga text som väntar på svar. */
+  async function askAndWait(page: Page, start = "20") {
+    await draw(page, [100, 120], [120, 150]);
+    // Långsamt, så att svaret hinner komma medan draget spelas upp.
+    await draw(page, [100, 500], [500, 500], 300);
+    await page.getByRole("button", { name: "Spela upp" }).click();
+    const player = page.getByRole("region", { name: "Spela upp" });
+    // Två värden: står reglaget redan på det ena händer inget när det dras dit.
+    for (const t of ["40", start]) await player.getByRole("slider", { name: "Tidslinje" }).fill(t);
+    await player.getByRole("button", { name: "Infoga text" }).click();
+    const box = (await page.getByTestId("page").first().boundingBox())!;
+    await page.mouse.click(box.x + 300, box.y + 250);
+    await page.evaluate(() => void (window.__mock.hold = true));
+    const dialog = page.getByRole("dialog", { name: "Infoga text" });
+    await dialog.getByRole("textbox").fill("x = 2");
+    await dialog.getByRole("textbox").press("Enter");
+    await expect.poll(() => page.evaluate(() => window.__mock.sample.length)).toBe(1);
+    return player;
+  }
+  const answer = (page: Page) => page.evaluate(() => void (window.__mock.hold = false));
+  const made = (page: Page) => page.locator('[data-testid="page"] path[data-id][data-author="ai"]');
+  /** Vem som skrev dragen, i den ordning de spelas upp. */
+  async function playedBy(page: Page) {
+    const player = page.getByRole("region", { name: "Spela upp" });
+    if (!(await player.isVisible())) await page.getByRole("button", { name: "Spela upp" }).click();
+    else {
+      await player.getByRole("slider", { name: "Tidslinje" }).fill("0");
+      await player.getByRole("button", { name: "Spela", exact: true }).click();
+    }
+    await expect(player).toHaveAttribute("data-ended", "true", { timeout: 15_000 });
+    const ids = await page.getByTestId("explain-page").locator("path[data-id]").evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")));
+    await player.getByRole("button", { name: "Klar" }).click();
+    return page.evaluate((all) => all.map((id) => document.querySelector(`path[data-id="${id}"]`)?.getAttribute("data-author")).join(" "), ids);
+  }
+
+  test("A-HAND-03: svaret stör inte den som har spelat vidare", async ({ page }) => {
+    const player = await askAndWait(page);
+    await player.getByRole("button", { name: "Spela", exact: true }).click();
+    const time = async () => Number(await player.getByRole("slider", { name: "Tidslinje" }).inputValue());
+    // En bit in i det andra draget.
+    await expect.poll(time).toBeGreaterThan(700);
+    const before = await time();
+    await answer(page);
+    await expect(page.getByTestId("explain-page").locator("path[data-id]")).toHaveCount(5);
+    await expect(player.getByRole("button", { name: "Pausa" })).toBeVisible();
+    expect(await time()).toBeGreaterThan(before);
+    await expect(player).toHaveAttribute("data-ended", "true", { timeout: 15_000 });
+    await expect(page.locator("path.picked")).toHaveCount(0);
+    expect(await playedBy(page)).toBe("student ai ai ai student");
+  });
+
+  test("A-HAND-04: texten hamnar där man pausade, även om spelaren har stängts", async ({ page }) => {
+    const player = await askAndWait(page);
+    await player.getByRole("button", { name: "Klar" }).click();
+    await answer(page);
+    await expect(made(page)).toHaveCount(3);
+    // Pennan är kvar, och inget är markerat.
+    await expect(page.locator("svg.tool-pen").first()).toBeVisible();
+    await expect(page.locator("path.picked")).toHaveCount(0);
+    expect(await playedBy(page)).toBe("student ai ai ai student");
+  });
+
+  test("A-HAND-05: pausad före det första draget hamnar texten först", async ({ page }) => {
+    const player = await askAndWait(page, "0");
+    await player.getByRole("button", { name: "Spela", exact: true }).click();
+    await expect(player).toHaveAttribute("data-ended", "true", { timeout: 15_000 });
+    await answer(page);
+    await expect(page.getByTestId("explain-page").locator("path[data-id]")).toHaveCount(5);
+    expect(await playedBy(page)).toBe("ai ai ai student student");
+  });
+
+  test("A-HAND-06: ett drag som ritas under väntan ligger kvar efter texten, och tiden hoppar inte", async ({ page }) => {
+    const player = await askAndWait(page);
+    await draw(page, [100, 620], [200, 620]);
+    await expect(page.locator('path[data-author="student"]')).toHaveCount(3);
+    const time = () => player.getByRole("slider", { name: "Tidslinje" }).inputValue();
+    const before = Number(await time());
+    await answer(page);
+    await expect(made(page)).toHaveCount(3);
+    await expect(page.locator("path.picked")).toHaveCount(0);
+    // Tiden står efter det nya draget, som nu kommer senare.
+    expect(Number(await time())).toBeGreaterThan(before);
+    await expect(page.locator("path.unplayed")).toHaveCount(1);
+    expect(await playedBy(page)).toBe("student ai ai ai student student");
+  });
+
+  test("A-HAND-07: har man bläddrat till en annan sida får verktyget vara kvar", async ({ page }) => {
+    await askAndWait(page);
+    await page.getByRole("button", { name: "Ny sida" }).first().click();
+    await page.getByTestId("page").nth(1).evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await answer(page);
+    await expect(made(page)).toHaveCount(3);
+    await expect(page.locator("svg.tool-pen").first()).toBeVisible();
+    await expect(page.locator("path.picked")).toHaveCount(0);
+  });
+
+  test("A-HAND-08: Berätta och Ordningen avslutar valet av plats", async ({ page }) => {
+    await draw(page, [100, 120], [120, 150]);
+    await menuItem(page, "Redigera explanogram");
+    const player = page.getByRole("region", { name: "Spela upp" });
+    const insert = player.getByRole("button", { name: "Infoga text" });
+    await insert.click();
+    await player.getByRole("button", { name: "Ordningen" }).click();
+    await expect(insert).toHaveAttribute("aria-pressed", "false");
+
+    await insert.click();
+    await player.getByRole("button", { name: "Berätta" }).click();
+    await draw(page, [100, 300], [300, 300]);
+    await expect(page.getByRole("dialog", { name: "Infoga text" })).toHaveCount(0);
+    await player.getByRole("button", { name: "Klar med berättandet" }).click();
+    await expect(page.locator('[data-testid="page"] path[data-author="student"]')).toHaveCount(2);
+  });
+
+  test("A-HAND-09: fingret väljer plats, före och efter att en penna har använts, och kan scrolla dit", async ({ page }) => {
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
+    await draw(page, [100, 120], [120, 150]);
+    await menuItem(page, "Redigera explanogram");
+    const player = page.getByRole("region", { name: "Spela upp" });
+    const insert = player.getByRole("button", { name: "Infoga text" });
+    const dialog = page.getByRole("dialog", { name: "Infoga text" });
+    const svg = page.getByTestId("page").first();
+    for (const pen of [false, true]) {
+      if (pen) await svg.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const at = { pointerId: 77, pointerType: "pen", bubbles: true, button: 0, clientX: r.x + 300, clientY: r.y + 400 };
+        el.setPointerCapture = () => undefined;
+        el.dispatchEvent(new PointerEvent("pointerdown", { ...at, buttons: 1, pressure: 0.5 }));
+        el.dispatchEvent(new PointerEvent("pointerup", at));
+      });
+      const strokes = await page.locator('path[data-author="student"]').count();
+      await insert.click();
+      // Att dra scrollar, och väljer ingen plats.
+      const y0 = (await svg.boundingBox())!.y;
+      await touch("touchStart", 400, 500);
+      for (let i = 1; i <= 10; i++) await touch("touchMove", 400, 500 - i * 12);
+      await touch("touchEnd");
+      expect((await svg.boundingBox())!.y).toBeLessThan(y0 - 50);
+      await expect(insert).toHaveAttribute("aria-pressed", "true");
+
+      await touch("touchStart", 400, 400);
+      await touch("touchEnd");
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      expect(await page.locator('path[data-author="student"]').count()).toBe(strokes);
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
   });
 
   test("K-EXPL-17: alla knappar får plats i raden när det är pausat, på dator, iPad och telefon", async ({ page }) => {

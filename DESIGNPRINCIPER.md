@@ -50,7 +50,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 ## 7. Handledaren ger aldrig svaret
 - Den ställer sokratiska frågor och ger ledtrådar, en eller två korta anteckningar åt gången.
 - Elevens skrift, uppgiften och handledarens anteckningar hålls isär (`meta.author`), så att handledaren aldrig tar sina egna tips för elevens lösning.
-- **Text som AI:n skriver i handstil** är något annat än handledarens tips. Eleven skriver själv, så funktionen finns inte i lassot. Den heter **Infoga text** och finns i explanogrammet när det är pausat, bara i artefakten. Den räknas aldrig som elevens arbete.
+- **Text som AI:n skriver i handstil** är något annat än handledarens tips. Eleven skriver själv, så funktionen finns inte i lassot. Den heter **Infoga text** och finns i explanogrammet när det är pausat, bara i artefakten. Texten hamnar alltid där man pausade, och svaret avbryter aldrig den som har gått vidare. Den räknas aldrig som elevens arbete.
 - Text som AI:n skrivit är märkt i blocket (`meta.author: "ai"`), så att handledaren aldrig räknar den som elevens arbete, även om den ser ut som hennes skrift.
 - Texten byggs av elevens egna bokstäver. Bara tecken som saknas ritas av modellen. Saknas ett tecken helt skrivs ingenting: en text med luckor är värre än ingen.
 - Anteckningarna kan dämpas eller tas bort.

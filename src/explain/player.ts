@@ -85,8 +85,8 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
   },
   seek: (t) => set({ t, playing: false, showing: true, land: null, selected: null }),
   // Sist i steget: det som skrivs hamnar efter det som redan finns där.
-  select: (selected) => set({ selected, playing: false, showing: false, land: selected === null ? null : { id: selected, step: true } }),
-  review: (selected) => set({ selected, panel: true, playing: false, showing: false, land: { id: selected, step: true } }),
+  select: (selected) => set({ selected, playing: false, showing: false, placing: false, land: selected === null ? null : { id: selected, step: true } }),
+  review: (selected) => set({ selected, panel: true, playing: false, showing: false, placing: false, land: { id: selected, step: true } }),
 }));
 
 /** Hit spelas det: till slutet, eller till slutet av delen som spelas in. */

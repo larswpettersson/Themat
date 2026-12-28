@@ -22,6 +22,7 @@ import { hush, prepareVoice, say } from "./voice";
 import type { Effort } from "./tutor/prompt";
 import * as folder from "./folder";
 import { ARTEFACT } from "./platform";
+import { isInView } from "./zoom";
 import { decodeNotebook, encodeNotebook, type StoredNotebook } from "./notebookFormat";
 import type { Ruler } from "./ruler";
 import {
@@ -1035,11 +1036,11 @@ export const useStore = create<State>()((set, get) => ({
     if (!ARTEFACT || !notebook || tutor.kind === "thinking" || !instruction.trim()) return;
     get().doneWithLasso();
     const { pageIndex } = lasso;
-    const now = () => {
-      const p = usePlayer.getState();
-      return pausedAt(p.tl, p.t).after;
-    };
-    const after = now();
+    // Där man står när man ber om texten hamnar den, även om man skriver, spelar vidare eller stänger under tiden.
+    const asked = usePlayer.getState();
+    const inPlayer = asked.page === pageIndex;
+    const from = pausedAt(asked.tl, asked.t).after;
+    const passed = asked.tl.items.filter((it) => it.start < asked.t).map((it) => it.stroke.id);
     const pageId = notebook.pages[pageIndex]?.id;
     set({ tutor: { kind: "thinking", doing: "write" }, lasso });
     let mod: typeof import("./tutor/client");
@@ -1112,14 +1113,19 @@ export const useStore = create<State>()((set, get) => ({
       const ids = strokes.map((s) => s.id);
       get().checkpoint();
       const next = mapPage(nb, i, (els) => [...els, ...strokes]);
-      const open = usePlayer.getState().page === i;
-      // Där man stod när man bad om texten, även om man har skrivit eller spelat vidare sedan dess.
-      const strokeIds = new Set(page.elements.map((e) => e.id));
-      if (open) next.pages[i].explain = insertAfter(page, after !== null && strokeIds.has(after) ? after : now(), ...ids);
+      // Är draget man stod efter borta gäller det närmast före.
+      const inOrder = new Set(resolve(page).flatMap((st) => st.ids));
+      if (inPlayer) next.pages[i].explain = insertAfter(page, passed.findLast((id) => inOrder.has(id)) ?? null, ...ids);
+      const p = usePlayer.getState();
+      const waited =
+        p.page === i && !p.playing && !p.parts && !p.placing && !get().selection &&
+        pausedAt(p.tl, p.t).after === from && isInView(i, strokes.map((s) => s.bbox).reduce(unionBox));
       set({ notebook: next, lasso: null, tutor: { kind: "idle" } });
+      // Har man gått vidare får man vara i fred: då läggs texten bara in.
+      if (!waited) return;
       // Markerad direkt: går att dra till rätt plats eller radera.
-      usePlayer.getState().edit();
-      if (open) usePlayer.setState({ land: { id: ids[ids.length - 1] } });
+      p.edit();
+      usePlayer.setState({ land: { id: ids[ids.length - 1] } });
       get().selectIds(i, ids, true);
     } catch (e) {
       console.error(e);

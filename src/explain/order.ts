@@ -248,6 +248,13 @@ export function moveTime(old: Timeline, t: number, tl: Timeline, land: Land | nu
   return after(now.get(old.items.findLast((it) => it.start < t && now.has(it.stroke.id))?.stroke.id ?? ""));
 }
 
+/** Tiden i en ny tidslinje medan det spelas: samma ställe i samma drag, så att inget ritas om. */
+export function keepPlaying(old: Timeline, t: number, tl: Timeline): number {
+  const it = old.items.findLast((i) => i.start <= t);
+  const now = it && tl.items.find((i) => i.stroke.id === it.stroke.id);
+  return Math.min(now ? t + now.start - it.start : t, tl.total);
+}
+
 /** Steget man står på: det valda i ordningen, annars det som pågår vid tiden t. */
 export function currentStep(at: { tl: Timeline; t: number; selected: string | null }, steps: ExplainStep[]): number {
   const i = at.selected === null ? -1 : steps.findIndex((s) => s.ids.includes(at.selected!));

@@ -438,11 +438,18 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   // Pausad: det som inte är uppspelat är blekare. Antalet ändras bara när ett drag passeras.
   const pausedTl = usePlayer((s) => (s.page === index && isPaused(s) ? s.tl : null));
   const passed = usePlayer((s) => (s.page === index && isPaused(s) ? s.tl.items.filter((it) => it.start < s.t).length : 0));
-  const played = useMemo(() => (pausedTl ? new Set(pausedTl.items.slice(0, passed).map((it) => it.stroke.id)) : null), [pausedTl, passed]);
+  // Steg som är borttagna ur uppspelningen är inte på väg, och visas som vanligt.
+  const hidden = useStore((s) => s.notebook?.pages[index]?.explain?.hidden);
+  const played = useMemo(
+    () => (pausedTl ? new Set([...pausedTl.items.slice(0, passed).map((it) => it.stroke.id), ...(hidden ?? []).flatMap((h) => h.ids)]) : null),
+    [pausedTl, passed, hidden],
+  );
   const placing = usePlayer((s) => s.placing && s.page === index);
   // Delen man berättar om, även när hela sidan visas för att rita.
   const telling = usePlayer((s) => (s.page === index ? s.parts?.[s.part]?.ids : undefined));
   const moveDrag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  /** Trycket som väljer var text ska infogas. */
+  const placeDown = useRef<{ id: number; touch: boolean; x: number; y: number; x0: number; y0: number; moved: boolean } | null>(null);
   /** Suddet väntar tills fingret rör sig eller lyfts, så att ett långt tryck kan öppna snabbmenyn. */
   const eraseFrom = useRef<{ x: number; y: number; clientX: number; clientY: number } | null>(null);
   /** En pratbubbla som flyttas med fingret (eller musen i Markera). */
@@ -531,6 +538,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     moveDrag.current = null;
     eraseFrom.current = null;
     hintDrag.current = null;
+    placeDown.current = null;
     edgeLine.current = null;
     cancelAnimationFrame(raf.current);
     raf.current = 0;
@@ -669,10 +677,43 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     return true;
   };
 
+  /** Nästa tryck väljer var text ska stå. Fingret får scrolla dit först. */
+  const placeStart = (e: React.PointerEvent<SVGSVGElement>) => {
+    const touch = e.pointerType === "touch";
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    // Pennan går före en hand som redan vilar på sidan.
+    if (placeDown.current && (touch || !placeDown.current.touch)) return;
+    if (e.pointerType === "pen") useStore.getState().setPenSeen();
+    svgRef.current!.setPointerCapture(e.pointerId);
+    placeDown.current = { id: e.pointerId, touch, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false };
+  };
+
+  const placeMove = (e: React.PointerEvent<SVGSVGElement>): boolean => {
+    const d = placeDown.current;
+    if (d?.id !== e.pointerId) return false;
+    if (!d.touch) return true;
+    if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) <= LONG_PRESS_SLOP) return true;
+    d.moved = true;
+    const main = pagesEl();
+    if (main) main.scrollLeft += d.x - e.clientX;
+    window.scrollBy(0, d.y - e.clientY);
+    d.x = e.clientX;
+    d.y = e.clientY;
+    return true;
+  };
+
+  const placeEnd = (e: React.PointerEvent<SVGSVGElement>): boolean => {
+    const d = placeDown.current;
+    if (d?.id !== e.pointerId) return false;
+    placeDown.current = null;
+    // Esc kan ha ångrat valet medan trycket pågick.
+    if (e.type === "pointerup" && !d.moved && usePlayer.getState().placing) useStore.getState().selectPoint(index, ...toPage(e));
+    return true;
+  };
+
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const s = useStore.getState();
-    // Platsen för text väljs med klicket (onClick). Fingret får ändå scrolla när pennan används.
-    if (placing && !(e.pointerType === "touch" && s.penSeen)) return;
+    if (placing) return placeStart(e);
     if (rulerDown(e)) return;
     if (tool === "pan") return;
     if (hintDown(e)) return;
@@ -762,6 +803,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const lp = longPress.current;
     if (lp && lp.id === e.pointerId && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > LONG_PRESS_SLOP) cancelLongPress();
+    if (placeMove(e)) return;
     if (rulerMove(e)) return;
     if (hintMove(e)) return;
     if (tool === "lassoSelect" && e.pointerType !== "touch" && e.buttons === 0) {
@@ -858,6 +900,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   // skrivas (inget får kapa ett streck). Sudd och lasso görs däremot bara klart vid lyft.
   const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
     if (longPress.current?.id === e.pointerId) cancelLongPress();
+    if (placeEnd(e)) return;
     if (rulerUp(e)) return;
     if (hintDrag.current?.pointer === e.pointerId) {
       const d = hintDrag.current;
@@ -969,7 +1012,6 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       <svg
         ref={svgRef}
         className={`page tool-${tool}${canGrab && tool === "lassoSelect" ? " can-grab" : ""}${placing ? " placing" : ""}`}
-        onClick={placing ? (e) => useStore.getState().selectPoint(index, ...toPage(e)) : undefined}
         data-testid="page"
         data-page-index={index}
         viewBox={`0 0 ${PAGE_W} ${PAGE_H}`}
@@ -994,7 +1036,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
             key={img.id}
             img={img}
             selected={selectedId === img.id}
-            interactive={tool === "select"}
+            interactive={tool === "select" && !placing}
             toPage={toPage}
           />
         ))}
@@ -1004,7 +1046,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         {telling && <About strokes={elements} ids={telling} />}
         {showing ? <PlaybackLayer /> : <StrokeLayer elements={elements} picked={selection?.ids} played={played} />}
         {hints.map((h) => (
-          <HintView key={h.id} hint={h} dimAll={hintsDimmed} loose={isLoose(h, elements)} interactive={tool === "select"} />
+          <HintView key={h.id} hint={h} dimAll={hintsDimmed} loose={isLoose(h, elements)} interactive={tool === "select" && !placing} />
         ))}
         {selAreas.length > 0 && (
           <g className="no-print" data-testid="selection">
@@ -1034,7 +1076,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         {ruler && <RulerView ruler={ruler} />}
         {live && <LiveStroke points={live.points} color={penColor} size={penSize} pressure={live.pressure} />}
       </svg>
-      {sizing && (
+      {sizing && !placing && (
         <ImageHandles index={index} els={chosen} box={sizing} areas={tool === "lassoSelect" ? (selection?.areas ?? null) : null} toPage={toPage} />
       )}
       {hints.map((hint) => {
