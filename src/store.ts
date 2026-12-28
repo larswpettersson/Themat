@@ -10,7 +10,7 @@ import { scaleArea, scaleEl } from "./resize";
 import { placeHint } from "./hints/placement";
 import { studentRegions } from "./tutor/context";
 import { areaAround, boxArea, CARET_H, frameOf, strokesIn, tidyArea } from "./selection";
-import { activePhrases, describe, sentences } from "./explain/narration";
+import { activePhrases, describe, retold, sentences } from "./explain/narration";
 import type { DescribeOptions } from "./explain/describePrompt";
 import { usePlayer } from "./explain/player";
 import { addToStep, insertAfter, pausedAt, currentStep, hideSteps, resolve, schedule, showHidden } from "./explain/order";
@@ -1151,7 +1151,12 @@ export const useStore = create<State>()((set, get) => ({
     const phrases = await get().askDescription(lasso);
     const nb = get().notebook;
     const i = nb?.pages.findIndex((p) => p.id === page?.id) ?? -1;
-    if (!phrases || !nb || nb.id !== before?.id || i < 0) return;
+    if (!phrases || !page || !nb || nb.id !== before?.id || i < 0) return;
+    // Det eleven själv har skrivit under tiden går före förslaget.
+    if (retold(page, nb.pages[i], lasso.ids)) {
+      set({ notice: { kind: "info", message: "Din egen beskrivning är kvar." } });
+      return;
+    }
     get().setExplain(i, describe(nb.pages[i], lasso.ids, phrases));
     // Visa beskrivningen i ordningen, så att den går att läsa och ändra.
     if (usePlayer.getState().page !== i) usePlayer.getState().open(i);

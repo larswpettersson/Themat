@@ -2,10 +2,10 @@ import { describe as suite, expect, it } from "vitest";
 import type { Page, StrokeEl } from "../types";
 import { onlyStrokes } from "../tutor/snapshot";
 import { phrasesFromReply } from "./describePrompt";
-import { activePhrases, describe, partAt, tell, withoutOrder } from "./narration";
+import { activePhrases, describe, partAt, retold, tell, withoutOrder } from "./narration";
 import { Narrator, SLOWEST, type Reading } from "./narrator";
 import { nextPace } from "./pace";
-import { cueAt, GAP_PHRASE_MS, GAP_STROKE_MS, hideSteps, phraseMs, resolve, schedule, type Timeline } from "./order";
+import { cueAt, GAP_PHRASE_MS, GAP_STROKE_MS, hideSteps, phraseMs, resolve, schedule, showHidden, type Timeline } from "./order";
 
 const s = (id: string, y: number, t0: number): StrokeEl => ({
   id, type: "stroke", meta: { author: "student", createdAt: t0 }, points: [[100, y, 0.5], [120, y, 0.5]],
@@ -43,6 +43,23 @@ suite("beskrivning: fraser och drag (K-EXPL-05, K-EXPL-06)", () => {
     // En ny beskrivning av a ersätter bara den gamla av a.
     const p2 = page({ explain: describe(p1, ["a"], [{ text: "Ny", ids: ["a"] }]) });
     expect(activePhrases(p2).map((p) => p.text)).toEqual(["B", "Ny"]);
+  });
+
+  it("en egen beskrivning av ett borttaget steg läses först när steget visas igen", () => {
+    const hidden = page({ explain: hideSteps(page(), [0]) });
+    const told = page({ explain: describe(hidden, ["a"], [{ text: "Min text", ids: ["a"] }]) });
+    expect(activePhrases(told)).toEqual([]);
+    expect(activePhrases(page({ explain: showHidden(told) })).map((p) => p.text)).toEqual(["Min text"]);
+  });
+
+  it("märker om beskrivningen av just de här dragen har ändrats", () => {
+    const before = page();
+    const own = page({ explain: describe(before, ["a", "b"], [{ text: "Min text", ids: ["a", "b"] }]) });
+    expect(retold(before, own, ["a"])).toBe(true);
+    expect(retold(before, own, ["c"])).toBe(false);
+    expect(retold(own, before, ["b"])).toBe(true);
+    // En ny ordning är ingen ny beskrivning.
+    expect(retold(own, page({ explain: hideSteps(own, [2]) }), ["a"])).toBe(false);
   });
 
   it("svaret från AI:n: okända regioner ger inga trasiga kopplingar", () => {

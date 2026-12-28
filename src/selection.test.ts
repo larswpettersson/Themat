@@ -138,4 +138,12 @@ describe("lassots form rättas till när den nästan är en rektangel eller elli
     const shapes = [line([[100, 300], [250, 100], [400, 300]]), line([[100, 100], [180, 100], [180, 300], [400, 300], [400, 380], [100, 380]]), [[1, 1], [50, 1], [90, 1]] as P[]];
     for (const s of shapes) expect(tidyArea(s)).toBe(s);
   });
+  it("en sned rektangel och en form som korsar sig själv är kvar som de ritades", () => {
+    const turned = line([[100, 200], [360, 350], [310, 437], [50, 287]]);
+    const eight = Array.from({ length: 60 }, (_, i): P => {
+      const v = (i / 60) * 2 * Math.PI;
+      return [300 + 150 * Math.sin(v), 300 + 80 * Math.sin(2 * v)];
+    });
+    for (const s of [turned, eight]) expect(tidyArea(s)).toBe(s);
+  });
 });
