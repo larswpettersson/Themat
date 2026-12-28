@@ -710,6 +710,36 @@ test("K-LASSO-06: en egen beskrivning sparas ord för ord, utan AI", async ({ pa
   expect(calls).toBe(0);
 });
 
+test("K-LASSO-08: en egen beskrivning som skrivs medan handledaren tänker blir kvar", async ({ page }) => {
+  let answer = () => {};
+  const held = new Promise<void>((r) => (answer = r));
+  let asked = 0;
+  await page.route("https://api.anthropic.com/**", async (route) => {
+    asked++;
+    await held;
+    const phrases = [{ text: "AI:ns förslag.", regions: ["r1"] }];
+    await route.fulfill({ json: { ...mockReply([]), content: [{ type: "text", text: JSON.stringify({ phrases }) }] } });
+  });
+  await draw(page, [100, 100], [300, 100]);
+  await draw(page, [100, 350], [300, 350]);
+  const ring: [number, number][] = [[80, 330], [330, 330], [330, 370], [80, 370], [80, 332]];
+  let bar = await lassoAround(page, ring);
+  await bar.getByRole("button", { name: "Skriv en fråga" }).click();
+  await bar.getByRole("button", { name: "Lägg till beskrivning" }).click();
+  await expect.poll(() => asked).toBe(1);
+
+  bar = await lassoAround(page, ring);
+  await bar.getByRole("button", { name: "Skriv en fråga" }).click();
+  await bar.getByRole("textbox", { name: "Din fråga" }).fill("Min egen text.");
+  await bar.getByRole("button", { name: "Lägg till beskrivning" }).click();
+  const text = page.getByRole("complementary", { name: "Ordningen" }).getByTestId("explain-step").nth(1).getByRole("textbox", { name: "Beskrivning" });
+  await expect(text).toHaveValue("Min egen text.");
+
+  answer();
+  await expect(page.getByText("Din egen beskrivning är kvar.")).toBeVisible();
+  await expect(text).toHaveValue("Min egen text.");
+});
+
 test("K-HINT-05: sudda över ett tips tar bort det, och lasso + Radera gör det också", async ({ page }) => {
   await page.route("https://api.anthropic.com/**", (route) =>
     route.fulfill({ json: mockReply([{ text: "Vad betyder x här?", target: { x: 200, y: 200, w: 100, h: 50 }, markup: "none" }]) }),
