@@ -58,6 +58,8 @@ function installMock() {
         await new Promise((r) => setTimeout(r, 50));
         if (prompt.includes("handstil, av hennes egna"))
           return { text: "x=2", message: "", letters: [], drawn: ["x", "=", "2"].map((char) => ({ char, strokes: [[0, 40, 50, 100]] })) };
+        const odd = (window as unknown as { odd?: unknown[] }).odd;
+        if (prompt.includes("explanogram") && odd?.length) return odd.shift();
         if (prompt.includes("explanogram")) return { steps: [{ title: "Hela uträkningen", regions: ["r1"] }] };
         return {
           seen: "x + 1 = 3",
@@ -223,6 +225,29 @@ test.describe("med Claude", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].prompt).toContain("explanogram");
     expect(calls[0].images).toBe(1);
+  });
+
+  test("A-EXPL-02: ett svar i fel form ger ett nytt försök, och ett önskemål som inte går säger varför", async ({ page }) => {
+    await draw(page, [100, 120], [300, 130]);
+    await page.getByRole("button", { name: "Spela upp" }).click();
+    const player = page.getByRole("region", { name: "Spela upp" });
+    const suggest = player.getByRole("button", { name: "Föreslå ordning" });
+    const ask = async (odd: unknown[]) => {
+      await page.evaluate((o) => {
+        window.__mock.sample = [];
+        (window as unknown as { odd: unknown[] }).odd = o;
+      }, odd);
+      await suggest.click();
+      await expect(suggest).toHaveText("Tänker…");
+      await expect(suggest).toHaveText("Föreslå ordning");
+      return page.evaluate(() => window.__mock.sample.length);
+    };
+    expect(await ask([{ svar: "nej" }, [{ regions: ["r1"], title: "Utan steps" }]])).toBe(2);
+    await expect(player.getByTestId("explain-title")).toHaveText("Utan steps");
+    expect(await ask([{ svar: "nej" }, null])).toBe(2);
+    await expect(page.getByText("Förslaget gick inte att läsa. Försök igen.")).toBeVisible();
+    expect(await ask([{ steps: [], message: "Jag kan bara ändra ordningen." }])).toBe(1);
+    await expect(page.getByText("Jag kan bara ändra ordningen.")).toBeVisible();
   });
 
   /** Claudes diktering och röst. unavailable: svenska stöds inte. */
@@ -466,23 +491,6 @@ test.describe("med Claude", () => {
     await page.getByRole("button", { name: "Berätta" }).click();
     await expect(box).toBeVisible();
     await expect(box.getByRole("button", { name: "Tala in" })).toHaveCount(0);
-  });
-
-  test("A-HAND-01: Skriv på sidan använder Opus och får skriva lösningar", async ({ page }) => {
-    await draw(page, [100, 120], [120, 150]);
-    await page.keyboard.press("Control+a");
-    const bar = page.getByTestId("selection-bar");
-    await bar.getByRole("button", { name: "Skriv en fråga" }).click();
-    await bar.getByRole("textbox", { name: "Din fråga" }).fill("Lös ekvationen");
-    await bar.getByRole("button", { name: "Skriv på sidan" }).click();
-    await expect(page.locator('path[data-id][data-author="ai"]')).toHaveCount(3);
-    const [call] = await page.evaluate(() => window.__mock.sample);
-    expect(call.opts.model).toContain("opus");
-    expect(call.opts.modelTier).toBe("complex");
-    expect(call.prompt).toContain("även lösningar");
-    expect(call.prompt).not.toContain("Skriv aldrig lösningar");
-    expect(call.prompt).toContain("Lös ekvationen");
-    expect(call.images).toBe(3);
   });
 
   test("A-DRIVE-01: blocket sparas som en fil i Drive, ersätts och läses in igen", async ({ page }) => {

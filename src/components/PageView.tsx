@@ -25,7 +25,7 @@ import {
 import { RulerView } from "./RulerView";
 import { confirmDialog } from "../platform";
 import { anchorAt, dragZoom, pagesEl, animateZoom, zoomAnchored, type Anchor } from "../zoom";
-import { CARET_H, selectionBoxes } from "../selection";
+import { CARET_H, inSelection, objectAt } from "../selection";
 import {
   GRID,
   GRID_COLOR,
@@ -48,7 +48,8 @@ import {
 const ERASER_RADIUS = 10;
 
 /** Elevens färdiga drag. Memoiserad så att den inte ritas om vid varje pennrörelse. */
-const StrokeLayer = memo(function StrokeLayer({ elements }: { elements: El[] }) {
+const StrokeLayer = memo(function StrokeLayer({ elements, picked }: { elements: El[]; picked?: string[] }) {
+  const chosen = new Set(picked);
   return (
     <g>
       {elements
@@ -60,6 +61,7 @@ const StrokeLayer = memo(function StrokeLayer({ elements }: { elements: El[] }) 
             fill={s.color}
             data-author={s.meta.author}
             data-id={s.id}
+            className={chosen.has(s.id) ? "picked" : undefined}
           />
         ))}
     </g>
@@ -425,6 +427,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const hintsDimmed = useStore((s) => s.hintsDimmed);
   const selectedId = useStore((s) => s.selectedId);
   const pendingLasso = useStore((s) => (s.lasso?.pageIndex === index ? s.lasso : null));
+  /** Pekaren är över något som går att välja eller dra. */
+  const [canGrab, setCanGrab] = useState(false);
   const [liveLasso, setLiveLasso] = useState<[number, number][] | null>(null);
   const lassoPoints = useRef<[number, number][]>([]);
   const selection = useStore((s) => (s.selection?.pageIndex === index ? s.selection : null));
@@ -627,6 +631,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (hintDrag.current || activePointer.current !== null || fingerScroll.current) return false;
     if (e.pointerType !== "touch" && !(tool === "select" && e.button === 0)) return false;
     const [x, y] = toPage(e);
+    // Vald skrift ovanpå rutan: fingret drar skriften.
+    if (tool === "lassoSelect" && !useStore.getState().penSeen && inSelection(selection, x, y)) return false;
     const hint = elements.findLast((h): h is HintEl => {
       if (h.type !== "hint") return false;
       const b = bubbleBox(h.box);
@@ -648,7 +654,12 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       svgRef.current!.setPointerCapture(e.pointerId);
       useStore.getState().checkpoint();
     }
-    useStore.getState().moveHint(d.id, d.box.x + x - d.x, d.box.y + y - d.y);
+    if (tool === "lassoSelect" && selection?.ids.includes(d.id)) {
+      // Det valda, med sin ram, följer med.
+      useStore.getState().moveSelection(x - d.x, y - d.y);
+      d.x = x;
+      d.y = y;
+    } else useStore.getState().moveHint(d.id, d.box.x + x - d.x, d.box.y + y - d.y);
     return true;
   };
 
@@ -672,8 +683,6 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < DOUBLE_TAP_SLOP
       ) {
         cancelLongPress();
-        // Första trycket i dubbeltrycket öppnade menyn: stäng den, man ville zooma.
-        if (selection?.point) s.clearSelection();
         dragZoomRef.current = {
           id: e.pointerId,
           y0: e.clientY,
@@ -702,8 +711,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     activePointer.current = e.pointerId;
     const [x, y] = toPage(e);
     if (tool === "lassoSelect") {
-      const boxes = selection?.ids.length ? selectionBoxes(elements, selection) : [];
-      if (boxes.some((b) => x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6)) {
+      if (inSelection(selection, x, y)) {
         moveDrag.current = { x, y, moved: false };
         return;
       }
@@ -748,6 +756,10 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (lp && lp.id === e.pointerId && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > LONG_PRESS_SLOP) cancelLongPress();
     if (rulerMove(e)) return;
     if (hintMove(e)) return;
+    if (tool === "lassoSelect" && e.pointerType !== "touch" && e.buttons === 0) {
+      const [x, y] = toPage(e);
+      setCanGrab(inSelection(selection, x, y) || objectAt(elements, x, y) !== null);
+    }
     const dz = dragZoomRef.current;
     if (dz && dz.id === e.pointerId) {
       if (Math.abs(e.clientY - dz.y0) > 4) dz.moved = true;
@@ -821,25 +833,17 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     }
   };
 
-  /** Ett tryck med lassot på en bild markerar den, så att den går att flytta och skala. */
-  const selectImageAt = (x: number, y: number): boolean => {
-    const img = elements.findLast(
-      (i) => i.type === "image" && x >= i.box.x && x <= i.box.x + i.box.w && y >= i.box.y && y <= i.box.y + i.box.h,
-    );
-    if (!img) return false;
-    // Är bilden redan med i markeringen är den kvar som den är.
-    if (!selection?.ids.includes(img.id)) useStore.getState().selectIds(index, [img.id], true);
+  /** Ett tryck med lassot på en förklaringsruta eller bild väljer den, så att den går att flytta, skala eller radera. */
+  const selectObjectAt = (x: number, y: number): boolean => {
+    const el = objectAt(elements, x, y);
+    if (!el) return false;
+    useStore.getState().selectObject(index, el);
     return true;
   };
 
-  /**
-   * Ett tryck med lassot, utan att ringa in: på en bild markeras den, bredvid en
-   * markering släpps den, och annars öppnas menyn på platsen (t.ex. för att infoga text).
-   */
+  /** Ett tryck med lassot väljer det man trycker på. Bredvid släpps markeringen. Det skapar aldrig något. */
   const tapWithLasso = (x: number, y: number) => {
-    if (selectImageAt(x, y)) return;
-    if (useStore.getState().selection) useStore.getState().clearSelection();
-    else useStore.getState().selectPoint(index, x, y);
+    if (!selectObjectAt(x, y)) useStore.getState().clearSelection();
   };
 
   // Tar även emot pointercancel: avbryter systemet ett penndrag sparas det som hann
@@ -848,7 +852,9 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (longPress.current?.id === e.pointerId) cancelLongPress();
     if (rulerUp(e)) return;
     if (hintDrag.current?.pointer === e.pointerId) {
+      const d = hintDrag.current;
       hintDrag.current = null;
+      if (tool === "lassoSelect" && !d.moved && e.type === "pointerup") tapWithLasso(d.x, d.y);
       return;
     }
     if (dragZoomRef.current?.id === e.pointerId) {
@@ -894,7 +900,9 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       lastDot.current = id && small && e.pointerType !== "mouse" ? { id, at: Date.now() } : null;
     }
     if (moveDrag.current) {
+      const d = moveDrag.current;
       moveDrag.current = null;
+      if (!d.moved && e.type === "pointerup") selectObjectAt(d.x, d.y);
       return;
     }
     if (tool === "lassoSelect") {
@@ -933,7 +941,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     abortGesture();
     useStore.getState().openPie(e.clientX, e.clientY);
   };
-  const selBoxes = selection && !showing ? selectionBoxes(elements, selection) : [];
+  const selAreas = selection && !showing && !selection.point ? selection.areas.filter((a) => a.length > 2) : [];
   const images = elements.filter((e): e is ImageEl => e.type === "image");
   // Handledarens tips hör inte till uppspelningen.
   const hints = showing ? [] : elements.filter((e): e is HintEl => e.type === "hint");
@@ -952,7 +960,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     <div className="page-wrap">
       <svg
         ref={svgRef}
-        className={`page tool-${tool}`}
+        className={`page tool-${tool}${canGrab && tool === "lassoSelect" ? " can-grab" : ""}`}
         data-testid="page"
         data-page-index={index}
         viewBox={`0 0 ${PAGE_W} ${PAGE_H}`}
@@ -985,25 +993,23 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
           <HintBubble key={`bubble-${h.id}`} hint={h} dimAll={hintsDimmed} loose={isLoose(h, elements)} />
         ))}
         {telling && <About strokes={elements} ids={telling} />}
-        {showing ? <PlaybackLayer /> : <StrokeLayer elements={elements} />}
+        {showing ? <PlaybackLayer /> : <StrokeLayer elements={elements} picked={selection?.ids} />}
         {hints.map((h) => (
           <HintView key={h.id} hint={h} dimAll={hintsDimmed} loose={isLoose(h, elements)} interactive={tool === "select"} />
         ))}
-        {selBoxes.length > 0 && (
+        {selAreas.length > 0 && (
           <g className="no-print" data-testid="selection">
-            {selBoxes.map((b, i) => (
-            <rect
-              key={i}
-              x={b.x - 6}
-              y={b.y - 6}
-              width={b.w + 12}
-              height={b.h + 12}
-              fill="rgb(37 99 235 / 0.05)"
-              stroke="#2563eb"
-              strokeDasharray="6 4"
-              className={tool === "lassoSelect" && selection?.ids.length ? "selection-move" : undefined}
-              pointerEvents="none"
-            />
+            {selAreas.map((a, i) => (
+              <path
+                key={i}
+                data-testid="selection-area"
+                d={`M${a.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}Z`}
+                fill="rgb(37 99 235 / 0.05)"
+                stroke="#2563eb"
+                strokeDasharray="6 4"
+                strokeLinejoin="round"
+                pointerEvents="none"
+              />
             ))}
           </g>
         )}

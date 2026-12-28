@@ -1,3 +1,4 @@
+import { readExplainReply } from "./prompt";
 import { describe, expect, it } from "vitest";
 import type { Page, StrokeEl } from "../types";
 import { addToStep, currentStep, GAP_STEP_MS, GAP_STROKE_MS, hideSteps, regionsOf, resolve, schedule, showHidden, stepsAsRegions, stepsFromRegions, timeOrder, visiblePoints } from "./order";
@@ -106,5 +107,16 @@ describe("explanogram: dolda steg och nya drag (K-EXPL-03, K-EXPL-04)", () => {
     expect(currentStep({ tl, t: 0, selected: "c" }, steps)).toBe(2);
     expect(currentStep({ tl, t: 0, selected: null }, steps)).toBe(0);
     expect(currentStep({ tl, t: tl.total, selected: "borta" }, steps)).toBe(2);
+  });
+});
+
+describe("svar på Föreslå ordning i artefakten (A-EXPL-02)", () => {
+  it("godtar en lista utan steps, saknade rubriker och id utan r", () => {
+    expect(readExplainReply([{ regions: ["r2", 1] }])).toEqual({ steps: [{ title: "", regions: ["r2", "r1"] }], message: "" });
+    expect(readExplainReply({ steps: [{ title: null, regions: ["r1"] }] })?.steps).toHaveLength(1);
+  });
+  it("ett meddelande utan steg är ett svar, men inte något tomt eller trasigt", () => {
+    expect(readExplainReply({ steps: [], message: "Det går inte." })).toEqual({ steps: [], message: "Det går inte." });
+    for (const raw of [{ steps: [] }, {}, null, "text", { steps: "r1" }]) expect(readExplainReply(raw)).toBeNull();
   });
 });
