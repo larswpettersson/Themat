@@ -93,6 +93,8 @@ export default function App() {
   const pages = useStore((s) => s.notebook?.pages);
   const activePage = useStore((s) => s.activePage);
   const addPage = useStore((s) => s.addPage);
+  /** Sidan som tar emot det som dras, om det är en annan än den det kom från. */
+  const receiving = useStore((s) => (s.carry && s.carry.to !== s.carry.pageIndex ? s.carry.to : null));
   const mainRef = useRef<HTMLElement>(null);
   const zoom = useStore((s) => s.zoom);
   const playing = usePlayer((s) => s.page !== null);
@@ -139,7 +141,8 @@ export default function App() {
         e.preventDefault();
         if (!isShowing(usePlayer.getState())) s.duplicateSelection();
       }
-      if (e.key === "Escape" && s.tool === "lassoSelect") s.doneWithLasso();
+      if (e.key === "Escape" && s.carry) s.cancelCarry();
+      else if (e.key === "Escape" && s.tool === "lassoSelect") s.doneWithLasso();
       else if (e.key === "Escape") s.clearSelection();
       if ((e.key === "Delete" || e.key === "Backspace") && s.selection) {
         e.preventDefault();
@@ -220,12 +223,12 @@ export default function App() {
         {pages.map((p, i) => (
           <div
             key={p.id}
-            className={i === activePage ? "page-slot active" : "page-slot"}
+            className={`page-slot${i === activePage ? " active" : ""}${i === receiving ? " receiving" : ""}`}
           >
             <PageView index={i} elements={p.elements} />
           </div>
         ))}
-        <button className="add-page no-print" onClick={addPage}>
+        <button className={`add-page no-print${receiving === pages.length ? " receiving" : ""}`} onClick={addPage}>
           + Ny sida
         </button>
       </main>

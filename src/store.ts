@@ -5,11 +5,12 @@ import { fileName, yymmdd } from "./google/fileName";
 import { composeText } from "./handwriting/compose";
 import { bubbleBox, clampHint } from "./hints/bubble";
 import { followTargets } from "./hints/link";
+import { boundsOfIds, moveToPage, putBack, shiftOnPage, snapInside } from "./carry";
 import { scaleArea, scaleEl } from "./resize";
 import { asShape, moveStroke } from "./shapes";
 import { placeHint } from "./hints/placement";
 import { studentRegions } from "./tutor/context";
-import { areaAround, areaOf, boxArea, textSpot, placeCopy, frameOf, strokesIn, tidyArea, without, keepOnPage, selectionBounds } from "./selection";
+import { areaAround, areaOf, boxArea, textSpot, placeCopy, frameOf, strokesIn, tidyArea, without } from "./selection";
 import { activePhrases, describe, retold, sentences } from "./explain/narration";
 import type { DescribeOptions } from "./explain/describePrompt";
 import { usePlayer } from "./explain/player";
@@ -78,6 +79,26 @@ export interface Selection {
   back?: Tool;
 }
 
+/** Det valda medan det dras. Allt räknas från läget när man började, så att inget glider iväg. */
+export interface Carry {
+  notebookId: string;
+  /** Sidan det dras från. */
+  pageIndex: number;
+  ids: string[];
+  areas: Area[];
+  before: Page[];
+  future: Page[][];
+  dx: number;
+  dy: number;
+  /** Sidan det hamnar på om man släpper nu. Lika med antalet sidor: en ny sida sist. */
+  to: number;
+}
+
+/** Sidan det dras från, om blocket och sidan finns kvar. */
+const carried = (nb: Notebook | null, c: Carry): Page | undefined => (nb?.id === c.notebookId ? nb.pages[c.pageIndex] : undefined);
+
+const shiftAreas = (areas: Area[], dx: number, dy: number): Area[] => areas.map((a) => a.map(([x, y]) => [x + dx, y + dy]));
+
 let selectionSeq = 0;
 
 function makeSelection(pageIndex: number, all: string[], areas: Area[], owners: (string | null)[], seq = ++selectionSeq): Selection {
@@ -139,6 +160,8 @@ interface State {
   future: Page[][];
   /** Det som ringats in med lassot: markerade element och själva inringningen. */
   selection: Selection | null;
+  /** Det valda dras just nu. Blocket sparas först när det har släppts. */
+  carry: Carry | null;
   /** Snabbmenyn (cirkelmeny) vid långt tryck eller högerklick, i skärmkoordinater. */
   /** holdBy: fingret som håller knappen Snabbmeny. Menyn stängs när det släpps. */
   pie: { x: number; y: number; holdBy?: number } | null;
@@ -208,8 +231,14 @@ interface State {
   selectIds(pageIndex: number, ids: string[], one?: boolean): void;
   /** Markera allt på sidan. */
   selectAll(): void;
-  /** Flytta markeringen (anropa checkpoint i början av draget). */
-  moveSelection(dx: number, dy: number): void;
+  /** Börja dra det valda. Hela draget blir ett steg i Ångra. */
+  beginCarry(): void;
+  /** Det valda har dragits (dx, dy) sedan början, och är på väg till sidan to. */
+  carryTo(dx: number, dy: number, to: number): void;
+  /** Släpp det valda på sidan det är på väg till. origin: den sidans övre vänstra hörn, i koordinaterna på sidan det kom från. */
+  dropCarry(origin: [number, number]): void;
+  /** Ångra draget medan det pågår. */
+  cancelCarry(): void;
   deleteSelection(): void;
   /** Kopiera den valda skriften och de valda bilderna. Kopian läggs bredvid och är markerad. */
   duplicateSelection(): void;
@@ -342,6 +371,7 @@ export const useStore = create<State>()((set, get) => ({
   history: [],
   future: [],
   selection: null,
+  carry: null,
   pie: null,
   ruler: null,
   tool: "pen",
@@ -515,6 +545,7 @@ export const useStore = create<State>()((set, get) => ({
   select: (selectedId) => set({ selectedId }),
 
   deletePage(i) {
+    get().cancelCarry();
     const nb = get().notebook;
     if (!nb || !nb.pages[i]) return;
     if (usePlayer.getState().page !== null) usePlayer.getState().close();
@@ -543,6 +574,8 @@ export const useStore = create<State>()((set, get) => ({
   },
 
   undo() {
+    // Mitt i ett drag är det draget som ångras.
+    if (get().carry) return get().cancelCarry();
     const { history, future, notebook } = get();
     if (!notebook || history.length === 0) return;
     const pages = history[history.length - 1];
@@ -558,6 +591,7 @@ export const useStore = create<State>()((set, get) => ({
   },
 
   redo() {
+    get().cancelCarry();
     const { history, future, notebook } = get();
     if (!notebook || future.length === 0) return;
     const pages = future[future.length - 1];
@@ -636,25 +670,67 @@ export const useStore = create<State>()((set, get) => ({
     get().selectIds(i, notebook?.pages[i]?.elements.map((e) => e.id) ?? [], true);
   },
 
-  moveSelection(dx, dy) {
-    const { notebook, selection } = get();
-    if (!notebook || !selection || !selection.ids.length) return;
-    const ids = new Set(selection.ids);
-    [dx, dy] = keepOnPage(selectionBounds(notebook.pages[selection.pageIndex].elements, { ids: selection.ids, areas: [] }), dx, dy);
-    // En förklaringsruta som flyttas ensam får en linje till det den handlar om.
-    const page = notebook.pages[selection.pageIndex];
-    const alone = page.elements.every((e) => !ids.has(e.id) || e.type === "hint");
+  beginCarry() {
+    const { notebook, selection, future } = get();
+    if (!notebook || !selection?.ids.length || get().carry) return;
+    get().checkpoint();
+    const { pageIndex, ids, areas } = selection;
+    set({ carry: { notebookId: notebook.id, pageIndex, ids, areas, before: notebook.pages, future, dx: 0, dy: 0, to: pageIndex } });
+  },
+
+  carryTo(dx, dy, to) {
+    const { notebook, selection, carry } = get();
+    const page = carry && carried(notebook, carry);
+    if (!notebook || !page) return;
+    const els = shiftOnPage(putBack(page.elements, carry.before[carry.pageIndex].elements), new Set(carry.ids), dx, dy);
     set({
-      selection: { ...selection, areas: selection.areas.map((a) => a.map(([x, y]) => [x + dx, y + dy])) },
-      notebook: mapPage(notebook, selection.pageIndex, (els) =>
-        // Tipsens mål följer med det de beskriver.
-        followTargets(els, els.map((e) => {
-          if (!ids.has(e.id)) return e;
-          if (e.type === "stroke") return moveStroke(e, dx, dy);
-          const box = { ...e.box, x: e.box.x + dx, y: e.box.y + dy };
-          return e.type === "hint" && alone ? { ...e, box, moved: true } : { ...e, box };
-        })),
-      ),
+      carry: { ...carry, dx, dy, to },
+      notebook: mapPage(notebook, carry.pageIndex, () => els),
+      selection: selection && { ...selection, areas: shiftAreas(carry.areas, dx, dy) },
+    });
+  },
+
+  dropCarry([ox, oy]) {
+    const { notebook, selection, carry } = get();
+    const page = carry && carried(notebook, carry);
+    if (!notebook || !page) {
+      set({ carry: null });
+      return;
+    }
+    const { pageIndex, to } = carry;
+    const ids = new Set(carry.ids);
+    const here = { ...page, elements: putBack(page.elements, carry.before[pageIndex].elements) };
+    const box = boundsOfIds(here.elements, ids);
+    const [dx, dy] = box ? snapInside(box, carry.dx - ox, carry.dy - oy) : [0, 0];
+    let pages = notebook.pages;
+    if (to === pageIndex) pages = pages.map((p, i) => (i === to ? { ...here, elements: shiftOnPage(here.elements, ids, dx, dy) } : p));
+    else {
+      const moved = moveToPage(here, pages[to] ?? newPage(), ids, dx, dy);
+      pages = pages.map((p, i) => (i === pageIndex ? moved.from : i === to ? moved.to : p));
+      if (to >= pages.length) pages = [...pages, moved.to];
+    }
+    set({
+      carry: null,
+      notebook: withPages(notebook, pages),
+      activePage: to,
+      selection: selection && { ...selection, pageIndex: to, areas: shiftAreas(carry.areas, dx, dy) },
+    });
+  },
+
+  cancelCarry() {
+    const { notebook, selection, carry, history } = get();
+    if (!carry) return;
+    const page = carried(notebook, carry);
+    if (!notebook || !page) {
+      set({ carry: null });
+      return;
+    }
+    set({
+      carry: null,
+      notebook: mapPage(notebook, carry.pageIndex, (els) => putBack(els, carry.before[carry.pageIndex].elements)),
+      selection: selection && { ...selection, areas: carry.areas },
+      // Inget hände, så det blir inget steg i Ångra.
+      ...(history.at(-1) === carry.before ? { history: history.slice(0, -1), future: carry.future } : {}),
     });
   },
 
@@ -1469,7 +1545,9 @@ storage.onTrouble?.((trouble) => {
 // --- Automatisk sparning (fördröjd så att varje penndrag inte sparas för sig) ---
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 useStore.subscribe((s, prev) => {
-  if (!s.notebook || s.notebook === prev.notebook) return;
+  // Medan något dras kan det ligga utanför sidan. Det sparas först när det har släppts.
+  if (!s.notebook || s.carry?.notebookId === s.notebook.id) return;
+  if (s.notebook === prev.notebook && !prev.carry) return;
   clearTimeout(saveTimer);
   const nb = s.notebook;
   saveTimer = setTimeout(async () => {

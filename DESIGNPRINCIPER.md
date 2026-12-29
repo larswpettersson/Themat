@@ -111,6 +111,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Raden ligger alltid helt inne på skärmen, även när det inringade når kanten.
 
 - Fler inringningar **läggs till**. Ett tryck bredvid släpper allt. **Välj alla** tar hela sidan.
+- **Det valda går att dra vart som helst, även till en annan sida.** Sidan som tar emot får en ram. Det som släpps hamnar helt innanför kanten på en enda sida: inget delas mellan två sidor, och inget försvinner utanför.
 - Det finns **ett** textfält. Under det väljer man vad texten är: **Fråga** eller **Lägg till beskrivning**. Egen text sparas ord för ord; är fältet tomt föreslår handledaren en.
 - Det som görs gäller **exakt det markerade**, även när det ligger på flera ställen.
 

@@ -32,6 +32,17 @@ export function anchorAt(x: number, y: number): Anchor | null {
   return { page: best, fx: (x - r.left) / r.width, fy: (y - r.top) / r.height };
 }
 
+/** Så här långt nedanför sista sidan, i skärmpixlar, börjar en ny sida. */
+const BELOW_LAST = 16;
+
+/** Sidan som är närmast höjden y på skärmen. Lika med antalet sidor: nedanför den sista. */
+export function pageAtHeight(y: number): number {
+  const rects = [...document.querySelectorAll("svg.page")].map((p) => p.getBoundingClientRect());
+  if (rects.length && y > rects[rects.length - 1].bottom + BELOW_LAST) return rects.length;
+  const away = rects.map((r) => Math.max(r.top - y, 0, y - r.bottom));
+  return Math.max(0, away.indexOf(Math.min(...away)));
+}
+
 /** Zooma och scrolla så att ankarpunkten hamnar på skärmpunkten (x, y). */
 export function zoomAnchored(z: number, anchor: Anchor | null, x: number, y: number) {
   flushSync(() => useStore.getState().setZoom(z));
