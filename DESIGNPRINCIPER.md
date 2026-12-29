@@ -16,6 +16,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 
 ## 3. Lugn verktygsrad
 - På en vanlig Chromebook i liggande läge (**1366×768**) ryms alla ikoner på **en rad**, även när något är utfällt.
+- Raden är **alltid en rad**, på alla skärmar. Två rader täcker felmeddelandena, som fäster precis under den. På iPad kortas blockets namn, sparstatusen blir en ikon och Fråga visas utan text. På telefon scrollar raden i sidled, med Mer kvar längst till höger.
 - Ikoner dyker inte upp och försvinner beroende på läge. Samma knappar syns med alla verktyg.
 - Val öppnas i små menyer **över** sidan. De knuffar aldrig något i raden.
 - Det som är valt syns alltid på knappen: färgen som en prick, tjockleken som ett streck, zoomen som procent. Verktyg som ligger under Mer gör Mer-knappen markerad när de är valda.
@@ -77,7 +78,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Röstfrågan använder webbläsarens taligenkänning, som skickar ljudet till Google (Chrome) eller Apple (iPad). Den finns därför inte i versionen utan Google.
 - **Ljud sparas aldrig**, bara texten. Rutans mikrofon skickar ljudet till webbläsarens taligenkänning (Google eller Apple) och i artefakten i första hand till Claudes diktering. I Claude-appen på iPad och iPhone, i versionen utan Google och i offlinefilen har rutan ingen egen mikrofon, bara tangentbordets.
 - **Rösten läser tecken som ord** ("är lika med", "i kvadrat", "ger"), oavsett ämne. Texten på skärmen ändras aldrig, och vid tvekan läses tecknet som det står.
-- Uppläsningen av handledartips använder webbläsarens talsyntes. En nätverksröst (till exempel "Google svenska" i Chrome) skickar texten till röstens tjänst, därför använder versionen utan Google bara röster som finns på enheten; finns ingen sådan läses inget upp. I webbappen och artefakten kan alltså texten skickas till Google eller Apple, beroende på vald röst; artefakten använder i första hand Claudes röst Buttery där den finns på svenska, även för tipsen. Automatisk uppläsning är av från början och slås på i ⚙. Texten finns alltid kvar i pratbubblan.
+- Uppläsningen av handledartips använder webbläsarens talsyntes. En nätverksröst (till exempel "Google svenska" i Chrome) skickar texten till röstens tjänst, därför använder versionen utan Google bara röster som finns på enheten; finns ingen sådan läses inget upp. I webbappen och artefakten kan alltså texten skickas till Google eller Apple, beroende på vald röst; artefakten använder i första hand Claudes röst Buttery där den finns, även för tipsen. ⚙ visar vilken röst som läser, och varför. Automatisk uppläsning är av från början och slås på i ⚙. Texten finns alltid kvar i pratbubblan.
 
 ## 11. Spara det som behövs för att kunna spela upp
 - Varje penndrag sparas med tid för varje punkt, och suddade drag sparas med när de suddades. Det kan inte läggas till i efterhand, så det sparas från början.

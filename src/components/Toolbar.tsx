@@ -1,7 +1,7 @@
 import { Camera, Check, Image, Minimize } from "lucide-react";
 import { toggleRulerOnActivePage } from "./rulerToggle";
 import { ARTEFACT, confirmDialog, GOOGLE, promptDialog, SaveStatus } from "../platform";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { readAsDataUrl } from "../images";
 import { toggleFullscreen, useIsFullscreen } from "../fullscreen";
 import { rotateScreen } from "../rotate";
@@ -263,8 +263,20 @@ export function Toolbar() {
     void confirmDialog(msg).then((ok) => ok && void s.deleteNotebook());
   };
 
+  // Statusrutorna fäster precis under raden, hur hög den än är.
+  const bar = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const measure = () => document.documentElement.style.setProperty("--toolbar-height", `${el.offsetHeight}px`);
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
+
   return (
-    <header className="toolbar no-print">
+    <header ref={bar} className="toolbar no-print">
       <select
         aria-label={TOOLS.block.label}
         data-tip={TOOLS.block.tip}

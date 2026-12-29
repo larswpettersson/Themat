@@ -31,7 +31,7 @@ import { boxOf } from "../selection";
 import { ARTEFACT } from "../platform";
 import { useStore } from "../store";
 import type { ExplainStep, Page, Phrase } from "../types";
-import { canNarrate, onVoiceChange, voiceRate } from "../voice";
+import { canNarrate, hasSoundSlot, needsSound, onVoiceChange, soundSlot, voiceRate } from "../voice";
 import { showBox } from "../zoom";
 
 /**
@@ -54,6 +54,13 @@ function Player({ index, page }: { index: number; page: Page }) {
   const [, refresh] = useState(0);
   // Mikrofonen och rösterna kan dyka upp en stund efter start.
   useEffect(() => onVoiceChange(() => refresh((n) => n + 1)), []);
+  // Slår användaren på Claudes ljud får rösten försöka igen, även om enhetens röst inte hördes.
+  const waitsForSound = needsSound();
+  const waited = useRef(waitsForSound);
+  useEffect(() => {
+    if (waited.current && !waitsForSound) usePlayer.setState({ voiceFailed: false });
+    waited.current = waitsForSound;
+  }, [waitsForSound]);
   const busy = useStore((s) => s.explainBusy);
   const suggest = useStore((s) => s.suggestExplain);
   const steps = useMemo(() => {
@@ -166,9 +173,10 @@ function Player({ index, page }: { index: number; page: Page }) {
       {cue && !recording && (
         <p className="explain-subtitle no-print" data-testid="explain-subtitle">
           {cue.text}
-          {voiceFailed && (
+          {voiceFailed && !waitsForSound && (
             <small role="alert">Rösten hörs inte. Kontrollera ljudlöst läge och volymen, och tryck på högtalaren.</small>
           )}
+          {voice && waitsForSound && <small>Tryck på ljudknappen i raden för att höra Claudes röst.</small>}
         </p>
       )}
       <div className="explain-bar no-print" role="region" aria-label="Spela upp" data-ended={atEnd}>
@@ -255,6 +263,7 @@ function Player({ index, page }: { index: number; page: Page }) {
         >
           {voice && !voiceFailed ? <Volume2 size={20} aria-hidden /> : <VolumeX size={20} aria-hidden />}
         </button>
+        {narrated && !recording && hasSoundSlot() && <SoundSlot />}
         <button
           className="explain-speed"
           aria-label="Hastighet"
@@ -291,6 +300,16 @@ function Player({ index, page }: { index: number; page: Page }) {
   );
 }
 
+/** Claude ritar sin ljudknapp över den här platsen, där det är Claude som slår på ljudet. */
+function SoundSlot() {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    soundSlot(ref.current);
+    return () => soundSlot(null);
+  }, []);
+  return <span ref={ref} className="sound-slot" data-testid="sound-slot" />;
+}
+
 /** Ordningen: välj steg, flytta, byt rubrik, ta bort, eller be handledaren om ett nytt förslag. */
 function OrderPanel({
   index,
@@ -313,7 +332,7 @@ function OrderPanel({
   const list = useRef<HTMLOListElement>(null);
   const panel = useRef<HTMLElement>(null);
 
-  // Panelen ligger under verktygsraden, som kan vara en eller två rader hög.
+  // Panelen ligger under verktygsraden.
   useLayoutEffect(() => {
     const place = () => {
       const bottom = document.querySelector(".toolbar")?.getBoundingClientRect().bottom ?? 0;
@@ -578,7 +597,7 @@ function RecorderBox() {
   const { parts, part, playing } = usePlayer();
   const busy = useStore((s) => s.tutor.kind === "thinking");
   const box = useRef<HTMLDivElement>(null);
-  // Smal skärm: rutan ligger under verktygsraden, som kan ha flera rader.
+  // Smal skärm: rutan ligger under verktygsraden.
   useLayoutEffect(() => {
     const bottom = document.querySelector(".toolbar")?.getBoundingClientRect().bottom ?? 0;
     box.current?.style.setProperty("--toolbar", `${Math.max(0, bottom)}px`);

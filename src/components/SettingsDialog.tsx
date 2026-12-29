@@ -4,7 +4,7 @@ import { folderSupported } from "../folder";
 import { useStore } from "../store";
 import { EFFORT_OPTIONS, MODEL_LABEL } from "../tutor/prompt";
 import { ARTEFACT, CLOUD, GOOGLE } from "../platform";
-import { onVoiceChange, say, voiceChoices } from "../voice";
+import { onVoiceChange, say, soundOff, voiceChoices, voiceStatus } from "../voice";
 import { DriveDiagnostics } from "./DriveDiagnostics";
 
 export function SettingsDialog() {
@@ -92,7 +92,9 @@ function SettingsForm() {
           <input type="checkbox" checked={readAloud} onChange={(e) => setReadAloud(e.target.checked)} />
           <strong>Läs upp tips automatiskt</strong>{" "}
           <span className="hint-text">
-            {GOOGLE
+            {ARTEFACT
+              ? "Med rösten nedan. Högtalarknappen i bubblan läser upp tipset igen."
+              : GOOGLE
               ? "Med webbläsarens röst. Högtalarknappen i bubblan läser upp tipset igen."
               : "Bara med en röst som finns på enheten; inget skickas iväg. Högtalarknappen i bubblan läser upp tipset igen."}
           </span>
@@ -201,7 +203,9 @@ function VoicePicker({ value, onChange }: { value: string; onChange: (id: string
                   ? "Klar. Hördes inget? Kontrollera ljudlöst läge och volymen."
                   : r === "failed"
                     ? "Rösten kom inte igång på den här enheten."
-                    : "",
+                    : id === "claude" && soundOff()
+                      ? "Välj rösten och slå på Claudes ljud med ljudknappen under ▶ Spela upp."
+                      : "",
             },
       ),
     );
@@ -209,6 +213,11 @@ function VoicePicker({ value, onChange }: { value: string; onChange: (id: string
   return (
     <fieldset className="effort voices">
       <legend>Röst för uppläsning</legend>
+      {voiceStatus() && (
+        <p className="hint-text" data-testid="voice-status">
+          {voiceStatus()}
+        </p>
+      )}
       {[{ id: "", name: "Automatisk" }, ...voices].map((v) => (
         <div className="voice-row" key={v.id}>
           <label className="radio">
