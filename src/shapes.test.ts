@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { boundsOf } from "./geometry";
 import { decodeNotebook, encodeNotebook } from "./notebookFormat";
 import { scaleEl } from "./resize";
-import { asShape, beforeHold, dragHandle, findShape, handlesOf, moveStroke, shapePoints, type Frame } from "./shapes";
+import { asShape, beforeHold, dragHandle, findShape, handlesOf, moveStroke, resting, shapePoints, type Frame, type Rest } from "./shapes";
 import type { Pt, Shape, StrokeEl } from "./types";
 
 type P = [number, number];
@@ -62,6 +62,29 @@ describe("rättade figurer (K-FIG-01)", () => {
       expect(shape, `${len} px`).toMatchObject({ kind: "line" });
       expect(Math.abs(shape.x2 - 100 - len)).toBeLessThan(2);
     }
+  });
+  it("en långsamt ritad linje med många täta punkter blir rak", () => {
+    // Som Pencil: 240 punkter i sekunden, och varje punkt darrar mer än pennan hinner flytta sig.
+    const jitter = (i: number) => ((i * 7919) % 101) / 101 - 0.5;
+    for (const deg of [0, 20, 45]) {
+      const line = turn(Array.from({ length: 960 }, (_, i): P => [200 + (250 * i) / 959 + 0.8 * jitter(i), 300 + 0.8 * jitter(i * 3 + 1)]), deg);
+      expect(findShape(line.map(([x, y]) => [x, y, 0.5])), `${deg}°`).toMatchObject({ kind: "line" });
+    }
+  });
+  it("pennan räknas som stilla fast handen darrar och sakta glider, men inte när den ritar", () => {
+    const still = (at: (ms: number) => P) => {
+      let trail: Rest[] = [];
+      let longest = 0;
+      for (let ms = 0; ms <= 2000; ms += 8) {
+        const [x, y] = at(ms);
+        trail = resting(trail, { x, y, at: ms, n: 0 });
+        longest = Math.max(longest, ms - trail[0].at);
+      }
+      return longest;
+    };
+    expect(still((ms) => [4 * Math.sin(ms / 20), 4 * Math.cos(ms / 27)])).toBe(2000);
+    expect(still((ms) => [(14 * ms) / 1000 + Math.sin(ms / 20), 0])).toBeGreaterThan(500);
+    expect(still((ms) => [(60 * ms) / 1000, 0])).toBeLessThan(300);
   });
   it("en ring med glipa blir en cirkel, men inte ett C", () => {
     expect(findShape(hand(oval(80, 80, 0.89)))).toMatchObject({ kind: "ellipse" });

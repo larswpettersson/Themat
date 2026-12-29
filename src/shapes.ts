@@ -14,12 +14,16 @@ export type Frame = Exclude<Shape, { kind: "line" }>;
 
 /** Så länge ska pennan vara still innan figuren rättas. */
 export const HOLD_MS = 500;
+/** Handen darrar och glider när pennan hålls still. Så här långt får den röra sig under den tiden, i skärmpixlar (drygt 2 mm på iPad). */
+const HOLD_SLOP = 12;
+/** Tätare punkter än så här räknas inte in i längden: där mäts darr och avrundning, inte strecket. */
+const STEP = 4;
 /** Kortare än så här rättas inget: det är skrift. */
 const MIN_LEN = 10 * MM;
 /** Minsta sida när man drar i ett handtag. */
 const MIN_SIDE = 12;
 /** Så mycket får det ritade avvika från figuren, som andel av dess storlek. */
-const OFF_LINE = 0.05;
+const OFF_LINE = 0.07;
 const OFF_FRAME = 0.045;
 /** Så stor glipa får en ring eller fyrkant ha, som andel av dess storlek. */
 const GAP = 0.4;
@@ -138,20 +142,43 @@ function findFrame(points: Pt[], length: number): Shape | null {
   return { kind, cx, cy, w, h, angle };
 }
 
+/** Var pennan var på skärmen, när, och hur många punkter strecket hade då. */
+export type Rest = { x: number; y: number; at: number; n: number };
+
+/**
+ * Pennans senaste väg, från det att den började hållas still. Allt som är för
+ * långt från där den är nu faller bort, så att en hand som sakta glider inte
+ * börjar om från noll.
+ */
+export function resting(trail: Rest[], now: Rest): Rest[] {
+  return [...trail.slice(trail.findLastIndex((p) => Math.hypot(now.x - p.x, now.y - p.y) > HOLD_SLOP) + 1), now];
+}
+
 /**
  * Det ritade utan darret medan pennan hölls still: de första n punkterna, och
- * mitten av resten som slutpunkt.
+ * mitten av den senare halvan av resten som slutpunkt. Den tidigare halvan kan
+ * vara vägen in, när pennan saktar.
  */
 export function beforeHold(points: Pt[], n: number): Pt[] {
   const rest = points.slice(n);
-  return rest.length ? [...points.slice(0, n), [mean(rest.map((p) => p[0])), mean(rest.map((p) => p[1])), rest[0][2]]] : points;
+  const end = rest.slice(rest.length >> 1);
+  return end.length ? [...points.slice(0, n), [mean(end.map((p) => p[0])), mean(end.map((p) => p[1])), rest[0][2]]] : points;
+}
+
+/** Strecket utan punkter som ligger tätare än STEP. Den sista är alltid med. */
+function thinned(points: Pt[]): Pt[] {
+  const out = [points[0]];
+  for (const p of points) if (Math.hypot(p[0] - out[out.length - 1][0], p[1] - out[out.length - 1][1]) >= STEP) out.push(p);
+  const last = points[points.length - 1];
+  if (out[out.length - 1] !== last) out.push(last);
+  return out;
 }
 
 /** Figuren som det ritade liknar, eller null: då är strecket kvar som det är. */
 export function findShape(points: Pt[]): Shape | null {
   if (points.length < 2) return null;
-  let length = 0;
-  for (let i = 1; i < points.length; i++) length += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+  const pts = thinned(points);
+  const length = pts.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
   return length < MIN_LEN ? null : (findLine(points, length) ?? findFrame(points, length));
 }
 
