@@ -2612,3 +2612,184 @@ test("K-EXPL-07: Lägg till beskrivning med tom ruta ger ett förslag på beskri
   expect(body).toContain('\\"r1\\"');
   expect(body).not.toContain('\\"r2\\"');
 });
+
+/** Rita genom punkterna och håll kvar pennan. Lyfter inte. Sidans koordinater. */
+async function drawAndHold(page: Page, points: [number, number][], ms = 650) {
+  const box = await boxOf(page.getByTestId("page").first());
+  const at = ([x, y]: [number, number]): [number, number] => [box.x + (x * box.width) / 794, box.y + (y * box.width) / 794];
+  await page.mouse.move(...at(points[0]));
+  await page.mouse.down();
+  for (let i = 1; i < points.length; i++) await page.mouse.move(...at(points[i]), { steps: 6 });
+  await page.waitForTimeout(ms);
+  return at;
+}
+const ring = (cx: number, cy: number, rx: number, ry: number) =>
+  Array.from({ length: 25 }, (_, i): [number, number] => [cx + rx * Math.cos((i / 24) * 2 * Math.PI) + (i % 3), cy + ry * Math.sin((i / 24) * 2 * Math.PI) - (i % 2)]);
+/** Hur högt strecket är på skärmen: ett rakt vågrätt är bara så högt som pennan är tjock. */
+const heightOf = async (l: Locator) => (await boxOf(l)).height;
+
+test("K-FIG-01: håll kvar pennan så blir linjen rak, och Ångra ger tillbaka den handritade", async ({ page }) => {
+  const strokes = page.locator('path[data-author="student"]');
+  const live = page.getByTestId("live-shape");
+  const wobbly: [number, number][] = [[100, 200], [200, 206], [300, 197], [400, 204]];
+  await drawAndHold(page, wobbly);
+  // Syns innan pennan lyfts.
+  await expect(live).toHaveCount(1);
+  await page.mouse.up();
+  await expect(live).toHaveCount(0);
+  await expect(strokes).toHaveCount(1);
+  expect(await heightOf(strokes)).toBeLessThan(5);
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(strokes).toHaveCount(1);
+  expect(await heightOf(strokes)).toBeGreaterThan(7);
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(strokes).toHaveCount(0);
+
+  // Utan att hålla kvar händer inget, inte heller med ett V eller ett litet streck.
+  await drawAndHold(page, wobbly, 0);
+  await page.mouse.up();
+  expect(await heightOf(strokes)).toBeGreaterThan(7);
+  for (const pts of [[[100, 300], [130, 380], [160, 300]], [[100, 450], [125, 452]]] as [number, number][][]) {
+    await drawAndHold(page, pts);
+    await expect(live).toHaveCount(0);
+    await page.mouse.up();
+  }
+  await expect(strokes).toHaveCount(3);
+
+  // En paus mitt i ett streck: det som ritas sedan kapas inte.
+  const at = await drawAndHold(page, [[100, 600], [300, 600]]);
+  await expect(live).toHaveCount(1);
+  await page.mouse.move(...at([300, 700]), { steps: 8 });
+  await expect(live).toHaveCount(0);
+  await page.mouse.up();
+  expect(await heightOf(strokes.nth(3))).toBeGreaterThan(70);
+});
+
+test("K-FIG-02: rektangel, cirkel och linje ändras med handtag, och skrift har inga", async ({ page }) => {
+  const strokes = page.locator('path[data-author="student"]');
+  await drawAndHold(page, [[100, 200], [300, 203], [298, 320], [102, 318], [101, 204]]);
+  await page.mouse.up();
+  await drawAndHold(page, ring(500, 260, 70, 70));
+  await page.mouse.up();
+  const at = await drawAndHold(page, [[100, 500], [300, 502]]);
+  await page.mouse.up();
+  await draw(page, [400, 500], [500, 560]);
+  await page.getByRole("button", { name: "Lasso", exact: true }).click();
+  const handles = page.locator(".shape-handle");
+  const pull = async (id: string, dx: number, dy: number) => {
+    const b = await boxOf(page.getByTestId(`shape-handle-${id}`));
+    const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 6 });
+    await page.mouse.up();
+  };
+
+  await page.mouse.click(...at([450, 530]));
+  await expect(page.locator("path.picked")).toHaveCount(1);
+  await expect(handles).toHaveCount(0);
+  await page.mouse.click(...at([700, 700]));
+
+  // Rektangeln: motsatt hörn ligger still.
+  await page.mouse.click(...at([200, 201]));
+  await expect(handles).toHaveCount(5);
+  const r0 = await boxOf(strokes.nth(0));
+  await pull("se", 60, 40);
+  const r1 = await boxOf(strokes.nth(0));
+  expect(Math.abs(r1.x - r0.x) + Math.abs(r1.y - r0.y)).toBeLessThan(2);
+  expect(Math.abs(r1.width - r0.width - 60)).toBeLessThan(3);
+  expect(Math.abs(r1.height - r0.height - 40)).toBeLessThan(3);
+  await page.getByRole("button", { name: "Ångra" }).click();
+  expect(Math.abs((await boxOf(strokes.nth(0))).width - r0.width)).toBeLessThan(7);
+
+  // Cirkeln: hörnet ändrar radien, sidan gör den till en ellips som går att vrida.
+  await page.mouse.click(...at([500, 190]));
+  await expect(handles).toHaveCount(8);
+  await pull("se", 40, 40);
+  const c = await boxOf(strokes.nth(1));
+  expect(Math.abs(c.width - c.height)).toBeLessThan(3);
+  await pull("e", 50, 0);
+  const e = await boxOf(strokes.nth(1));
+  expect(e.width - e.height).toBeGreaterThan(40);
+  await expect(page.getByTestId("shape-handle-rotate")).toHaveCount(1);
+  // Raden täcker inget handtag, inte heller när ellipsen är sned.
+  await pull("rotate", 60, 40);
+  const bar = await boxOf(page.getByTestId("selection-bar"));
+  for (const h of await handles.all()) {
+    const b = await boxOf(h);
+    expect(b.y + b.height / 2 < bar.y || b.y > bar.y + bar.height || b.x > bar.x + bar.width || b.x + b.width < bar.x).toBe(true);
+  }
+  // Två valda: inga handtag.
+  await page.mouse.click(...at([200, 201]));
+  await expect(handles).toHaveCount(0);
+  await page.mouse.click(...at([700, 700]));
+
+  // Linjen: dra änden nedåt. Kvar efter omladdning, och går att ändra igen.
+  await page.mouse.click(...at([200, 501]));
+  await expect(handles).toHaveCount(2);
+  await pull("end", 0, 100);
+  const l = await boxOf(strokes.nth(2));
+  expect(l.height).toBeGreaterThan(80);
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await expect(strokes).toHaveCount(4);
+  await page.getByRole("button", { name: "Lasso", exact: true }).click();
+  await page.mouse.click(...at([110, 505]));
+  await expect(handles).toHaveCount(2);
+});
+
+test("K-FIG-03: handen får darra när pennan hålls still, och bara tiden man ritade spelas upp", async ({ page }) => {
+  const strokes = page.locator('path[data-author="student"]');
+  const lastMs = () =>
+    page.evaluate(async (store) => {
+      const { useStore } = (await import(/* @vite-ignore */ store)) as { useStore: { getState(): { notebook: { pages: { elements: { times: number[] }[] }[] } } } };
+      return useStore.getState().notebook.pages[0].elements.at(-1)!.times.at(-1)!;
+    }, "/src/store.ts");
+  // Ett kort streck, och en hand som darrar under hela tiden.
+  const at = await drawAndHold(page, [[100, 200], [150, 203]], 0);
+  const drawn = Date.now();
+  for (let i = 0; Date.now() - drawn < 800; i++) {
+    await page.mouse.move(...at([150 + 2 * Math.sin(i * 1.7), 203 + 2 * Math.cos(i * 2.3)]));
+    await page.waitForTimeout(15);
+  }
+  await expect(page.getByTestId("live-shape")).toHaveCount(1);
+  await page.mouse.up();
+  expect(await heightOf(strokes)).toBeLessThan(5);
+  expect(await lastMs()).toBeLessThan(600);
+
+  // Helt stilla: tiden man ritade kortas inte.
+  const box = await boxOf(page.getByTestId("page").first());
+  await page.mouse.move(box.x + 100, box.y + 400);
+  await page.mouse.down();
+  for (let i = 1; i <= 20; i++) {
+    await page.mouse.move(box.x + 100 + i * 10, box.y + 400);
+    await page.waitForTimeout(40);
+  }
+  await page.waitForTimeout(650);
+  await expect(page.getByTestId("live-shape")).toHaveCount(1);
+  await page.mouse.up();
+  expect(await lastMs()).toBeGreaterThan(750);
+});
+
+test("K-PALM-01: en hand som landar på papperet medan pennan skriver tar inte bort strecket", async ({ page }) => {
+  const strokes = page.locator('path[data-author="student"]');
+  const box = await boxOf(page.getByTestId("page").first());
+  const cdp = await page.context().newCDPSession(page);
+  const pen = (type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number) =>
+    cdp.send("Input.dispatchMouseEvent", { type, x: box.x + x, y: box.y + 200, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, pointerType: "pen", force: 0.5 });
+  const touch = await fingers(page);
+  // Handen före pennan, och handen efter.
+  for (const [n, first] of [[1, true], [2, false]] as const) {
+    if (first) await touch("touchStart", box.x + 300, box.y + 400);
+    await pen("mousePressed", 100);
+    await pen("mouseMoved", 160);
+    if (!first) await touch("touchStart", box.x + 300, box.y + 400);
+    await page.waitForTimeout(400);
+    await expect(page.getByRole("menu", { name: "Snabbmeny" })).toHaveCount(0);
+    await pen("mouseMoved", 240);
+    await pen("mouseReleased", 240);
+    await touch("touchEnd");
+    await expect(strokes).toHaveCount(n);
+    expect((await boxOf(strokes.nth(n - 1))).width).toBeGreaterThan(130);
+  }
+});

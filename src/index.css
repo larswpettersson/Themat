@@ -427,6 +427,30 @@ button.icon {
   border: 2px solid #fff;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
 }
+.shape-handle {
+  width: 36px;
+  height: 36px;
+  cursor: move;
+}
+.shape-handle::before {
+  width: 14px;
+  height: 14px;
+}
+.shape-handle.n,
+.shape-handle.s {
+  cursor: ns-resize;
+}
+.shape-handle.w,
+.shape-handle.e {
+  cursor: ew-resize;
+}
+.shape-handle.rotate {
+  cursor: grab;
+}
+.shape-handle.rotate::before {
+  background: #fff;
+  border-color: #2563eb;
+}
 .image-delete circle {
   fill: #b91c1c;
   cursor: pointer;
