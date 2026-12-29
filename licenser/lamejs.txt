@@ -1,6 +1,6 @@
 Themat använder lamejs (@breezystack/lamejs), en JavaScript-version av MP3-kodaren LAME, för att göra om en egen inspelning till MP3.
 lamejs är oförändrad och ligger i en egen fil i bygget. Licens: GNU LGPL 3.0, som bygger på GNU GPL 3.0. Båda texterna står nedan.
-Källkod: https://www.npmjs.com/package/@breezystack/lamejs och https://github.com/zhuker/lamejs
+Källkod: https://www.npmjs.com/package/@breezystack/lamejs och https://github.com/shijinyu/lamejs
 LAME: https://lame.sourceforge.net
 Themats källkod, för den som vill bygga med en annan version av lamejs: https://github.com/larswpettersson/Themat
 
