@@ -201,6 +201,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-EXPL-11 | Matematik, enheter, kemi, årtal, pilar, förkortningar och andra symboler läses som svenska ord; vanlig text och texten på skärmen ändras inte | enhet, e2e |
 | K-EXPL-12 | En fras läses i taget. Pennan går mellan 0,7 och 2 gånger så fort för att bli klar samtidigt som rösten, pausen är längre mellan steg än inom ett steg, och röstens tempo lärs in och sparas på enheten | enhet, e2e |
 | K-EXPL-13 | Hastigheten växlar 1, 1,25, 1,5 och 0,75 och gäller både pennan och rösten direkt. Enhetens röst läser om frasen i den nya farten | enhet, e2e |
+| K-LJUD-01, A-LJUD-01 | Prov: ljud som är sparat i förväg spelas i explanogrammet i stället för enhetens röst, också i en annan hastighet och efter omladdning. I artefakten ligger ljudet i en egen fil i Drive, som inte skickas om när blocket ändras | e2e |
 | A-VOICE-07 | Claudes röst byter fart mitt i frasen, mellan 0,7 och 1,5 | e2e |
 | A-VOICE-06 | Claudes röst och enhetens röst hörs aldrig samtidigt, och enhetens röst startar direkt i trycket | e2e |
 | A-VOICE-08 | Claudes röst används även när Claudes språklista saknar svenska eller inte går att hämta | e2e |

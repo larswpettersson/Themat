@@ -233,6 +233,14 @@ function VoicePicker({ value, onChange }: { value: string; onChange: (id: string
           )}
         </div>
       ))}
+      {!CLOUD && GOOGLE && (
+        <p className="hint-text">
+          <button type="button" onClick={() => void useStore.getState().openSoundTrial()}>
+            Prova färdigt ljud
+          </button>{" "}
+          Öppnar ett nytt block där ljudet är sparat i förväg. Ljudprov: Google Cloud, CC BY 4.0.
+        </p>
+      )}
       {!voices.length && <p className="hint-text">Enheten visar inga svenska röster för appen. Prova den automatiska.</p>}
     </fieldset>
   );

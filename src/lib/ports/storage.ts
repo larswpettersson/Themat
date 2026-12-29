@@ -1,3 +1,4 @@
+import type { SoundFile } from "../../explain/saved";
 import type { Notebook, NotebookIndexEntry } from "../../types";
 
 /** Var blocken sparas. Appen vet inte om det är i webbläsaren eller på en server. */
@@ -9,6 +10,9 @@ export interface StorageAdapter {
   load(id: string): Promise<Notebook | undefined>;
   save(nb: Notebook): Promise<void>;
   remove(id: string): Promise<void>;
+  /** Prov: ljudet till ett explanogram, i en egen fil. Saknas i webbtjänsten än. */
+  loadSound?(id: string): Promise<SoundFile | undefined>;
+  saveSound?(sound: SoundFile): Promise<void>;
   /** Meddela när sparandet krånglar, och när det fungerar igen. Finns bara där det kan hända. */
   onTrouble?(tell: (trouble: SaveTrouble | null) => void): void;
 }

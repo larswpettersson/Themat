@@ -1,8 +1,10 @@
 import { canNarrate, changeRate, hush, prepareVoice, say, voiceKey, voiceRate, type Heard } from "../voice";
 import type { Reading, Unread } from "./narrator";
 import { cueAt, phraseMs, type Timeline } from "./order";
-import { learnPace } from "./pace";
+import { learnPace, paceOf } from "./pace";
 import { usePlayer } from "./player";
+import { playSound, setSoundRate, soundFor, stopSound, unlockSound } from "./saved";
+import type { Explain } from "../types";
 
 /*
  * Rösten i uppspelningen. iPhone och iPad tystar tal som inte startar i ett
@@ -20,6 +22,18 @@ let active: { rate: number; setRate(rate: number): void; cancel(): void } | null
 /** Så länge väntar en omläsning, så att man hinner trycka fram rätt hastighet. */
 const RESTART_MS = 400;
 
+/** Det sparade ljudet som spelas. Väljs i trycket och gäller tills nästa tryck, så att rösten aldrig byts mitt i. */
+let sound: ReturnType<typeof soundFor> = null;
+
+export function chooseSound(explain: Explain | undefined, texts: string[]): void {
+  sound = soundFor(explain, texts);
+  usePlayer.setState({ sound: sound?.voice ?? null });
+}
+
+export const canRead = (): boolean => sound !== null || canNarrate();
+export const readingPace = (): number => (sound ? sound.pace : paceOf());
+export const readingRate = (speed: number): number => (sound ? speed : voiceRate(speed));
+
 function speak(text: string, rate: number): Reading {
   const reading: Reading = { startedAt: null, heard: null, done: Promise.resolve(false) };
   let timer = 0;
@@ -30,7 +44,9 @@ function speak(text: string, rate: number): Reading {
     const begin = () => {
       const mine = ++round;
       const voice = voiceKey();
-      void say(text, {
+      const url = sound?.urls.get(text);
+      const saved = url !== undefined;
+      void (saved ? playSound.bind(null, url) : say.bind(null, text))({
         rate: me.rate,
         onStart: () => {
           if (mine !== round) return;
@@ -45,7 +61,7 @@ function speak(text: string, rate: number): Reading {
         if (active === me) active = null;
         if (r === "failed") usePlayer.setState({ voiceFailed: true });
         // Bara normal fart hela vägen säger något om tempot, och bara om ingen annan röst tog över.
-        const normal = rate === 1 && !changed;
+        const normal = rate === 1 && !changed && !saved;
         if (r === "ok" && reading.startedAt !== null && normal && voiceKey() === voice) learnPace(performance.now() - reading.startedAt, phraseMs(text));
         resolve(r === "ok");
       });
@@ -56,6 +72,7 @@ function speak(text: string, rate: number): Reading {
         if (next === me.rate) return;
         me.rate = next;
         changed = true;
+        if (sound) return setSoundRate(next);
         if (changeRate(next)) return;
         // Enhetens röst kan inte byta fart mitt i: läs om frasen. Pausen behövs också för
         // att iPhone och iPad inte ska tysta tal direkt efter ett avbrott.
@@ -78,17 +95,21 @@ function speak(text: string, rate: number): Reading {
 
 /** Hastigheten har ändrats: låt rösten följa med direkt. */
 export function speedChanged(speed: number): void {
-  active?.setRate(voiceRate(speed));
+  active?.setRate(readingRate(speed));
 }
 
 /** Anropas direkt i klicket som startar uppspelningen vid tiden t. */
-export function speakInClick(tl: Timeline, t: number): void {
+export function speakInClick(tl: Timeline, t: number, explain?: Explain): void {
   ahead = null;
   active?.cancel();
-  if (!canNarrate()) return;
+  stopSound();
+  chooseSound(explain, tl.cues.map((c) => c.text));
+  if (sound) hush();
+  if (!canRead()) return;
   usePlayer.setState({ voiceFailed: false });
   const cue = cueAt(tl, t);
-  if (cue && (t < cue.end || isUnread(t, cue.text))) ahead = { text: cue.text, reading: speak(cue.text, voiceRate(usePlayer.getState().speed)) };
+  if (cue && (t < cue.end || isUnread(t, cue.text))) ahead = { text: cue.text, reading: speak(cue.text, readingRate(usePlayer.getState().speed)) };
+  else if (sound) unlockSound();
   else prepareVoice();
 }
 
@@ -105,5 +126,6 @@ export function silence(stopped: Unread | null = null): void {
   active?.cancel();
   active = null;
   unread = stopped;
+  stopSound();
   hush();
 }

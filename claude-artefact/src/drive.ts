@@ -375,19 +375,22 @@ export function themaFolder(): Promise<string | null> {
 }
 
 /** Leta upp ett Themat-block i ett svar, som objekt, JSON-text eller base64. */
-export function findNotebook(v: unknown, depth = 0): string | null {
+type Wanted = (o: Record<string, unknown>) => boolean;
+const isNotebook: Wanted = (o) => typeof o.id === "string" && Array.isArray(o.pages);
+
+export function findNotebook(v: unknown, depth = 0, ok: Wanted = isNotebook): string | null {
   if (depth > 8 || v == null) return null;
   if (typeof v === "string") {
     const t = v.trim();
     if (t.startsWith("{")) {
       try {
-        return findNotebook(JSON.parse(t), depth + 1);
+        return findNotebook(JSON.parse(t), depth + 1, ok);
       } catch {
         // read_file_content skyddar tecken som [ ] _ * med bakstreck: ta bort dem och prova igen.
         const plain = t.replace(/\\([[\]_*#~`<>|])/g, "$1");
         if (plain !== t) {
           try {
-            return findNotebook(JSON.parse(plain), depth + 1);
+            return findNotebook(JSON.parse(plain), depth + 1, ok);
           } catch {
             /* inte JSON */
           }
@@ -397,7 +400,7 @@ export function findNotebook(v: unknown, depth = 0): string | null {
     if (/^[A-Za-z0-9+/=\s]{40,}$/.test(t)) {
       try {
         const bytes = Uint8Array.from(atob(t.replace(/\s/g, "")), (c) => c.charCodeAt(0));
-        return findNotebook(new TextDecoder().decode(bytes), depth + 1);
+        return findNotebook(new TextDecoder().decode(bytes), depth + 1, ok);
       } catch {
         /* inte base64 */
       }
@@ -406,15 +409,15 @@ export function findNotebook(v: unknown, depth = 0): string | null {
   }
   if (typeof v !== "object") return null;
   const o = v as Record<string, unknown>;
-  if (typeof o.id === "string" && Array.isArray(o.pages)) return JSON.stringify(o);
+  if (ok(o)) return JSON.stringify(o);
   for (const x of Array.isArray(v) ? v : Object.values(o)) {
-    const hit = findNotebook(x, depth + 1);
+    const hit = findNotebook(x, depth + 1, ok);
     if (hit) return hit;
   }
   return null;
 }
 
-export async function download(_clientId: string | undefined, id: string): Promise<string> {
+export async function download(_clientId: string | undefined, id: string, ok: Wanted = isNotebook): Promise<string> {
   let lastError: unknown = null;
   // download_file_content ger filens exakta byte; read_file_content en textversion.
   for (const tool of ["download_file_content", "read_file_content"]) {
@@ -423,10 +426,10 @@ export async function download(_clientId: string | undefined, id: string): Promi
       const key = pick(s, ["fileId", "file_id", "id", "documentId", "document_id"]) ?? "fileId";
       const r = await call(tool, { [key]: id });
       const nb =
-        findNotebook(r.structuredContent) ??
-        findNotebook(texts(r)) ??
-        findNotebook(r.payload) ??
-        findNotebook(r.content); // t.ex. {type:"resource", resource:{blob}}
+        findNotebook(r.structuredContent, 0, ok) ??
+        findNotebook(texts(r), 0, ok) ??
+        findNotebook(r.payload, 0, ok) ??
+        findNotebook(r.content, 0, ok); // t.ex. {type:"resource", resource:{blob}}
       if (nb) return nb;
     } catch (e) {
       lastError = e;
@@ -434,6 +437,15 @@ export async function download(_clientId: string | undefined, id: string): Promi
   }
   if (lastError) throw describe(lastError);
   throw new DriveError("Filen innehöll inget Themat-block.");
+}
+
+/** Prov: Drive-id för en fil med exakt det här namnet. */
+export async function findFile(name: string): Promise<string | undefined> {
+  const s = await schema("search_files");
+  const q = pick(s, ["query", "q", "searchQuery", "search_query", "text"]);
+  if (!q) return undefined;
+  const r = await call("search_files", { [q]: `title contains '${name}' and trashed = false` });
+  return filesIn(r).find((f) => f.name === name)?.id;
 }
 
 /** För felsökning i Inställningar: verktygen och deras argument. */

@@ -10,9 +10,10 @@
 // Appens nycklar: "notebooks" (listan) och "nb:<id>" (ett block). Blockets id i
 // appen är Drive-filens id när det lästes in; ett nytt block får ett eget id.
 
+import type { SoundFile } from "../../src/explain/saved";
 import type { Notebook, NotebookIndexEntry } from "../../src/types";
 import { cap } from "./claude";
-import { call, contentInput, describe, download, DriveError, firstId, listSaved, pick, schema, themaFolder } from "./drive";
+import { call, contentInput, describe, download, DriveError, findFile, firstId, listSaved, pick, schema, themaFolder } from "./drive";
 
 const MIME = "application/json";
 /** Spara när det varit stilla så här länge efter en ändring… */
@@ -96,6 +97,28 @@ async function readNotebook(id: string): Promise<Notebook | undefined> {
   if (!fileId) return undefined;
   const nb = JSON.parse(await download(undefined, fileId)) as Notebook;
   return { ...nb, id };
+}
+
+// Prov: sparat ljud ligger i en egen fil, så att det inte skickas om varje gång blocket sparas.
+const isSound = (key: string) => key.startsWith("ljud-");
+const soundName = (id: string) => `${id}.themat-ljud.json`;
+/** Ljudfiler som skapats i den här sessionen: Drive kan behöva en stund innan de går att söka fram. */
+const soundIds = new Map<string, string>();
+
+async function writeSound(sound: SoundFile): Promise<void> {
+  const s = await schema("create_file");
+  const input = await contentInput("create_file", s, soundName(sound.id), MIME, JSON.stringify(sound), false);
+  const parentKey = pick(s, ["parentId", "parent_id"]);
+  const folder = parentKey ? await themaFolder() : null;
+  if (parentKey && folder) input[parentKey] = folder;
+  const created = firstId(await call("create_file", input)).id;
+  if (!created) throw new DriveError("Google Drive sa inte vilken fil som skapades.");
+  soundIds.set(sound.id, created);
+}
+
+async function readSound(id: string): Promise<SoundFile | undefined> {
+  const fileId = soundIds.get(id) ?? (await findFile(soundName(id)));
+  return fileId ? (JSON.parse(await download(undefined, fileId, (o) => o.id === id && Array.isArray(o.parts))) as SoundFile) : undefined;
 }
 
 async function trashFile(fileId: string): Promise<void> {
@@ -191,6 +214,7 @@ export async function get<T = unknown>(key: string): Promise<T | undefined> {
       return [] as T;
     }
   }
+  if (isSound(key)) return (await readSound(key)) as T | undefined;
   if (!isNb(key)) return undefined;
   const id = idOf(key);
   if (latest.has(id)) return latest.get(id) as T | undefined;
@@ -205,6 +229,7 @@ export async function get<T = unknown>(key: string): Promise<T | undefined> {
 }
 
 export async function set(key: string, value: unknown): Promise<void> {
+  if (isSound(key)) return writeSound(value as SoundFile);
   if (!isNb(key)) return; // listan kommer från Drive, den sparas inte separat
   const id = idOf(key);
   latest.set(id, value as Notebook);

@@ -15,8 +15,7 @@ import type { DescribeOptions } from "./explain/describePrompt";
 import { usePlayer } from "./explain/player";
 import { addToStep, insertAfter, pausedAt, currentStep, hideSteps, resolve, schedule, showHidden } from "./explain/order";
 import { layoutNotes } from "./tutor/layout";
-import { speakInClick } from "./explain/speaker";
-import { paceOf } from "./explain/pace";
+import { chooseSound, readingPace, speakInClick } from "./explain/speaker";
 import { preferVoice } from "./speech";
 import { hush, prepareVoice, say } from "./voice";
 import type { Effort } from "./tutor/prompt";
@@ -271,6 +270,8 @@ interface State {
   printAs(subject: string, name: string): void;
   saveFile(subject: string, name: string): Promise<void>;
   importNotebook(json: string, source?: string): Promise<void>;
+  /** Prov: öppna ett explanogram med sparat ljud. */
+  openSoundTrial(): Promise<void>;
   /** Utan argument: hela sidan. Med lasso: bara det inringade. */
   askTutor(lasso?: Lasso, question?: string): Promise<void>;
   /** Skriv ny text på sidan i elevens handstil. Gäller det markerade. */
@@ -927,13 +928,17 @@ export const useStore = create<State>()((set, get) => ({
     usePlayer.getState().open(i);
     const page = nb.pages[i];
     const phrases = activePhrases(page);
-    if (phrases.length && usePlayer.getState().voice) speakInClick(schedule(page, resolve(page), phrases, paceOf()), 0);
+    chooseSound(page.explain, phrases.map((p) => p.text));
+    if (phrases.length && usePlayer.getState().voice) speakInClick(schedule(page, resolve(page), phrases, readingPace()), 0, page.explain);
   },
   editExplain: () => {
     const nb = get().notebook;
     if (!nb) return;
     set((st) => ({ pie: null, selection: null, selectedId: null, ...toolBack(st) }));
-    usePlayer.getState().openPaused(Math.min(get().activePage, nb.pages.length - 1));
+    const i = Math.min(get().activePage, nb.pages.length - 1);
+    const page = nb.pages[i];
+    chooseSound(page.explain, activePhrases(page).map((p) => p.text));
+    usePlayer.getState().openPaused(i);
   },
   closeExplain: () => usePlayer.getState().close(),
   setExplain(pageIndex, explain) {
@@ -1053,6 +1058,19 @@ export const useStore = create<State>()((set, get) => ({
     } catch (e) {
       set({ notice: { kind: "error", message: e instanceof Error ? e.message : String(e) } });
     }
+  },
+
+  async openSoundTrial() {
+    const { soundTrial } = await import("./explain/soundTrial");
+    const { notebook, sound } = soundTrial();
+    try {
+      await storage.saveSound?.(sound);
+    } catch (e) {
+      set({ notice: { kind: "error", message: `Ljudet gick inte att spara. ${e instanceof Error ? e.message : String(e)}` } });
+      return;
+    }
+    set({ settingsOpen: false });
+    await get().importNotebook(JSON.stringify(encodeNotebook(notebook)), "provet");
   },
 
   async importNotebook(json, source = "filen") {

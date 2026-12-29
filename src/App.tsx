@@ -9,6 +9,7 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { Toolbar } from "./components/Toolbar";
 import { imageFromDataTransfer, readAsDataUrl } from "./images";
 import { isNotebookFile } from "./localFile";
+import { preloadSound } from "./explain/saved";
 import { isShowing, usePlayer } from "./explain/player";
 import { useStore } from "./store";
 import { useWheelZoom } from "./zoom";
@@ -99,6 +100,9 @@ export default function App() {
   const panel = usePlayer((s) => s.page !== null && s.panel);
   useWheelZoom(mainRef, ready && !!pages);
 
+  // Sparat ljud hämtas när blocket öppnas, så att det finns när man trycker på Spela.
+  const sounds = pages?.flatMap((p) => p.explain?.audio ?? []).join(" ");
+  useEffect(() => sounds?.split(" ").filter(Boolean).forEach((id) => void preloadSound(id)), [sounds]);
   useEffect(() => {
     void useStore.getState().init();
   }, []);

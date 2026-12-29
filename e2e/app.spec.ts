@@ -2933,3 +2933,41 @@ test("K-PALM-01: en hand som landar på papperet medan pennan skriver tar inte b
     expect((await boxOf(strokes.nth(n - 1))).width).toBeGreaterThan(130);
   }
 });
+
+test("K-LJUD-01: sparat ljud spelas i explanogrammet, även efter omladdning, i rätt fart och utan enhetens röst", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { played: { ms: number; rate: number }[]; device: string[] };
+    w.played = [];
+    w.device = [];
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      this.addEventListener("ended", () => w.played.push({ ms: Math.round(this.duration * 1000), rate: this.playbackRate }), { once: true });
+      return play.call(this);
+    };
+    const speak = speechSynthesis.speak.bind(speechSynthesis);
+    speechSynthesis.speak = (u) => (u.text && w.device.push(u.text), speak(u));
+  });
+  await page.goto("/");
+  await menuItem(page, "Inställningar");
+  await page.getByRole("button", { name: "Prova färdigt ljud" }).click();
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Prov med sparat ljud");
+  const listen = async () => {
+    const before = await page.evaluate(() => (window as unknown as { played: unknown[] }).played.length);
+    await page.getByRole("button", { name: "Spela upp" }).click();
+    await expect(page.getByTestId("explain-subtitle")).toContainText("Rösten är AI-genererad (Google Kore).");
+    await page.getByRole("button", { name: "Hastighet" }).click();
+    await page.getByRole("button", { name: "Hastighet" }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { played: unknown[] }).played.length), { timeout: 15_000 }).toBe(before + 2);
+    await expect(page.getByRole("region", { name: "Spela upp" })).toHaveAttribute("data-ended", "true", { timeout: 10_000 });
+    await page.getByRole("region", { name: "Spela upp" }).getByRole("button", { name: "Klar", exact: true }).click();
+  };
+  await listen();
+  await page.reload();
+  await expect(page.getByTestId("page")).toHaveCount(1);
+  await page.waitForTimeout(500);
+  await listen();
+  const played = await page.evaluate(() => (window as unknown as { played: { ms: number; rate: number }[] }).played);
+  expect(played.map((x) => x.rate)).toEqual([1.5, 1.5]);
+  expect(played[0].ms).toBeLessThan(played[1].ms);
+  expect(await page.evaluate(() => (window as unknown as { device: string[] }).device)).toEqual([]);
+});

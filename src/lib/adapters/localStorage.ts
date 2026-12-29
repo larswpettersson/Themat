@@ -1,5 +1,6 @@
 import { del, get as idbGet, set as idbSet } from "idb-keyval";
 import { decodeNotebook, encodeNotebook, type StoredNotebook } from "../../notebookFormat";
+import type { SoundFile } from "../../explain/saved";
 import type { Notebook, NotebookIndexEntry } from "../../types";
 import type { StorageAdapter } from "../ports/storage";
 
@@ -26,5 +27,11 @@ export class LocalStorageAdapter implements StorageAdapter {
   }
   remove(id: string): Promise<void> {
     return del(nbKey(id));
+  }
+  loadSound(id: string): Promise<SoundFile | undefined> {
+    return idbGet(id);
+  }
+  saveSound(sound: SoundFile): Promise<void> {
+    return idbSet(sound.id, sound);
   }
 }
