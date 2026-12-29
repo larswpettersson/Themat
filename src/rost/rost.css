@@ -85,3 +85,10 @@
   border-radius: 50%;
   background: #dc2626;
 }
+.rost summary {
+  padding: 8px 0;
+  cursor: pointer;
+}
+.rost code {
+  overflow-wrap: anywhere;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { activePhrases } from "../explain/narration";
 import { newSoundId, soundIds, unpackNotebook, type SoundFile } from "../explain/soundFile";
 import { storage } from "../lib/storage";
@@ -39,6 +39,14 @@ const readKey = () => {
   }
 };
 const textsOf = (page: Page) => [...new Set(activePhrases(page).map((p) => p.text))];
+
+/** Webbplatsen som nyckeln ska begränsas till. */
+const SITE = "https://larswpettersson.github.io/*";
+const Out = ({ href, children }: { href: string; children: ReactNode }) => (
+  <a href={href} target="_blank" rel="noreferrer">
+    {children}
+  </a>
+);
 
 export function Rost() {
   const [key, setKey] = useState(readKey);
@@ -139,12 +147,25 @@ export function Rost() {
             }}
           />
         </label>
-        <p className="hint-text">
-          Sparas bara i den här webbläsaren.{" "}
-          <a href="https://github.com/larswpettersson/Themat#röst-till-explanogram" target="_blank" rel="noreferrer">
-            Så skaffar du nyckeln
-          </a>
-        </p>
+        <p className="hint-text">Sparas bara i den här webbläsaren. Din egen röst behöver ingen nyckel.</p>
+        <details>
+          <summary>Så skaffar du nyckeln</summary>
+          <ol>
+            <li>
+              Välj eller skapa ett projekt hos Google och <Out href="https://console.cloud.google.com/billing">koppla ett betalkonto</Out>. Sätt gärna en budgetvarning där.
+            </li>
+            <li>
+              <Out href="https://console.cloud.google.com/apis/library/texttospeech.googleapis.com">Slå på Cloud Text-to-Speech API</Out>.
+            </li>
+            <li>
+              <Out href="https://console.cloud.google.com/apis/credentials">Öppna Credentials</Out> och välj Create credentials → API key.
+            </li>
+            <li>
+              Begränsa nyckeln: under API restrictions bara Cloud Text-to-Speech API, och under Websites <code>{SITE}</code>.
+            </li>
+            <li>Klistra in nyckeln här ovanför.</li>
+          </ol>
+        </details>
       </section>
       <section>
         <h2>2. Välj block</h2>
