@@ -22,7 +22,7 @@ import {
   RULER_UI,
   type Ruler,
 } from "../ruler";
-import { dragHandle, findShape, frameCorners, handlesOf, HOLD_MS, shapePoints, type Handle } from "../shapes";
+import { beforeHold, dragHandle, findShape, frameCorners, handlesOf, HOLD_MS, shapePoints, type Handle } from "../shapes";
 import { RulerView } from "./RulerView";
 import { confirmDialog } from "../platform";
 import { anchorAt, dragZoom, pagesEl, animateZoom, zoomAnchored, type Anchor } from "../zoom";
@@ -538,7 +538,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const svgRef = useRef<SVGSVGElement>(null);
   const [live, setLive] = useState<{ points: Pt[]; pressure: boolean; done?: boolean } | null>(null);
   /** Platsen där pennan hålls still, tidtagningen för den, och figuren när strecket har rättats. */
-  const hold = useRef<{ x: number; y: number; timer: number; shape: Shape | null } | null>(null);
+  const hold = useRef<{ x: number; y: number; n: number; at: number; timer: number; shape: Shape | null } | null>(null);
   const activePointer = useRef<number | null>(null);
   const livePoints = useRef<Pt[]>([]);
   /** Händelsernas tid (event.timeStamp) för varje punkt i livePoints. */
@@ -612,16 +612,19 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   }, [tool]);
 
   /** Pennan har rört sig till (x, y) på skärmen. Hålls den still där en stund rättas figuren. true = den är rättad. */
-  const holdAt = (x: number, y: number): boolean => {
+  const holdAt = (x: number, y: number, at: number): boolean => {
     const h = hold.current;
     if (h && Math.hypot(x - h.x, y - h.y) <= (h.shape ? HOLD_LEAVE : HOLD_SLOP)) return !!h.shape;
     if (h) clearTimeout(h.timer);
+    const n = livePoints.current.length;
     hold.current = {
       x,
       y,
+      n,
+      at,
       shape: null,
       timer: window.setTimeout(() => {
-        const shape = findShape(livePoints.current);
+        const shape = findShape(beforeHold(livePoints.current, n));
         if (!shape || !hold.current) return;
         hold.current.shape = shape;
         cancelAnimationFrame(raf.current);
@@ -632,12 +635,12 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     return false;
   };
 
-  /** Sluta mäta, och ge tillbaka figuren om strecket rättades. */
-  const endHold = (): Shape | null => {
+  /** Sluta mäta, och ge tillbaka figuren om strecket rättades, och när pennan började hållas still. */
+  const endHold = (): { shape: Shape; at: number } | null => {
     if (hold.current) clearTimeout(hold.current.timer);
-    const shape = hold.current?.shape ?? null;
+    const h = hold.current;
     hold.current = null;
-    return shape;
+    return h?.shape ? { shape: h.shape, at: h.at } : null;
   };
 
   /** Avbryt det som pågår (drag, lasso, flytt) utan att spara något. */
@@ -827,6 +830,13 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
 
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     trackPen(e, true);
+    // En hand som landar medan pennan skriver gör ingenting: strecket får inte kapas.
+    if (e.pointerType === "touch" && penDown) return;
+    if (e.pointerType === "pen") {
+      // Handen låg redan där när pennan kom.
+      cancelLongPress();
+      fingerScroll.current = null;
+    }
     const s = useStore.getState();
     if (placing) return placeStart(e);
     if (rulerDown(e)) return;
@@ -917,6 +927,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   };
 
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    // Lyftet kan ha gått förlorat, om sidan byttes under pennan.
+    if (e.pointerType === "pen" && !e.buttons) penDown = false;
     const lp = longPress.current;
     if (lp && lp.id === e.pointerId && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > LONG_PRESS_SLOP) cancelLongPress();
     if (placeMove(e)) return;
@@ -983,7 +995,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         livePoints.current.push([x, y, livePressure.current ? ev.pressure : 0.5]);
         liveTimes.current.push(ev.timeStamp);
       }
-      const straight = holdAt(e.clientX, e.clientY);
+      const straight = holdAt(e.clientX, e.clientY, e.timeStamp);
       // Rita om högst en gång per bildruta.
       if (!raf.current && !straight) {
         raf.current = requestAnimationFrame(() => {
@@ -1060,7 +1072,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     activePointer.current = null;
     if (e.type === "pointerup") startErasing();
     eraseFrom.current = null;
-    const shape = endHold();
+    const straight = endHold();
     const edge = edgeLine.current;
     edgeLine.current = null;
     if (tool === "pen" && edge) {
@@ -1074,7 +1086,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
           : undefined;
       const id = useStore.getState().addStroke(index, pts, livePressure.current, time);
       // Det handritade läggs in först, så att Ångra ger tillbaka det.
-      if (id && shape) useStore.getState().straighten(index, id, shape);
+      if (id && straight) useStore.getState().straighten(index, id, straight.shape, straight.at - ts[0]);
       const xs = pts.map((p) => p[0]);
       const ys = pts.map((p) => p[1]);
       const small = Math.max(...xs) - Math.min(...xs) < 10 && Math.max(...ys) - Math.min(...ys) < 10;
@@ -1113,6 +1125,12 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     e.preventDefault();
     // Långt tryck med fingret på linjalen ska inte öppna menyn.
     if (rulerDrag.current) return;
+    // Handens långa tryck medan pennan skriver (Chromebook), eller ett streck som redan är på väg.
+    const xs = livePoints.current.map((p) => p[0]);
+    const ys = livePoints.current.map((p) => p[1]);
+    const drawn = Math.max(...xs) - Math.min(...xs) > 10 || Math.max(...ys) - Math.min(...ys) > 10;
+    const hand = penDown && (e.nativeEvent as PointerEvent).pointerType === "touch";
+    if (hand || (activePointer.current !== null && tool === "pen" && drawn)) return;
     // På Chromebook kommer menyn ibland först när pennan lyfts: då har trycket
     // redan blivit en prick. Ta bort den.
     const dot = lastDot.current;

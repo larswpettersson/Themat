@@ -2737,3 +2737,59 @@ test("K-FIG-02: rektangel, cirkel och linje ändras med handtag, och skrift har 
   await page.mouse.click(...at([110, 505]));
   await expect(handles).toHaveCount(2);
 });
+
+test("K-FIG-03: handen får darra när pennan hålls still, och bara tiden man ritade spelas upp", async ({ page }) => {
+  const strokes = page.locator('path[data-author="student"]');
+  const lastMs = () =>
+    page.evaluate(async (store) => {
+      const { useStore } = (await import(/* @vite-ignore */ store)) as { useStore: { getState(): { notebook: { pages: { elements: { times: number[] }[] }[] } } } };
+      return useStore.getState().notebook.pages[0].elements.at(-1)!.times.at(-1)!;
+    }, "/src/store.ts");
+  // Ett kort streck, och en hand som darrar under hela tiden.
+  const at = await drawAndHold(page, [[100, 200], [150, 203]], 0);
+  const drawn = Date.now();
+  for (let i = 0; Date.now() - drawn < 800; i++) {
+    await page.mouse.move(...at([150 + 2 * Math.sin(i * 1.7), 203 + 2 * Math.cos(i * 2.3)]));
+    await page.waitForTimeout(15);
+  }
+  await expect(page.getByTestId("live-shape")).toHaveCount(1);
+  await page.mouse.up();
+  expect(await heightOf(strokes)).toBeLessThan(5);
+  expect(await lastMs()).toBeLessThan(600);
+
+  // Helt stilla: tiden man ritade kortas inte.
+  const box = await boxOf(page.getByTestId("page").first());
+  await page.mouse.move(box.x + 100, box.y + 400);
+  await page.mouse.down();
+  for (let i = 1; i <= 20; i++) {
+    await page.mouse.move(box.x + 100 + i * 10, box.y + 400);
+    await page.waitForTimeout(40);
+  }
+  await page.waitForTimeout(650);
+  await expect(page.getByTestId("live-shape")).toHaveCount(1);
+  await page.mouse.up();
+  expect(await lastMs()).toBeGreaterThan(750);
+});
+
+test("K-PALM-01: en hand som landar på papperet medan pennan skriver tar inte bort strecket", async ({ page }) => {
+  const strokes = page.locator('path[data-author="student"]');
+  const box = await boxOf(page.getByTestId("page").first());
+  const cdp = await page.context().newCDPSession(page);
+  const pen = (type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number) =>
+    cdp.send("Input.dispatchMouseEvent", { type, x: box.x + x, y: box.y + 200, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, pointerType: "pen", force: 0.5 });
+  const touch = await fingers(page);
+  // Handen före pennan, och handen efter.
+  for (const [n, first] of [[1, true], [2, false]] as const) {
+    if (first) await touch("touchStart", box.x + 300, box.y + 400);
+    await pen("mousePressed", 100);
+    await pen("mouseMoved", 160);
+    if (!first) await touch("touchStart", box.x + 300, box.y + 400);
+    await page.waitForTimeout(400);
+    await expect(page.getByRole("menu", { name: "Snabbmeny" })).toHaveCount(0);
+    await pen("mouseMoved", 240);
+    await pen("mouseReleased", 240);
+    await touch("touchEnd");
+    await expect(strokes).toHaveCount(n);
+    expect((await boxOf(strokes.nth(n - 1))).width).toBeGreaterThan(130);
+  }
+});

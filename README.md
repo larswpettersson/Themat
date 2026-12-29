@@ -210,9 +210,12 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-LASSO-09 | Tas beskrivningen bort medan handledaren tänker står det inte att den är kvar | e2e |
 | K-LASSO-10 | Ett tryck på ett streck väljer bara det (mus, penna, finger, även zoomat), och ett tryck till tar bort det. Mitt i en vald ring händer inget, och handen som vilar bredvid pennan väljer inget. Text som följde med i en inringning går att trycka bort, och frågan gäller bara resten | e2e + enhet |
 | K-LASSO-11 | Duplicera gör en markerad kopia på sidan. Originalet ligger still, och Ångra tar bort hela kopian. Kopian syns även när markeringen fyller sidan, och hamnar där man pausade i explanogrammet | e2e + enhet |
+| K-LASSO-12 | Det valda går inte att dra helt utanför sidan: en bit är alltid kvar att ta tag i | enhet |
 | K-HINT-10 | Det handledaren säger stämmer får ett handskrivet R bredvid, på en plats inne på sidan utan skrift, som bubblan inte täcker | e2e + enhet |
 | K-FIG-01 | Hålls pennan still i slutet blir en linje, rektangel eller ellips rättad innan den lyfts. Ångra ger tillbaka det handritade. Vanlig skrift, små former och ett streck som ritas vidare rättas inte | e2e + enhet |
 | K-FIG-02 | En ensam vald figur har handtag: linjens ändar, rektangelns hörn, ellipsens hörn och sidor, och vridning. Skrift har inga. Ändringen går att ångra och är kvar efter omladdning | e2e + enhet |
+| K-FIG-03 | Handen får darra när pennan hålls still, även efter ett kort streck, och en ring får ha en liten glipa. Uppspelningen visar bara tiden man ritade | e2e + enhet |
+| K-PALM-01 | En hand på papperet medan pennan skriver tar inte bort strecket och öppnar inte snabbmenyn | e2e |
 | K-LASSO-06 | Lägg till beskrivning sparar egen text ord för ord utan AI; tom ruta ger ett förslag | e2e |
 | K-LASSO-07 | En nästan rektangulär eller elliptisk inringning blir en rak ram eller jämn ellips, men bara om samma skrift är vald | e2e + enhet |
 | A-EXPL-02 | Föreslå ordning godtar små avvikelser i svaret, frågar en gång till om det inte går att läsa och säger varför ett önskemål inte går | artefakt e2e + enhet |
