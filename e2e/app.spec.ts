@@ -1483,6 +1483,47 @@ test("K-LASSO-12/13: nedanför sista sidan skapas en ny, vid kanten scrollar det
   await expect(on(0)).toHaveCount(1);
 });
 
+test("K-LASSO-13: blocket sparas igen om det öppnas på nytt mitt i ett drag, eller om lyftet går förlorat", async ({ page }) => {
+  const { pages, on, grab } = await chosenAtBottom(page);
+  const was = await on(0).getAttribute("d");
+  await page.waitForTimeout(1000);
+  /** Kör i appens egen store. */
+  const store = (what: "reopen" | "carrying") =>
+    page.evaluate(async (what) => {
+      const path = "/src/store.ts";
+      const { useStore } = await import(/* @vite-ignore */ path);
+      const s = useStore.getState();
+      if (what === "reopen") await s.openNotebook(s.notebook.id);
+      return useStore.getState().carry !== null;
+    }, what);
+  await page.mouse.move(...grab);
+  await page.mouse.down();
+  await page.mouse.move(grab[0], grab[1] + 300, { steps: 4 });
+  expect(await store("carrying")).toBe(true);
+  expect(await store("reopen")).toBe(false);
+  await page.mouse.up();
+  await expect(on(0)).toHaveAttribute("d", was!);
+
+  // Lyftet kommer aldrig: nästa tryck lägger tillbaka det, och ett andra finger gör det inte.
+  await page.mouse.click(...grab);
+  await expect(page.locator("path.picked")).toHaveCount(1);
+  const send = (name: string, id: number, isPrimary: boolean, y: number) =>
+    pages.first().evaluate(
+      (svg, [name, id, isPrimary, x, y]) => {
+        svg.setPointerCapture = () => undefined;
+        svg.dispatchEvent(new PointerEvent(String(name), { pointerId: Number(id), pointerType: "touch", isPrimary: !!isPrimary, bubbles: true, button: 0, buttons: 1, clientX: Number(x), clientY: Number(y) }));
+      },
+      [name, id, isPrimary, grab[0], y] as const,
+    );
+  await send("pointerdown", 20, true, grab[1]);
+  await send("pointermove", 20, true, grab[1] + 200);
+  await send("pointerdown", 21, false, grab[1] - 200);
+  expect(await store("carrying")).toBe(true);
+  await send("pointerdown", 22, true, grab[1] - 200);
+  expect(await store("carrying")).toBe(false);
+  await expect(on(0)).toHaveAttribute("d", was!);
+});
+
 test("K-LASSO-13: pennan och fingret drar också till nästa sida", async ({ page }) => {
   for (const type of ["touch", "pen"]) {
     const { pages, on, grab } = await chosenAtBottom(page);

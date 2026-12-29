@@ -96,7 +96,8 @@ function moveExplain(from: Page, to: Page, moved: Set<string>): { from?: Explain
   const away = [...(to.explain?.hidden ?? []), ...hidden.taken.map((h) => ({ ...h, at: all.length }))];
   return {
     from: from.explain && { ...from.explain, steps: steps.left, hidden: hidden.left, narration: said.filter((p) => !goes(p.ids)), updatedAt },
-    to: { ...(to.explain ?? from.explain!), steps: all, hidden: away, narration, updatedAt },
+    // Bara ordningens ursprung ärvs. Annat, till exempel ett sparat ljud, hör till den gamla sidan.
+    to: { ...(to.explain ?? { by: from.explain!.by }), steps: all, hidden: away, narration, updatedAt },
   };
 }
 

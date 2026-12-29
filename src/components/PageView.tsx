@@ -962,6 +962,13 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       fingerScroll.current = null;
     }
     const s = useStore.getState();
+    if (s.carry) {
+      // Ett andra finger medan något dras gör ingenting.
+      if (!e.isPrimary) return;
+      // En ny första pekare: den förra lyftes utan att det märktes. Det som drogs läggs tillbaka, så att blocket sparas igen.
+      abortGesture();
+      s.cancelCarry();
+    }
     if (placing) return placeStart(e);
     if (rulerDown(e)) return;
     if (tool === "pan") return;

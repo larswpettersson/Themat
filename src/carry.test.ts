@@ -68,6 +68,11 @@ describe("byta sida (K-LASSO-14)", () => {
     expect(activePhrases(r.from).map((p) => p.text)).toEqual(["A", "AB"]);
     expect(resolve(r.to)).toEqual([{ ids: ["x"] }, { title: "Sedan", ids: ["b"] }]);
     expect(activePhrases(r.to).map((p) => p.text)).toEqual(["X", "B"]);
+    // En sida utan explanogram får inte den gamla sidans övriga fält, till exempel ett sparat ljud.
+    const withAudio = { ...from, explain: { ...from.explain!, audio: "ljud" } };
+    const fresh = moveToPage(withAudio, page("3", []), new Set(["b"]), 0, 0);
+    expect(fresh.to.explain).not.toHaveProperty("audio");
+    expect(fresh.from.explain).toHaveProperty("audio", "ljud");
     // Flyttas även det sista draget följer den delade frasen med, och hittar båda.
     const last = moveToPage(r.from, r.to, new Set(["a"]), 0, 0);
     expect(activePhrases(last.to).find((p) => p.text === "AB")?.ids).toEqual(["a", "b"]);
