@@ -1,5 +1,5 @@
 // Rösten i artefakten: Claudes diktering (dictation) och röst (tts) där de finns,
-// alltså i Chrome och skrivbordsappen, annars webbläsarens (Safari). I Claude-appen
+// annars webbläsarens. På vissa enheter måste användaren slå på ljudet med Claudes egen knapp. I Claude-appen
 // på iPad och iPhone finns ingen mikrofon för artefakter: då används tangentbordets.
 
 import type { DictationHandlers, Heard, SayOptions } from "../../src/voice";
@@ -18,7 +18,7 @@ import {
   type SpeechResult,
   type VoiceChoice,
 } from "../../src/speech";
-import { cap, errorCode, type Dictation, type Tts } from "./claude";
+import { cap, capLate, errorCode, type Dictation, type Tts } from "./claude";
 
 let dictation: Dictation | null = null;
 let tts: Tts | null = null;
@@ -33,16 +33,37 @@ void cap("dictation").then((d) => {
   dictation = d;
   if (d) changed();
 });
-void cap("tts").then(async (t) => {
-  if (!t) return;
-  // Bara om rösten kan svenska. Annars är webbläsarens svenska röst bättre.
-  const langs = await Promise.resolve(t.languages?.()).catch(() => undefined);
-  if (langs?.some((l) => l.toLowerCase().startsWith("sv"))) {
-    tts = t;
+/** Väntar fortfarande på besked om Claudes röst. */
+let waiting = true;
+/** Claudes egen ljudknapp: om Claude äger ljudet här, och om användaren har slagit på det. */
+let owned = false;
+let soundOn = false;
+/** Claude har svarat för en riktig plats i raden. */
+let asked = false;
+// Utan tidsgräns: rösten kan dröja över en minut och används då från nästa fras.
+void capLate("tts").then((t) => {
+  waiting = false;
+  tts = t;
+  if (t) {
+    // Rösten används även när språklistan saknar svenska: då känner Claude själv igen språket.
     t.onPosition?.((e) => heard?.({ ms: e.ms }));
-    changed();
+    t.onSound?.((e) => {
+      owned ||= e.drawn;
+      soundOn = e.on;
+      changed();
+    });
+    void askForSound(null);
   }
+  changed();
 });
+
+async function askForSound(slot: Element | null): Promise<void> {
+  const mine = await Promise.resolve(tts?.soundButton?.(slot, { tone: "light" })).catch(() => undefined);
+  if (mine === undefined) return;
+  owned ||= mine;
+  if (slot) asked = true;
+  changed();
+}
 
 /** I Safari och andra webbläsare får sidan använda webbläsarens taligenkänning, i Claude-apparna aldrig. */
 let browserMic = true;
@@ -113,13 +134,42 @@ const CLAUDE_VOICE = "buttery";
 const CLAUDE_RATE = 1.1;
 /** Claudes röst klarar 0,7 till 1,5. */
 const claudeRate = (rate: number): number => Math.round(Math.max(0.7, Math.min(1.5, rate * CLAUDE_RATE)) * 1000) / 1000;
-/** Claudes röst, om den finns och ingen annan är vald. */
-const withClaude = (id: string): Tts | null => (id === "" || id === CLAUDE ? tts : null);
+/** Så länge vilar Claudes röst efter två fel i rad. Ett enda fel gäller bara den frasen. */
+const REST_MS = 60_000;
+let failures = 0;
+let restUntil = 0;
+/** Enhetens röst tog över den senaste frasen. */
+let fellBack = false;
+/** Claudes röst läser just nu. */
+let claudeReads = false;
+
+/** Får Claudes röst läsa om ingen annan är vald? */
+const wanted = (id: string): boolean => id === "" || id === CLAUDE;
+/** Claudes röst, om den kan läsa nu och ingen annan är vald. */
+const withClaude = (id: string): Tts | null => (wanted(id) && (!owned || soundOn) && performance.now() >= restUntil ? tts : null);
+
+/** Ska raden ha en plats för Claudes ljudknapp? */
+export const hasSoundSlot = (): boolean => !!tts?.soundButton && !muted && wanted(preferredVoice()) && (owned || !asked);
+export const soundSlot = (el: Element | null): void => void askForSound(el);
+/** Claude äger ljudet, och användaren har inte slagit på det än. */
+export const soundOff = (): boolean => owned && !soundOn;
+/** Claudes röst väntar på att användaren slår på ljudet. */
+export const needsSound = (): boolean => soundOff() && hasSoundSlot();
+
+/** Vilken röst som läser, och varför. */
+export function voiceStatus(): string | null {
+  if (muted) return "Uppläsning är avstängd för Themat i Claudes behörigheter.";
+  if (waiting) return "Väntar på Claudes röst. Så länge läser enhetens röst.";
+  if (!tts) return "Claude erbjuder ingen egen röst här. Enhetens röst läser.";
+  if (soundOff()) return "Claudes röst är avstängd tills du trycker på ljudknappen i raden under ▶ Spela upp. Så länge läser enhetens röst.";
+  if (performance.now() < restUntil) return "Claudes röst svarar inte just nu. Enhetens röst läser, och appen försöker igen om en minut.";
+  return "Automatisk är Claudes röst Buttery.";
+}
 
 /** Rösten som läser, för tempot i pace.ts. "" = enhetens automatiska. */
 export const voiceKey = (): string => {
   const id = preferredVoice();
-  return withClaude(id) ? CLAUDE : id === CLAUDE ? "" : id;
+  return withClaude(id) && !fellBack ? CLAUDE : id === CLAUDE ? "" : id;
 };
 
 /** Röstens fart när uppspelningen går i den här hastigheten, 1 = normal. */
@@ -127,9 +177,8 @@ export const voiceRate = (speed: number): number => (withClaude(preferredVoice()
 
 /** Byt fart på det som läses. false = rösten kan inte det, frasen måste läsas om. */
 export function changeRate(rate: number): boolean {
-  const claude = withClaude(preferredVoice());
-  if (!claude?.setRate) return false;
-  void claude.setRate(claudeRate(rate)).catch(() => undefined);
+  if (!claudeReads || !tts?.setRate) return false;
+  void tts.setRate(claudeRate(rate)).catch(() => undefined);
   return true;
 }
 
@@ -137,7 +186,8 @@ export const voiceChoices = (): VoiceChoice[] => [...(tts ? [{ id: CLAUDE, name:
 
 export async function say(text: string, { rate = 1, onStart, onHeard, voice }: SayOptions = {}): Promise<SpeechResult> {
   if (muted) return "stopped";
-  const claude = withClaude(voice ?? preferredVoice());
+  // Provar man just Claudes röst visar Claude själv sin ljudknapp om den behövs.
+  const claude = voice === CLAUDE ? tts : withClaude(voice ?? preferredVoice());
   if (claude) {
     let started = false;
     const start = () => {
@@ -151,9 +201,13 @@ export async function say(text: string, { rate = 1, onStart, onHeard, voice }: S
     heard = follow;
     // En ny läsning med Claudes röst ersätter den förra, men enhetens röst måste tystas här.
     stopSpeaking();
+    claudeReads = true;
     try {
       await claude.speak(spokenText(text).slice(0, 2000), { voice: CLAUDE_VOICE, language: "sv", rate: claudeRate(rate) });
       start();
+      failures = 0;
+      restUntil = 0;
+      fellBack = false;
       return "ok";
     } catch (e) {
       const code = errorCode(e);
@@ -164,10 +218,19 @@ export async function say(text: string, { rate = 1, onStart, onHeard, voice }: S
       if (code === "stopped" || code === "not_granted") return "stopped";
       // Tillfälligt: för många läsningar, mikrofonen är på eller ett tryck saknas. Säg till och låt användaren försöka igen.
       if (code !== "unavailable" && code !== "upstream_error") return "failed";
-      tts = null;
+      // Bara den här frasen: nästa försöker med Claudes röst igen.
+      fellBack = true;
+      if (++failures >= 2) {
+        restUntil = performance.now() + REST_MS;
+        // Inställningar ska visa att vilan är slut.
+        setTimeout(changed, REST_MS + 50);
+      }
       changed();
     } finally {
-      if (heard === follow) heard = null;
+      if (heard === follow) {
+        heard = null;
+        claudeReads = false;
+      }
     }
   }
   // Direkt i trycket: iPhone och iPad tystar annars enhetens röst.

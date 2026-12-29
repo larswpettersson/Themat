@@ -79,6 +79,13 @@ export interface Tts {
   setRate?(rate: number): Promise<void>;
   /** Saknas i äldre versioner av Claude. */
   languages?(): Promise<string[]>;
+  /**
+   * Ber Claude rita sin egen ljudknapp över platsen, null = ta bort den. true där
+   * Claude äger knappen (Claude-appen på iPad och iPhone, Safari, Firefox): där
+   * är ljudet av tills användaren trycker på den.
+   */
+  soundButton?(slot: Element | null, opts?: { tone?: "light" | "dark" }): Promise<boolean>;
+  onSound?(f: (e: { drawn: boolean; on: boolean }) => void): Off;
 }
 
 interface Permissions {
@@ -122,6 +129,13 @@ export function cap<K extends keyof CapabilityMap>(name: K): Promise<CapabilityM
   }
   return p as Promise<CapabilityMap[K] | null>;
 }
+
+/** Som cap, men utan tidsgräns: för det som får komma efter starten. */
+export const capLate = <K extends keyof CapabilityMap>(name: K): Promise<CapabilityMap[K] | null> =>
+  Promise.resolve(window.claude?.use(name)).then(
+    (c) => (c ?? null) as CapabilityMap[K] | null,
+    () => null,
+  );
 
 /** Felkod från ett avvisat anrop, om det är ett av plattformens fel. */
 export const errorCode = (e: unknown): string | null =>
