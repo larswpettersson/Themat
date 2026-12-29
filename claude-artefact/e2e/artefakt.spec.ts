@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { checkCalmToolbar, checkHelpCoversAll, menuItem, moreItems } from "../../e2e/helpers.ts";
+import { checkCalmToolbar, checkHelpCoversAll, checkOneRow, menuItem, moreItems } from "../../e2e/helpers.ts";
 
 // Artefaktversionen med en låtsad window.claude: sample (handledaren), db och
 // user (lagring), mcp (Google Drive) och downloads. Inga riktiga anrop görs.
@@ -217,6 +217,12 @@ test.describe("med Claude", () => {
   test("K-TOOLBAR-01 / K-HELP-01: lugn verktygsrad på en rad, och Hjälp förklarar alla knappar", async ({ page }) => {
     await checkCalmToolbar(page);
     await checkHelpCoversAll(page);
+  });
+
+  test("K-TOOLBAR-03: verktygsraden är en rad på alla bredder", async ({ page }) => {
+    await draw(page, [100, 120], [300, 130]);
+    await expect(page.getByTestId("save-status")).toHaveText("Sparat i Drive", { timeout: 20_000 });
+    await checkOneRow(page);
   });
 
   test("A-EXPL-01: Föreslå ordning i uppspelningen går via Claude (sample)", async ({ page }) => {

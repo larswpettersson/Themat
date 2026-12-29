@@ -69,14 +69,17 @@ button.danger {
   color: #b91c1c;
 }
 
-/* --- Verktygsfält: en rad, scrollar i sidled om skärmen är för smal --- */
+/* --- Verktygsfält: alltid en rad. Statusrutorna (.status) fäster precis under den.
+   Raden krymper i steg, se @media nedan, och scrollar i sidled på telefon. --- */
 .toolbar {
   position: sticky;
   top: 0;
   z-index: 10;
   display: flex;
-  /* En rad på liggande skärm; på stående skärm får ikonerna radbryta. */
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
   gap: 4px;
   align-items: center;
   padding: 6px 10px;
@@ -86,8 +89,12 @@ button.danger {
 .toolbar > * {
   flex: none;
 }
+/* Blockets namn kortas av innan något annat behöver ge plats. */
 .toolbar select {
+  flex: 0 1 auto;
+  min-width: 80px;
   max-width: 170px;
+  text-overflow: ellipsis;
   padding: 6px;
   border-radius: 8px;
   border: 1px solid var(--line);
@@ -130,6 +137,72 @@ button.icon {
   justify-content: flex-end;
   overflow: hidden;
 }
+.save-icon {
+  display: none;
+}
+/* iPad liggande */
+@media (max-width: 1100px) {
+  .toolbar .sep {
+    margin: 0;
+  }
+}
+/* iPad stående: sparstatusen blir en ikon. */
+@media (max-width: 1000px) {
+  .save-slot {
+    width: 28px;
+    justify-content: center;
+  }
+  .save-slot .save-status {
+    padding: 0;
+  }
+  .save-icon {
+    display: block;
+  }
+  .save-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 900px) {
+  /* Mindre iPad stående */
+  .toolbar {
+    gap: 2px;
+    padding-inline: 6px;
+  }
+  .toolbar select {
+    min-width: 72px;
+  }
+  .save-slot {
+    width: 24px;
+  }
+  .toolbar .sep,
+  .toolbar .ask-text {
+    display: none;
+  }
+  .toolbar button.ask {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .toolbar button.zoom {
+    width: 48px;
+    font-size: 13px;
+  }
+}
+/* Telefon och delad skärm: raden scrollar, men Mer ligger kvar längst till höger. */
+@media (max-width: 760px) {
+  .toolbar .popover-root.end {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    border-radius: 8px;
+    background: #fafaf9;
+    box-shadow: 0 0 0 3px #fafaf9, 6px 0 0 3px #fafaf9;
+  }
+}
 .color-dot {
   display: block;
   width: 20px;
@@ -143,9 +216,10 @@ button.icon {
   position: relative;
   display: inline-flex;
 }
+/* Fast på skärmen (platsen sätts i Popover.tsx), annars klipps menyn av raden som scrollar. */
 .popover {
-  position: absolute;
-  top: calc(100% + 6px);
+  position: fixed;
+  top: 0;
   left: 0;
   z-index: 30;
   min-width: 180px;
@@ -156,10 +230,6 @@ button.icon {
   border: 1px solid var(--line);
   border-radius: 10px;
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
-}
-.popover.end {
-  left: auto;
-  right: 0;
 }
 .popover hr {
   border: 0;
@@ -833,6 +903,10 @@ label.radio .hint-text {
   align-items: center;
   gap: 2px;
 }
+/* Menyn följer med raden när sidan scrollas. */
+.selbar .popover {
+  position: absolute;
+}
 .selbar .sep {
   width: 1px;
   height: 24px;
@@ -937,6 +1011,7 @@ label.radio .hint-text {
 }
 
 .save-status {
+  position: relative;
   font-size: 13px;
   color: #475569;
   white-space: nowrap;
@@ -1381,7 +1456,7 @@ button.icon.small {
 }
 @media (max-width: 900px) {
   .explain-recorder {
-    top: calc(var(--toolbar, 92px) + 6px);
+    top: calc(var(--toolbar, 49px) + 6px);
     bottom: auto;
   }
 }

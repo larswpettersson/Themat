@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { checkCalmToolbar, checkHelpCoversAll, fakeSpeech, fakeVoice, hear, said, menuItem, spoken } from "./helpers.ts";
+import { checkCalmToolbar, checkOneRow, checkHelpCoversAll, fakeSpeech, fakeVoice, hear, said, menuItem, spoken } from "./helpers.ts";
 
 /** Elementets ruta. Väntar tills sidan har ritats klart (annars null direkt efter laddning). */
 async function boxOf(l: Locator) {
@@ -1138,7 +1138,7 @@ test("K-HINT-05: sudda över ett tips tar bort det, och lasso + Radera gör det 
   await expect(strokes).toHaveCount(1);
 });
 
-test("K-TOOLBAR-02: när raden radbryter ligger menyerna helt inne på skärmen", async ({ page }) => {
+test("K-TOOLBAR-02: på smal skärm ligger menyerna helt inne på skärmen", async ({ page }) => {
   await page.setViewportSize({ width: 700, height: 800 });
   for (const name of ["Mer", "Färg", "Tjocklek"]) {
     await page.locator("header.toolbar").getByRole("button", { name: new RegExp(`^${name}`) }).click();
@@ -1149,7 +1149,7 @@ test("K-TOOLBAR-02: när raden radbryter ligger menyerna helt inne på skärmen"
     expect(m.x + m.width, name).toBeLessThanOrEqual(700);
     await page.keyboard.press("Escape");
   }
-  // Mer längst till vänster (som när raden radbryter på Chromebook): menyn flyttas in.
+  // Mer längst till vänster : menyn flyttas in.
   await page.evaluate(() => {
     const root = [...document.querySelectorAll("header.toolbar .popover-root")].find((r) => r.querySelector('[aria-label="Mer"]'));
     (root as HTMLElement).style.order = "-1";
@@ -1792,6 +1792,19 @@ test("K-TOUCH-01: sidan tar själv emot beröring (iOS gester stör inte), knapp
 
 test("K-TOOLBAR-01: lugn verktygsrad på en rad i 1366×768, inget flyttas", async ({ page }) => {
   await checkCalmToolbar(page);
+});
+
+test("K-TOOLBAR-03: en rad på alla bredder, och felmeddelandet syns under den", async ({ page }) => {
+  await checkOneRow(page);
+  await page.route("https://api.anthropic.com/**", (route) => route.fulfill({ status: 500, json: {} }));
+  await page.setViewportSize({ width: 700, height: 800 });
+  await draw(page, [100, 100], [300, 140]);
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  const error = page.getByRole("alert");
+  await expect(error).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => window.scrollTo(0, 600));
+  const bar = await boxOf(page.locator("header.toolbar"));
+  expect((await boxOf(error)).y).toBeGreaterThanOrEqual(bar.y + bar.height);
 });
 
 test("K-PEN-01: färg och tjocklek har egna knappar som visar valet och inte byter verktyg", async ({ page }) => {
