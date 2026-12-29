@@ -178,6 +178,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-PIE-03 | På iPad öppnar ett stilla finger snabbmenyn; en penna som står still mitt i skrivandet gör det inte | e2e |
 | K-TOUCH-01 | Sidan tar själv emot beröring så att iOS gester (Scribble, långt tryck) inte tappar snabba streck; knappar i sidan och Bläddra fungerar | e2e |
 | K-TOOLBAR-03 | Verktygsraden är en rad på alla bredder och täcker inte felmeddelanden, allt ryms på iPad, och på telefon syns alltid Mer (webbappen och artefakten) | e2e |
+| K-TOOLBAR-04 | Menyn i raden vid lassot ligger inne på skärmen även längst ned | e2e |
 | K-TOOLBAR-01 | Verktygsraden ryms på en rad i 1366×768, samma knappar syns med alla verktyg och inget flyttas när en meny fälls ut (alla fyra versionerna) | e2e |
 | K-PEN-01 | Färg och tjocklek har egna knappar som visar valet och inte byter verktyg; snabbmenyns färger väljer pennan | e2e |
 | K-ZOOM-02 | Dubbeltryck med fingret zoomar mjukt till 200 % runt platsen, som står still under fingret | e2e |

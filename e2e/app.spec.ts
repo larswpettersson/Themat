@@ -1794,6 +1794,23 @@ test("K-TOOLBAR-01: lugn verktygsrad på en rad i 1366×768, inget flyttas", asy
   await checkCalmToolbar(page);
 });
 
+test("K-TOOLBAR-04: menyn i lassoraden ligger inne på skärmen även längst ned", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await draw(page, [100, 420], [300, 430]);
+  const bar = await lassoAround(page, [[80, 390], [330, 390], [330, 460], [80, 460], [80, 392]]);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const button = bar.getByRole("button", { name: "Zooma" });
+  const menu = page.getByRole("menu", { name: "Zooma" });
+  // Knappen vid nederkanten: menyn ligger ovanför den.
+  const b0 = await boxOf(button);
+  await page.setViewportSize({ width: 1024, height: Math.ceil(b0.y + b0.height + 12) });
+  await button.click();
+  await expect(menu).toBeVisible();
+  const [m, b] = [await boxOf(menu), await boxOf(button)];
+  expect(m.y).toBeGreaterThanOrEqual(0);
+  expect(m.y + m.height).toBeLessThanOrEqual(b.y);
+});
+
 test("K-TOOLBAR-03: en rad på alla bredder, och felmeddelandet syns under den", async ({ page }) => {
   await checkOneRow(page);
   await page.route("https://api.anthropic.com/**", (route) => route.fulfill({ status: 500, json: {} }));
@@ -1805,6 +1822,9 @@ test("K-TOOLBAR-03: en rad på alla bredder, och felmeddelandet syns under den",
   await page.evaluate(() => window.scrollTo(0, 600));
   const bar = await boxOf(page.locator("header.toolbar"));
   expect((await boxOf(error)).y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  // Även om raden någon gång blir högre.
+  await page.addStyleTag({ content: "header.toolbar { min-height: 100px; }" });
+  await expect.poll(async () => (await boxOf(error)).y).toBeGreaterThanOrEqual(100);
 });
 
 test("K-PEN-01: färg och tjocklek har egna knappar som visar valet och inte byter verktyg", async ({ page }) => {

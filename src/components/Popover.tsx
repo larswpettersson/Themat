@@ -45,7 +45,7 @@ export function Popover({
   }, [open]);
 
   const menu = useRef<HTMLDivElement>(null);
-  // Lägg menyn under knappen, men alltid inne på skärmen.
+  // Lägg menyn under knappen, eller ovanför när den inte får plats där. Alltid inne på skärmen.
   useLayoutEffect(() => {
     if (!open) return;
     const fit = () => {
@@ -57,7 +57,11 @@ export function Popover({
       const m = 8;
       const wanted = align === "end" ? b.right - r.width : b.left;
       const left = Math.max(m, Math.min(wanted, window.innerWidth - m - r.width));
-      el.style.translate = `${Math.round(left - r.left)}px ${Math.round(b.bottom + 6 - r.top)}px`;
+      const lowest = window.innerHeight - m - r.height;
+      const below = b.bottom + 6;
+      const above = b.top - 6 - r.height;
+      const top = below <= lowest ? below : above >= m ? above : Math.max(m, lowest);
+      el.style.translate = `${Math.round(left - r.left)}px ${Math.round(top - r.top)}px`;
     };
     fit();
     window.addEventListener("resize", fit);

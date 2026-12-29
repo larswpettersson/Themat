@@ -316,7 +316,7 @@ button.icon {
 /* --- Status --- */
 .status {
   position: sticky;
-  top: 56px;
+  top: calc(var(--toolbar-height, 49px) + 7px);
   z-index: 9;
   margin: 8px auto 0;
   max-width: 794px;
