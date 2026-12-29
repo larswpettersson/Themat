@@ -3117,6 +3117,71 @@ test("K-LJUD-05: en vuxen läser in explanogrammet, gör om en mening och tar bo
   expect(sent).toEqual([]);
 });
 
+test("K-LJUD-05: en inspelning som ångras eller fastnar medan mikrofonen startar stänger mikrofonen", async ({ page, context }) => {
+  await context.grantPermissions(["microphone"]);
+  // Mikrofonen svarar först när testet säger till, och alla spår sparas.
+  await page.addInitScript(() => {
+    const w = window as unknown as { tracks: MediaStreamTrack[]; answer: () => void };
+    w.tracks = [];
+    const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (c) => {
+      await new Promise<void>((resolve) => (w.answer = resolve));
+      const stream = await get(c);
+      w.tracks.push(...stream.getTracks());
+      return stream;
+    };
+  });
+  const answer = () => page.evaluate(() => (window as unknown as { answer: () => void }).answer());
+  const tracks = () => page.evaluate(() => (window as unknown as { tracks: MediaStreamTrack[] }).tracks.map((t) => t.readyState));
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock());
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(1000);
+  await page.goto("/rost.html");
+  await page.getByLabel("Block i webbappen på den här enheten").selectOption({ label: "Block med ljud" });
+  const section = page.getByRole("region", { name: "Sida 1" });
+  await section.getByRole("radio", { name: "Min egen röst" }).check();
+  const rows = section.getByRole("listitem");
+  const rec = (i: number) => rows.nth(i).getByRole("button", { name: /^Spela in/ });
+
+  await rec(0).click();
+  await expect(rows.nth(0)).toContainText("Startar mikrofonen");
+  await rec(0).click();
+  await expect(rows.nth(0)).toContainText("Inte inspelad");
+  await answer();
+  await expect.poll(tracks).toEqual(["ended"]);
+  await expect(rows.nth(0)).toContainText("Inte inspelad");
+
+  // Webbläsaren säger aldrig att inspelningen har börjat.
+  await page.evaluate(() => (MediaRecorder.prototype.start = () => {}));
+  await rec(0).click();
+  await answer();
+  await expect(section.getByRole("alert")).toContainText("Mikrofonen gick inte att starta", { timeout: 8000 });
+  expect(await tracks()).toEqual(["ended", "ended"]);
+});
+
+test("K-LJUD-05: osparade inspelningar är kvar när det sparade ljudet med Kore tas bort", async ({ page, context }) => {
+  await context.grantPermissions(["microphone"]);
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock());
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(1000);
+  await page.goto("/rost.html");
+  page.on("dialog", (d) => void d.accept());
+  await page.getByLabel("Block i webbappen på den här enheten").selectOption({ label: "Block med ljud" });
+  const section = page.getByRole("region", { name: "Sida 1" });
+  await section.getByRole("radio", { name: "Min egen röst" }).check();
+  const row = section.getByRole("listitem").nth(0);
+  await row.getByRole("button", { name: /^Spela in/ }).click();
+  await expect(row).toContainText("Läs nu.");
+  await page.waitForTimeout(1500);
+  await row.getByRole("button", { name: /^Spela in/ }).click();
+  await expect(row).toContainText("Inspelad,");
+  await section.getByRole("button", { name: "Ta bort ljudet" }).click();
+  await expect(section.getByRole("button", { name: "Ta bort ljudet" })).toHaveCount(0);
+  await expect(row).toContainText("Inspelad,");
+  await section.getByRole("radio", { name: "Google Kore" }).check();
+  await expect(section.getByRole("button", { name: /^Lyssna/ })).toHaveCount(0);
+});
+
 test("K-LJUD-05: tas ljudet bort på en sida är det kvar på en annan sida som delar det", async ({ page }) => {
   const nb = JSON.parse(soundBlockJson());
   nb.pages.push({ ...nb.pages[0], id: "p2", elements: nb.pages[0].elements.map((e: object, i: number) => ({ ...e, id: `två-${i}` })), explain: { ...nb.pages[0].explain, steps: [{ ids: ["två-0"] }, { ids: ["två-1"] }], narration: nb.pages[0].explain.narration.map((n: object, i: number) => ({ ...n, ids: [`två-${i}`] })) } });

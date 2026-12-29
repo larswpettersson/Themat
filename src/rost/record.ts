@@ -16,6 +16,11 @@ export interface Recording {
 /** En mening är kort. Glömmer man att stoppa slutar inspelningen själv. */
 export const MAX_MS = 60_000;
 
+/** Den svagaste inspelning som godtas blir starkare än så här efter toPcm. */
+const SILENT = 0.02;
+/** Så länge får mikrofonen dröja innan den ger upp. */
+const START_MS = 5_000;
+
 /** Safari: säg till när ljudet ska spelas upp som vanligt igen. */
 const session = (type: "play-and-record" | "playback") => {
   const s = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
@@ -25,6 +30,8 @@ const session = (type: "play-and-record" | "playback") => {
     /* gäller bara volymen */
   }
 };
+
+let latest = 0;
 
 function micError(e: unknown): Error {
   const name = e instanceof DOMException ? e.name : "";
@@ -38,11 +45,14 @@ function micError(e: unknown): Error {
 export async function record(onLost: () => void): Promise<Recording> {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") throw new Error("Den här webbläsaren kan inte spela in ljud.");
   let stream: MediaStream;
+  const mine = ++latest;
+  // En avbruten start får inte ändra ljudet för en nyare inspelning.
+  const quiet = () => mine === latest && session("playback");
   session("play-and-record");
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, noiseSuppression: true, autoGainControl: true } });
   } catch (e) {
-    session("playback");
+    quiet();
     throw micError(e);
   }
   let open = true;
@@ -50,7 +60,7 @@ export async function record(onLost: () => void): Promise<Recording> {
     open = false;
     document.removeEventListener("visibilitychange", hidden);
     stream.getTracks().forEach((t) => t.stop());
-    session("playback");
+    quiet();
   };
   const lost = () => {
     if (!open) return;
@@ -71,7 +81,9 @@ export async function record(onLost: () => void): Promise<Recording> {
     document.addEventListener("visibilitychange", hidden);
     const started = new Promise<void>((resolve) => recorder.addEventListener("start", () => resolve()));
     recorder.start();
-    await started;
+    let timer = 0;
+    const late = new Promise<never>((_, reject) => (timer = window.setTimeout(() => reject(new Error("start")), START_MS)));
+    await Promise.race([started, late]).finally(() => clearTimeout(timer));
     return {
       async stop() {
         if (recorder.state !== "inactive") recorder.stop();
@@ -85,7 +97,7 @@ export async function record(onLost: () => void): Promise<Recording> {
         const part = await encode(audio.getChannelData(0));
         // Lyssna på resultatet: en tyst fil ska aldrig se ut som en lyckad inspelning.
         const back = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(Uint8Array.from(atob(part.mp3), (c) => c.charCodeAt(0)).buffer);
-        if (back.getChannelData(0).reduce((m, s) => Math.max(m, Math.abs(s)), 0) < 0.2) throw new Error("Ljudet blev tyst när det gjordes om till MP3. Spela in meningen igen.");
+        if (back.getChannelData(0).reduce((m, s) => Math.max(m, Math.abs(s)), 0) < SILENT) throw new Error("Ljudet blev tyst när det gjordes om till MP3. Spela in meningen igen.");
         return part;
       },
       cancel: close,

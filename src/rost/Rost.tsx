@@ -268,6 +268,8 @@ function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
   const own = kind === "recorded";
   const missing = texts.filter((t) => !parts.has(t));
   const ready = !missing.length;
+  /** Ljudet som visas är inte det som är sparat. */
+  const unsavedHere = changed[kind] || saved?.kind !== kind;
 
   /** Spela en fras i taget, med samma ljudelement: iPad tillåter bara ljud som startats i ett tryck. */
   const play = (queue: string[]) => {
@@ -328,7 +330,11 @@ function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
   /** Den röda pricken: börja läsa in meningen, eller sluta. */
   const toggleReading = async (text: string) => {
     if (recording.current) {
-      if (recording.current.text === text) await finish();
+      if (recording.current.text !== text) return;
+      if (recording.current.mic) return finish();
+      // Ångrat innan mikrofonen är igång: den stängs så fort den svarar.
+      recording.current = null;
+      setReading(null);
       return;
     }
     stop();
@@ -365,13 +371,16 @@ function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
   }, [since]);
 
   const remove = async () => {
-    if (!confirm("Ta bort ljudet till den här sidan? Texten är kvar.")) return;
+    if (!saved) return;
+    const lost = changed[saved.kind] ? " Det nya ljudet som du inte har sparat försvinner också." : "";
+    if (!confirm(`Ta bort ljudet till den här sidan? Texten är kvar.${lost}`)) return;
     stop();
     setError("");
     try {
       await approve(page.id, null);
-      setMade({ ai: new Map(), recorded: new Map() });
-      setChanged({ ai: false, recorded: false });
+      // Den andra rösten kan ha ljud som inte är sparat än. Det är kvar.
+      setMade((old) => ({ ...old, [saved.kind]: new Map() }));
+      setChanged((old) => ({ ...old, [saved.kind]: false }));
     } catch (e) {
       setError(`Ljudet gick inte att ta bort. ${message(e)}`);
     }
@@ -413,7 +422,7 @@ function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
           </label>
         ))}
       </fieldset>
-      {own && <p className="hint-text">Tryck på Spela in, läs meningen och tryck en gång till. Tystnaden före och efter klipps bort. Blir det fel spelar du in meningen igen.</p>}
+      {own && <p className="hint-text">Tryck på Spela in, läs meningen och tryck en gång till. Tystnaden före och efter klipps bort. Blir det fel spelar du in meningen igen. Ljudet görs om till MP3 med <Out href="https://lame.sourceforge.net">LAME</Out> genom lamejs (<Out href="licenser/lamejs.txt">LGPL-3.0</Out>).</p>}
       <ol>
         {texts.map((t) => {
           const part = parts.get(t);
@@ -462,7 +471,7 @@ function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
               Spela allt
             </button>
           ))}
-        {ready && changed[kind] && (
+        {ready && unsavedHere && (
           <button type="button" className="primary" disabled={!!busy || reading !== null} onClick={() => void save()}>
             Godkänn och spara
           </button>
@@ -474,9 +483,9 @@ function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
         )}
         {busy && <span role="status">{busy}</span>}
         {own && !ready && <span>{`${texts.length - missing.length} av ${texts.length} meningar inspelade`}</span>}
-        {ready && saved?.kind === kind && !changed[kind] && !busy && <span role="status">Ljudet är godkänt och sparat.</span>}
+        {ready && !unsavedHere && !busy && <span role="status">Ljudet är godkänt och sparat.</span>}
       </div>
-      {ready && changed[kind] && saved && saved.kind !== kind && <p className="hint-text">Ljudet med {saved.voice === VOICE ? VOICE : "din egen röst"} ersätts när du godkänner.</p>}
+      {ready && saved && saved.kind !== kind && <p className="hint-text">Ljudet med {saved.voice === VOICE ? VOICE : "din egen röst"} ersätts när du godkänner.</p>}
       {!own && !apiKey && !ready && <p className="hint-text">Lägg in nyckeln först.</p>}
       {ready && size > DRIVE_MAX && <p className="hint-text">Ljudet är längre än ungefär två och en halv minuter. Då kan det vara för stort för Google Drive-kopplingen i Claude. Dela gärna upp explanogrammet på två sidor.</p>}
       {error && <p role="alert">{error}</p>}
