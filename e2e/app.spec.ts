@@ -3338,3 +3338,70 @@ test("K-LJUD-05: ljud som godkänns medan blocket är öppet i en annan flik skr
   expect((await stored()).pages[0].explain.audio).toBeUndefined();
   expect((await storedKeys(page)).filter((k) => k.startsWith("ljud-"))).toEqual([]);
 });
+
+test("K-LJUD-06: kommer man tillbaka till en vilande sida hämtas det nya ljudet, och det nyss ritade är kvar", async ({ page }) => {
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock());
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(1000);
+  // Ett nytt ljud sparas utan att appen får veta det.
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const open = indexedDB.open("keyval-store");
+        open.onsuccess = () => {
+          const tx = open.result.transaction("keyval", "readwrite");
+          const all = tx.objectStore("keyval");
+          const r = all.get("nb:ljudblock");
+          r.onsuccess = () => {
+            r.result.pages[0].explain.audio = "ljud-nytt";
+            all.put(r.result, "nb:ljudblock");
+          };
+          tx.oncomplete = () => (open.result.close(), done());
+        };
+      }),
+  );
+  await draw(page, [100, 500], [300, 510]);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await draw(page, [100, 600], [300, 610]);
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(4);
+  await page.waitForTimeout(1000);
+  const saved = await page.evaluate(
+    () =>
+      new Promise<{ pages: { elements: unknown[]; explain: { audio: string } }[] }>((resolve) => {
+        const open = indexedDB.open("keyval-store");
+        open.onsuccess = () => {
+          const r = open.result.transaction("keyval").objectStore("keyval").get("nb:ljudblock");
+          r.onsuccess = () => (open.result.close(), resolve(r.result));
+        };
+      }),
+  );
+  expect(saved.pages[0].explain.audio).toBe("ljud-nytt");
+  expect(saved.pages[0].elements).toHaveLength(4);
+});
+
+test("K-LJUD-07: går mappen inte att nå försvinner blocket ändå ur appen när det raderas", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker =
+      async () => (await navigator.storage.getDirectory()).getDirectoryHandle("Themat", { create: true });
+  });
+  await page.reload();
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock());
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await menuItem(page, "Inställningar");
+  await page.getByRole("button", { name: "Välj mapp…" }).click();
+  await expect(page.getByTestId("folder-name")).toHaveText("Themat");
+  await page.getByRole("button", { name: "Avbryt" }).click();
+  await page.waitForTimeout(1000);
+  // removeBlock läser sin karta ur databasen först: låt den läsningen misslyckas.
+  await page.evaluate(() => {
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (key) {
+      if (key === "folderMap") throw new DOMException("nej", "NotAllowedError");
+      return get.call(this, key);
+    };
+  });
+  page.on("dialog", (d) => void d.accept());
+  await menuItem(page, "Radera block");
+  await expect(page.getByLabel("Välj block").locator("option", { hasText: "Block med ljud" })).toHaveCount(0);
+  await expect(page.getByText("Block med ljud är raderat här, men mappen Themat gick inte att nå.")).toBeVisible();
+});

@@ -111,7 +111,7 @@ export default function App() {
   useEffect(() => {
     const stop = onNewSound((m) => useStore.getState().useNewSound(m));
     const onShow = (e: PageTransitionEvent) => {
-      if (e.persisted) window.location.reload();
+      if (e.persisted) void useStore.getState().readNewSounds();
     };
     window.addEventListener("pageshow", onShow);
     return () => {

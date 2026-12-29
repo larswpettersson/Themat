@@ -233,6 +233,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-LJUD-06 | En vuxen kan läsa in explanogrammet själv på samma sida, en mening i taget, och göra om en mening eller ta bort ljudet. Inget skickas iväg. En avbruten inspelning ersätter aldrig den gamla, och en tyst sparas aldrig. Egen röst märks inte som AI | enhet, e2e |
 | K-LJUD-03, K-LJUD-04 | Ljudet följer med när blocket sparas som fil, i Google Drive eller i mappen, och två kopior av ett block delar aldrig ljudfil | enhet, e2e |
 | K-LJUD-05 | Godkänns ett ljud medan blocket är öppet i en annan flik behålls både ljudet och det som ritas där, även efter Ångra | e2e |
+| K-LJUD-06, K-LJUD-07 | En vilande sida hämtar nya ljud utan att laddas om, så att det nyss ritade är kvar. Går mappen inte att nå försvinner ett raderat block ändå ur appen | e2e |
 | A-VOICE-07 | Claudes röst byter fart mitt i frasen, mellan 0,7 och 1,5 | e2e |
 | A-VOICE-06 | Claudes röst och enhetens röst hörs aldrig samtidigt, och enhetens röst startar direkt i trycket | e2e |
 | A-VOICE-08 | Claudes röst används även när Claudes språklista saknar svenska eller inte går att hämta | e2e |
