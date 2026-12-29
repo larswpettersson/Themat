@@ -180,6 +180,8 @@ interface State {
   deleteNotebook(): Promise<void>;
   /** Ett nytt ljud har godkänts i en annan flik. */
   useNewSound(m: NewSound): void;
+  /** Hämta nya ljud från lagringen, när appen har legat vilande och inte kunnat höra om dem. */
+  readNewSounds(): Promise<void>;
 
   setTool(t: Tool): void;
   /** Snabbmenyns genväg: penna i en viss färg. */
@@ -472,19 +474,23 @@ export const useStore = create<State>()((set, get) => ({
       set({ notice: { kind: "error", message: `Blocket kunde inte raderas: ${e instanceof Error ? e.message : String(e)}` } });
       return;
     }
-    try {
-      if (folderHandle) {
-        const h = folderHandle;
-        await queueFolder(() => folder.removeBlock(h, nb.id));
-      }
-      const index = get().index.filter((e) => e.id !== nb.id);
-      await storage.saveList(index);
-      // Det som ritades medan raderingen pågick ska inte skapa blocket igen.
-      clearTimeout(saveTimer);
-      set({ index, notebook: null });
-    } finally {
-      deleting.delete(nb.id);
+    // Blocket är raderat. Krånglar mappen eller listan ska det ändå försvinna ur appen.
+    if (folderHandle) {
+      const h = folderHandle;
+      await queueFolder(() => folder.removeBlock(h, nb.id)).catch((e) => {
+        folderFailed(e);
+        set({ notice: { kind: "error", message: `${nb.title} är raderat här, men mappen ${h.name} gick inte att nå. Ta bort blocket i mappen också, annars kommer det tillbaka.` } });
+      });
     }
+    const left = get().index.filter((e) => e.id !== nb.id);
+    await storage.saveList(left).catch((e) => {
+      console.error(e);
+      set({ notice: { kind: "error", message: "Blocket är raderat, men listan över blocken kunde inte sparas." } });
+    });
+    // Det som ritades medan raderingen pågick ska inte skapa blocket igen.
+    clearTimeout(saveTimer);
+    set({ index: left, notebook: null });
+    deleting.delete(nb.id);
     void dropSounds(nb);
     const { index } = get();
     if (index.length) await get().openNotebook(index[0].id);
@@ -506,6 +512,17 @@ export const useStore = create<State>()((set, get) => ({
     if (nb?.id !== blockId) return;
     // Även i historiken: Ångra ska inte ta tillbaka ett ljud som är borttaget.
     set({ notebook: { ...nb, pages: swap(nb.pages), updatedAt: Date.now() }, history: history.map(swap), future: future.map(swap) });
+  },
+
+  async readNewSounds() {
+    const id = get().notebook?.id;
+    if (!id || CLOUD || ARTEFACT) return;
+    const saved = await storage.load(id).catch(() => undefined);
+    for (const p of saved?.pages ?? []) {
+      const audio = p.explain?.audio;
+      const mine = get().notebook?.pages.find((x) => x.id === p.id)?.explain;
+      if (audio && mine && mine.audio !== audio) get().useNewSound({ blockId: id, pageId: p.id, audio });
+    }
   },
 
   setTool: (tool) => {
