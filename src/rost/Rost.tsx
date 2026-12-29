@@ -5,6 +5,7 @@ import { newSoundId, soundIds, unpackNotebook, type SoundFile } from "../explain
 import { storage } from "../lib/storage";
 import { saveNotebookFile } from "../localFile";
 import type { Notebook, NotebookIndexEntry, Page } from "../types";
+import { attachSound } from "./approve";
 import { synthesize, VOICE } from "./google";
 import { MAX_MS, record, type Recording } from "./record";
 
@@ -91,7 +92,7 @@ export function Rost() {
   /** Spara det godkända ljudet till en sida, eller ta bort det (null). */
   const approve = async (pageId: string, sound: SoundFile | null) => {
     if (!open) return;
-    // Blocket kan ha ändrats i appen sedan det öppnades här: bara ljudet byts.
+    // Blocket kan ha ändrats i appen sedan det öppnades här, se attachSound.
     const now = open.onDevice ? await storage.load(open.nb.id) : open.nb;
     const page = now?.pages.find((p) => p.id === pageId);
     if (!now || !page?.explain) throw new Error("Sidan finns inte kvar i blocket.");
@@ -103,13 +104,7 @@ export function Rost() {
     // Drag som har flyttats till en annan sida kan ha tagit med sig samma ljud dit.
     const unused = old && !soundIds(nb).includes(old) ? old : null;
     if (unused) sounds.delete(unused);
-    if (open.onDevice) {
-      if (sound) await storage.saveSound(sound);
-      await storage.save(nb);
-      const list = (await storage.list()) ?? [];
-      await storage.saveList(list.map((e) => (e.id === nb.id ? { ...e, updatedAt: nb.updatedAt } : e)));
-      if (unused) await storage.removeSound(unused).catch((e) => console.warn("[ljud] det gamla ljudet låg kvar", e));
-    }
+    if (open.onDevice) await attachSound(nb.id, pageId, sound);
     setOpen({ ...open, nb, sounds });
   };
 

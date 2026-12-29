@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Notebook } from "../types";
+import { decodeNotebook, encodeNotebook } from "../notebookFormat";
 import { packNotebook, soundIds, unpackNotebook, type SoundFile } from "./soundFile";
 
 const sound = (id: string): SoundFile => ({ id, kind: "ai", voice: "Google Kore", parts: [{ text: "Hej.", mp3: "aGVq", ms: 400 }] });
@@ -30,5 +31,10 @@ describe("K-LJUD-04: ljudet i blockets fil", () => {
     expect(file.sounds).toHaveLength(1);
     const { nb: back, sounds } = unpackNotebook(file);
     expect(back.pages.map((p) => p.explain?.audio)).toEqual([sounds[0].id, sounds[0].id]);
+  });
+
+  it("ljud som inte gick att flytta ut ligger kvar i blocket när det sparas igen", async () => {
+    const file = await packNotebook(nb, async (id) => sound(id));
+    expect(encodeNotebook(decodeNotebook(file))).toHaveProperty("sounds", file.sounds);
   });
 });

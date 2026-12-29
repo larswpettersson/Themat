@@ -8,7 +8,7 @@ const tone = (before: number, length: number, after: number, level = 0.3) =>
     return t >= before && t < before + length ? level * Math.sin(2 * Math.PI * 220 * t) : 0.0005 * Math.sin(i);
   });
 
-suite("en inläst mening (K-LJUD-05)", () => {
+suite("en inläst mening (K-LJUD-06)", () => {
   it("tystnaden före och efter klipps bort, men lite luft är kvar", () => {
     expect(trimSpeech(tone(1, 2, 1.5))!.length / RATE).toBeCloseTo(2.3, 1);
     expect(trimSpeech(tone(0, 1, 0))!.length / RATE).toBeCloseTo(1, 2);

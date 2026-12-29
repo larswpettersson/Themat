@@ -3023,7 +3023,7 @@ test("K-LJUD-02: en vuxen skapar, lyssnar på och godkänner ljudet på en egen 
   expect(await deviceVoice(page)).toEqual([]);
 });
 
-test("K-LJUD-05: en vuxen läser in explanogrammet, gör om en mening och tar bort ljudet, och egen röst märks inte som AI", async ({ page, context }) => {
+test("K-LJUD-06: en vuxen läser in explanogrammet, gör om en mening och tar bort ljudet, och egen röst märks inte som AI", async ({ page, context }) => {
   test.slow(); // Ljudet spelas in och spelas upp i verklig tid.
   await context.grantPermissions(["microphone"]);
   await spySound(page);
@@ -3117,7 +3117,7 @@ test("K-LJUD-05: en vuxen läser in explanogrammet, gör om en mening och tar bo
   expect(sent).toEqual([]);
 });
 
-test("K-LJUD-05: en inspelning som ångras eller fastnar medan mikrofonen startar stänger mikrofonen", async ({ page, context }) => {
+test("K-LJUD-06: en inspelning som ångras eller fastnar medan mikrofonen startar stänger mikrofonen", async ({ page, context }) => {
   await context.grantPermissions(["microphone"]);
   // Mikrofonen svarar först när testet säger till, och alla spår sparas.
   await page.addInitScript(() => {
@@ -3159,7 +3159,7 @@ test("K-LJUD-05: en inspelning som ångras eller fastnar medan mikrofonen starta
   expect(await tracks()).toEqual(["ended", "ended"]);
 });
 
-test("K-LJUD-05: osparade inspelningar är kvar när det sparade ljudet med Kore tas bort", async ({ page, context }) => {
+test("K-LJUD-06: osparade inspelningar är kvar när det sparade ljudet med Kore tas bort", async ({ page, context }) => {
   await context.grantPermissions(["microphone"]);
   await page.getByTestId("notebook-input").setInputFiles(soundBlock());
   await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
@@ -3182,7 +3182,7 @@ test("K-LJUD-05: osparade inspelningar är kvar när det sparade ljudet med Kore
   await expect(section.getByRole("button", { name: /^Lyssna/ })).toHaveCount(0);
 });
 
-test("K-LJUD-05: tas ljudet bort på en sida är det kvar på en annan sida som delar det", async ({ page }) => {
+test("K-LJUD-06: tas ljudet bort på en sida är det kvar på en annan sida som delar det", async ({ page }) => {
   const nb = JSON.parse(soundBlockJson());
   nb.pages.push({ ...nb.pages[0], id: "p2", elements: nb.pages[0].elements.map((e: object, i: number) => ({ ...e, id: `två-${i}` })), explain: { ...nb.pages[0].explain, steps: [{ ids: ["två-0"] }, { ids: ["två-1"] }], narration: nb.pages[0].explain.narration.map((n: object, i: number) => ({ ...n, ids: [`två-${i}`] })) } });
   await page.getByTestId("notebook-input").setInputFiles({ name: "delat.themat.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(nb)) });
@@ -3243,4 +3243,53 @@ test("K-LJUD-03: ljudet följer med blocket genom mappen till en annan enhet", a
   await expect(page.getByTestId("page")).toHaveCount(1);
   await chooseFolder();
   await expect.poll(async () => (await storedKeys(page)).filter((k) => k.startsWith("ljud-")).length).toBe(1);
+});
+
+test("K-LJUD-05: ljud som godkänns medan blocket är öppet i en annan flik skriver inte över det som ritas där, och finns kvar efter Ångra", async ({ page, context }) => {
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock());
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(1000);
+  await draw(page, [100, 500], [300, 510]);
+  const tool = await context.newPage();
+  await tool.route("https://eu-texttospeech.googleapis.com/**", (route) => route.fulfill({ json: { audioContent: kore[0].mp3 } }));
+  await tool.goto("/rost.html");
+  await tool.getByLabel("Block i webbappen på den här enheten").selectOption({ label: "Block med ljud" });
+  await tool.getByLabel("Nyckel till Cloud Text-to-Speech").fill("provnyckel");
+  const section = tool.getByRole("region", { name: "Sida 1" });
+  const [before] = (await storedKeys(page)).filter((k) => k.startsWith("ljud-"));
+  await section.getByRole("button", { name: /^Gör om/ }).first().click();
+  await page.bringToFront(); // En flik som ligger bakom ritar långsamt.
+  await draw(page, [100, 600], [300, 610]);
+  await section.getByRole("button", { name: "Godkänn och spara" }).click();
+  await expect(section.getByRole("status")).toHaveText("Ljudet är godkänt och sparat.");
+  await page.bringToFront();
+  await draw(page, [100, 700], [300, 710]);
+  await page.getByRole("button", { name: "Ångra", exact: true }).click();
+  await page.waitForTimeout(1000);
+  const sounds = (await storedKeys(page)).filter((k) => k.startsWith("ljud-"));
+  expect(sounds).toHaveLength(1);
+  expect(sounds[0]).not.toBe(before);
+  const stored = () => page.evaluate(
+    () =>
+      new Promise<{ pages: { elements: unknown[]; explain: { audio: string } }[] }>((resolve) => {
+        const open = indexedDB.open("keyval-store");
+        open.onsuccess = () => {
+          const r = open.result.transaction("keyval").objectStore("keyval").get("nb:ljudblock");
+          r.onsuccess = () => (open.result.close(), resolve(r.result));
+        };
+      }),
+  );
+  const saved = await stored();
+  expect(saved.pages[0].explain.audio).toBe(sounds[0]);
+  expect(saved.pages[0].elements).toHaveLength(4);
+
+  // Tas ljudet bort i verktyget kommer det inte tillbaka när appen sparar.
+  tool.on("dialog", (d) => void d.accept());
+  await section.getByRole("button", { name: "Ta bort ljudet" }).click();
+  await expect(section.getByRole("button", { name: "Ta bort ljudet" })).toHaveCount(0);
+  await page.bringToFront();
+  await draw(page, [100, 400], [300, 410]);
+  await expect.poll(async () => (await stored()).pages[0].elements.length).toBe(5);
+  expect((await stored()).pages[0].explain.audio).toBeUndefined();
+  expect((await storedKeys(page)).filter((k) => k.startsWith("ljud-"))).toEqual([]);
 });
