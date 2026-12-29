@@ -69,6 +69,15 @@ export const strokesIn = (elements: El[], area: Area): string[] =>
 export const inSelection = (sel: Sel | null, x: number, y: number): boolean =>
   !!sel?.ids.length && sel.areas.some((a) => pointInPolygon(x, y, a));
 
+/** Ligger punkten mitt i ett valt streck som går runt, till exempel en ring? */
+export const insideChosen = (elements: El[], sel: Sel | null, x: number, y: number): boolean =>
+  elements.some((e) => {
+    if (e.type !== "stroke" || !sel?.ids.includes(e.id)) return false;
+    const [a, b] = [e.points[0], e.points[e.points.length - 1]];
+    const closed = Math.hypot(a[0] - b[0], a[1] - b[1]) <= Math.max(e.bbox.w, e.bbox.h) / 4;
+    return closed && pointInPolygon(x, y, e.points.map(([px, py]) => [px, py]));
+  });
+
 /** Förklaringsrutan eller bilden vid punkten. Rutorna ligger överst. */
 export function objectAt(elements: El[], x: number, y: number): HintEl | ImageEl | null {
   const hit = (b: Box) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
@@ -176,15 +185,35 @@ export function without(elements: El[], sel: Pick<Selection, "ids" | "areas" | "
   return { ids, areas: kept.map((k) => k.area), owners: kept.map((k) => k.owner) };
 }
 
-/** Hur långt en kopia flyttas: snett nedåt höger, eller åt andra hållet när den annars hamnar utanför sidan. */
+/** Så långt flyttas en kopia alltid, så att den syns även när markeringen fyller sidan. */
+const COPY_MIN = 12;
+
+/**
+ * Hur långt en kopia flyttas: snett nedåt höger, eller åt andra hållet när den
+ * annars hamnar utanför sidan. Finns ingen plats alls sticker den ut lite.
+ */
 export function copyOffset(b: Box, step = 24): [number, number] {
   const along = (at: number, size: number, page: number) => {
     const after = page - at - size;
     if (after >= step) return step;
     if (at >= step) return -step;
-    return Math.max(0, after) >= at ? Math.max(0, after) : -at;
+    return after >= at ? Math.max(COPY_MIN, after) : -Math.max(COPY_MIN, at);
   };
   return [along(b.x, b.w, PAGE_W), along(b.y, b.h, PAGE_H)];
+}
+
+/** Var kopian av from hamnar. Ligger en likadan redan där (originalet, eller en tidigare kopia) går den vidare. */
+export function placeCopy(elements: El[], from: El[]): [number, number] {
+  const [dx, dy] = copyOffset(from.map(frameOf).reduce(unionBox));
+  const a = boxOf(from[0]);
+  const near = (p: number, q: number) => Math.abs(p - q) < 1;
+  const taken = (x: number, y: number) =>
+    elements.some((e) => {
+      const b = boxOf(e);
+      return e.type === from[0].type && near(b.x, a.x + x) && near(b.y, a.y + y) && near(b.w, a.w) && near(b.h, a.h);
+    });
+  for (let k = 1; k <= 20; k++) for (const n of [k, -k]) if (!taken(dx * n, dy * n)) return [dx * n, dy * n];
+  return [dx, dy];
 }
 
 /** Så stor del av ytan ska stämma för att den ritade formen ska rättas till. */

@@ -25,7 +25,7 @@ import {
 import { RulerView } from "./RulerView";
 import { confirmDialog } from "../platform";
 import { anchorAt, dragZoom, pagesEl, animateZoom, zoomAnchored, type Anchor } from "../zoom";
-import { CARET_H, inSelection, objectAt, strokeAt } from "../selection";
+import { CARET_H, inSelection, insideChosen, objectAt, strokeAt } from "../selection";
 import {
   GRID,
   GRID_COLOR,
@@ -155,7 +155,7 @@ function useCanSpeakAloud(): boolean {
 
 function HintView({ hint, dimAll, loose, interactive }: { hint: HintEl; dimAll: boolean; loose: boolean; interactive: boolean }) {
   const toggleHint = useStore((s) => s.toggleHint);
-  const d = loose ? null : markupPath(hint.markup, hint.box, hint.target, hint.id);
+  const d = loose ? null : markupPath(hint.markup, hint.box, hint.target, hint.id, hint.markSide);
   const opacity = dimAll || hint.dimmed ? 0.3 : 1;
   return (
     <g
@@ -422,6 +422,18 @@ const DOUBLE_TAP_SLOP = 30;
 const TAP_REACH = { pen: 10, touch: 18 };
 /** På en ruta eller bild måste man träffa strecket nästan precis, annars går den inte att välja. */
 const TAP_REACH_ON_OBJECT = 3;
+
+/** Så länge efter pennan räknas ett kort fingertryck som handen som vilar, inte som ett tryck. */
+const PALM_MS = 500;
+/** Pennan ligger an mot papperet, på någon av sidorna, och när den senast gjorde det. */
+let penDown = false;
+let penAt = -Infinity;
+function trackPen(e: React.PointerEvent, down: boolean) {
+  if (e.pointerType !== "pen") return;
+  penDown = down;
+  penAt = performance.now();
+}
+const isPalm = (pointer: string) => pointer === "touch" && (penDown || performance.now() - penAt < PALM_MS);
 
 /** Minsta storlek på en inringning, i sidpixlar. */
 const MIN_LASSO = 20;
@@ -717,6 +729,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   };
 
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    trackPen(e, true);
     const s = useStore.getState();
     if (placing) return placeStart(e);
     if (rulerDown(e)) return;
@@ -905,14 +918,16 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     return true;
   };
 
-  /** Ett tryck med lassot väljer det man trycker på. Bredvid släpps markeringen. Det skapar aldrig något. */
+  /** Ett tryck med lassot väljer det man trycker på. Bredvid släpps markeringen, men inte mitt i en vald ring. Det skapar aldrig något. */
   const tapWithLasso = (x: number, y: number, pointer: string) => {
-    if (!selectObjectAt(x, y, pointer)) useStore.getState().clearSelection();
+    if (isPalm(pointer)) return;
+    if (!selectObjectAt(x, y, pointer) && !insideChosen(elements, selection, x, y)) useStore.getState().clearSelection();
   };
 
   // Tar även emot pointercancel: avbryter systemet ett penndrag sparas det som hann
   // skrivas (inget får kapa ett streck). Sudd och lasso görs däremot bara klart vid lyft.
   const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    trackPen(e, false);
     if (longPress.current?.id === e.pointerId) cancelLongPress();
     if (placeEnd(e)) return;
     if (rulerUp(e)) return;

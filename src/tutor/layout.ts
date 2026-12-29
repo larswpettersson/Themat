@@ -1,4 +1,4 @@
-import { correctBox } from "../hints/markup";
+import { correctBox, correctSide } from "../hints/markup";
 import { placeHint } from "../hints/placement";
 import { bubbleBox, bubbleSize } from "../hints/bubble";
 import { linkTargets } from "../hints/link";
@@ -13,6 +13,7 @@ import {
   type Box,
   type HintEl,
   type Page,
+  type StrokeEl,
 } from "../types";
 import { studentRegions } from "./context";
 import type { TutorNote } from "./prompt";
@@ -34,10 +35,12 @@ export function layoutNotes(
 ): HintEl[] {
   const pageBox: Box = { x: 0, y: 0, w: PAGE_W, h: PAGE_H };
   const regions = studentRegions(page);
-  const obstacles: Box[] = [
-    ...regions,
-    ...page.elements.flatMap((e) => (e.type === "image" ? [e.box] : e.type === "hint" ? [bubbleBox(e.box)] : [])),
-  ];
+  const strokes = page.elements.filter((e): e is StrokeEl => e.type === "stroke");
+  /** Handledarens bubblor och R. */
+  const taken: Box[] = page.elements.flatMap((e) =>
+    e.type !== "hint" ? [] : e.markup === "correct" ? [bubbleBox(e.box), correctBox(e.target, e.markSide)] : [bubbleBox(e.box)],
+  );
+  const pictures = page.elements.flatMap((e) => (e.type === "image" ? [e.box] : []));
   const now = Date.now();
   const groupId = makeId();
   const out: HintEl[] = [];
@@ -56,16 +59,17 @@ export function layoutNotes(
     // Placera i förhållande till hela raden som målet ingår i, så att en lite för
     // snäv målruta från modellen inte leder till att tipset hamnar mitt i raden.
     const anchor = regions.filter((r) => boxesOverlap(r, target)).reduce(unionBox, target);
+    const markSide = note.markup === "correct" ? correctSide(target, strokes, taken) : undefined;
     // Bubblan ska inte täcka R:et.
-    if (note.markup === "correct") obstacles.push(correctBox(target));
+    if (markSide) taken.push(correctBox(target, markSide));
     const placed = placeHint(
       bubbleSize(w, h),
       anchor,
-      obstacles,
+      [...regions, ...pictures, ...taken],
       { w: PAGE_W, h: PAGE_H },
     );
     const box = { x: placed.x + HINT_BUBBLE_PAD, y: placed.y + HINT_BUBBLE_PAD, w, h };
-    obstacles.push(placed);
+    taken.push(placed);
     out.push({
       id: makeId(),
       type: "hint",
@@ -76,6 +80,7 @@ export function layoutNotes(
       target,
       targetIds: linkTargets(page.elements, target),
       markup: note.markup,
+      ...(markSide ? { markSide } : {}),
       dimmed: false,
     });
   }

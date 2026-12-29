@@ -9,7 +9,7 @@ import { followTargets } from "./hints/link";
 import { scaleArea, scaleEl } from "./resize";
 import { placeHint } from "./hints/placement";
 import { studentRegions } from "./tutor/context";
-import { areaAround, areaOf, boxArea, CARET_H, copyOffset, frameOf, strokesIn, tidyArea, without } from "./selection";
+import { areaAround, areaOf, boxArea, CARET_H, placeCopy, frameOf, strokesIn, tidyArea, without } from "./selection";
 import { activePhrases, describe, retold, sentences } from "./explain/narration";
 import type { DescribeOptions } from "./explain/describePrompt";
 import { usePlayer } from "./explain/player";
@@ -657,7 +657,7 @@ export const useStore = create<State>()((set, get) => ({
     // Handledarens tips hör till det de beskriver och kopieras inte.
     const from = page.elements.filter((e): e is StrokeEl | ImageEl => picked.has(e.id) && e.type !== "hint");
     if (!from.length) return;
-    const [dx, dy] = copyOffset(from.map(frameOf).reduce(unionBox));
+    const [dx, dy] = placeCopy(page.elements, from);
     let t0 = Date.now();
     const newId = new Map(from.map((e) => [e.id, uid()]));
     const copies = from.map((e): StrokeEl | ImageEl => {
