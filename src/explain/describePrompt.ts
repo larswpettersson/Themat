@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Lasso, Page, Phrase } from "../types";
 import { regionsOf, type Region } from "./order";
 
-/** Regeln om lösningar skiljer sig, precis som för Skriv på sidan. */
+/** Regeln om lösningar skiljer sig, precis som för Infoga text. */
 export function describePrompt(solutions: boolean): string {
   return `Du skriver en muntlig beskrivning till en elevs explanogram: en uppspelning av hennes handskrivna sida, där beskrivningen läses upp medan skriften växer fram.
 

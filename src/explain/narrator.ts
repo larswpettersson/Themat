@@ -20,6 +20,11 @@ export interface Unread {
 /** Så mycket får pennans fart ändras för att följa rösten. */
 export const SLOWEST = 0.7;
 export const FASTEST = 2;
+/**
+ * Längsta bildrutan som räknas, i verkliga ms. I en flik i bakgrunden ritas
+ * inget, så den första bildrutan efteråt är lika lång som hela frånvaron.
+ */
+export const LONGEST_FRAME_MS = 100;
 
 /**
  * Får rösten och ritandet att följas åt, en fras i taget. Pennans fart anpassas
@@ -94,14 +99,17 @@ export class Narrator {
 
   /** Tiden efter nästa bildruta. dt är i tidslinjens ms, now i verkliga. */
   step(tl: Timeline, t: number, dt: number, opts: { voice: boolean; rate: number; now: number }): number {
-    const next = this.advance(tl, t, dt, opts);
+    const gap = this.last === null ? dt : opts.now - this.last;
+    this.last = opts.now;
+    const real = Math.min(gap, LONGEST_FRAME_MS);
+    // Rösten kan också ha stått still under frånvaron, så den räknas inte som att rösten har tystnat.
+    this.since += gap - real;
+    const next = this.advance(tl, t, gap > real ? (dt * real) / gap : dt, real, opts);
     this.stopped = this.cue >= 0 ? { t: next, text: tl.cues[this.cue]?.text ?? "" } : null;
     return next;
   }
 
-  private advance(tl: Timeline, t: number, dt: number, opts: { voice: boolean; rate: number; now: number }): number {
-    const real = this.last === null ? dt : opts.now - this.last;
-    this.last = opts.now;
+  private advance(tl: Timeline, t: number, dt: number, real: number, opts: { voice: boolean; rate: number; now: number }): number {
     const plain = Math.min(t + dt, tl.total);
     if (!opts.voice || !tl.cues.length) return plain;
     const at = tl.cues.findLastIndex((c) => c.start <= t);

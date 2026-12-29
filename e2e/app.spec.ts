@@ -650,7 +650,7 @@ test("K-LASSO-05: tryck med lassot väljer en förklaringsruta, och en tom plats
   await expect(area).toHaveCount(1);
   await expect(page.locator("path.picked")).toHaveCount(0);
   await bar.getByRole("button", { name: "Skriv en fråga" }).click();
-  await expect(bar.getByRole("button", { name: "Skriv på sidan" })).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: "Infoga text" })).toHaveCount(0);
   await expect(bar.getByRole("button", { name: "Lägg till beskrivning" })).toBeDisabled();
   await bar.getByRole("button", { name: "Avbryt" }).click();
   const [b0, a0] = [await boxOf(bubble), await boxOf(area)];
@@ -738,6 +738,41 @@ test("K-LASSO-08: en egen beskrivning som skrivs medan handledaren tänker blir 
   answer();
   await expect(page.getByText("Din egen beskrivning är kvar.")).toBeVisible();
   await expect(text).toHaveValue("Min egen text.");
+});
+
+test("K-LASSO-09: tas beskrivningen bort medan handledaren tänker står det inte att den är kvar", async ({ page }) => {
+  let answer = () => {};
+  const held = new Promise<void>((r) => (answer = r));
+  let asked = 0;
+  await page.route("https://api.anthropic.com/**", async (route) => {
+    asked++;
+    await held;
+    const phrases = [{ text: "AI:ns förslag.", regions: ["r1"] }];
+    await route.fulfill({ json: { ...mockReply([]), content: [{ type: "text", text: JSON.stringify({ phrases }) }] } });
+  });
+  await draw(page, [100, 100], [300, 100]);
+  await draw(page, [100, 350], [300, 350]);
+  const ring: [number, number][] = [[80, 330], [330, 330], [330, 370], [80, 370], [80, 332]];
+  let bar = await lassoAround(page, ring);
+  await bar.getByRole("button", { name: "Skriv en fråga" }).click();
+  await bar.getByRole("textbox", { name: "Din fråga" }).fill("Min egen text.");
+  await bar.getByRole("button", { name: "Lägg till beskrivning" }).click();
+  const panel = page.getByRole("complementary", { name: "Ordningen" });
+  const text = panel.getByRole("textbox", { name: "Beskrivning" });
+  await expect(text).toHaveValue("Min egen text.");
+
+  bar = await lassoAround(page, ring);
+  await bar.getByRole("button", { name: "Skriv en fråga" }).click();
+  await bar.getByRole("button", { name: "Lägg till beskrivning" }).click();
+  await expect.poll(() => asked).toBe(1);
+  await panel.getByTestId("explain-step").nth(1).getByRole("button", { name: "Steg 2" }).click();
+  await panel.getByRole("button", { name: "Ta bort beskrivningen" }).click();
+  await expect(text).toHaveCount(0);
+
+  answer();
+  await expect(page.getByText("Beskrivningen togs bort medan handledaren tänkte.")).toBeVisible();
+  await expect(page.getByText("Din egen beskrivning är kvar.")).toHaveCount(0);
+  await expect(text).toHaveCount(0);
 });
 
 test("K-HINT-05: sudda över ett tips tar bort det, och lasso + Radera gör det också", async ({ page }) => {
