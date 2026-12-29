@@ -5,7 +5,9 @@ import { checkCalmToolbar, checkHelpCoversAll, fakeSpeech, menuItem, moreItems, 
 // sparas i en egen databas i webbläsaren.
 
 async function draw(page: Page, dy = 0) {
-  const box = (await page.getByTestId("page").first().boundingBox())!;
+  // Sidan kan ritas om just efter starten: vänta tills den har en plats.
+  let box = { x: 0, y: 0 };
+  await expect.poll(async () => !!(box = (await page.getByTestId("page").first().boundingBox())!)).toBe(true);
   await page.mouse.move(box.x + 100, box.y + 120 + dy);
   await page.mouse.down();
   for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + 100 + i * 25, box.y + 120 + dy + i * 2);

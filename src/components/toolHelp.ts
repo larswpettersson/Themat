@@ -122,7 +122,7 @@ export const TOOLS = {
     tip: "Spela upp sidan som ett explanogram",
     help:
       "Spelar upp sidan steg för steg, som en förklaring i din egen handstil. Det suddade kommer inte med. Pausa för att lägga till något: det som inte är uppspelat än blir blekare, och det du skriver kommer in precis där du pausade. Sätter du pennan på sidan pausas det direkt. När det är pausat finns också Berätta, där du skriver eller säger vad som händer i en del i taget, Ordningen, där du flyttar steg, byter rubrik och tar bort steg, och Föreslå ordning, där handledaren ordnar stegen logiskt." +
-      (ARTEFACT ? " Med Infoga text skrivs det du ber om i sidans handstil: tryck på knappen och sedan på platsen." : "") +
+      (ARTEFACT ? " Med Infoga text skrivs det du ber om i sidans handstil: välj knappen och tryck sedan där texten ska stå. Avbryt med ✕, Esc eller knappen igen." : "") +
       " Klar stänger. Allt sparas hela tiden.",
   },
   help: { label: "Hjälp", icon: CircleHelp, tip: "Hjälp", help: "Visar den här rutan." },

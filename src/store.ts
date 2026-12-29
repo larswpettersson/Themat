@@ -9,7 +9,7 @@ import { scaleArea, scaleEl } from "./resize";
 import { asShape, moveStroke } from "./shapes";
 import { placeHint } from "./hints/placement";
 import { studentRegions } from "./tutor/context";
-import { areaAround, areaOf, boxArea, CARET_H, placeCopy, frameOf, strokesIn, tidyArea, without, keepOnPage, selectionBounds } from "./selection";
+import { areaAround, areaOf, boxArea, textSpot, placeCopy, frameOf, strokesIn, tidyArea, without, keepOnPage, selectionBounds } from "./selection";
 import { activePhrases, describe, retold, sentences } from "./explain/narration";
 import type { DescribeOptions } from "./explain/describePrompt";
 import { usePlayer } from "./explain/player";
@@ -74,6 +74,8 @@ export interface Selection {
   seq: number;
   /** Bara en plats: man tryckte med lassot utan att ringa in något. */
   point?: [number, number];
+  /** Verktyget som kommer tillbaka när markeringen släpps. */
+  back?: Tool;
 }
 
 let selectionSeq = 0;
@@ -289,6 +291,10 @@ interface State {
   syncFolder(): Promise<void>;
 }
 
+/** Infogad text markeras med lassot. När markeringen släpps är verktyget man hade tillbaka. */
+const toolBack = (s: Pick<State, "selection" | "tool">): { tool?: Tool } =>
+  s.selection?.back && s.tool === "lassoSelect" ? { tool: s.selection.back } : {};
+
 /** Byt ut sidorna i aktuellt block (oföränderligt). */
 function withPages(nb: Notebook, pages: Page[]): Notebook {
   return { ...nb, pages, updatedAt: Date.now() };
@@ -417,6 +423,7 @@ export const useStore = create<State>()((set, get) => ({
       history: [],
       future: [],
       selection: null,
+      ...toolBack(get()),
       selectedId: null,
       activePage: 0,
       ruler: null,
@@ -434,6 +441,7 @@ export const useStore = create<State>()((set, get) => ({
       history: [],
       future: [],
       selection: null,
+      ...toolBack(get()),
       selectedId: null,
       activePage: 0,
       ruler: null,
@@ -544,6 +552,7 @@ export const useStore = create<State>()((set, get) => ({
       future: [...future, notebook.pages],
       selectedId: null,
       selection: null,
+      ...toolBack(get()),
       activePage: Math.min(get().activePage, pages.length - 1),
     });
   },
@@ -558,6 +567,7 @@ export const useStore = create<State>()((set, get) => ({
       future: future.slice(0, -1),
       selectedId: null,
       selection: null,
+      ...toolBack(get()),
       activePage: Math.min(get().activePage, pages.length - 1),
     });
   },
@@ -653,7 +663,7 @@ export const useStore = create<State>()((set, get) => ({
     if (!notebook || !selection) return;
     get().checkpoint();
     const ids = new Set(selection.ids);
-    set({ notebook: erasePage(notebook, selection.pageIndex, (e) => ids.has(e.id)), selection: null });
+    set({ notebook: erasePage(notebook, selection.pageIndex, (e) => ids.has(e.id)), selection: null, ...toolBack(get()) });
   },
 
   duplicateSelection() {
@@ -708,7 +718,7 @@ export const useStore = create<State>()((set, get) => ({
   },
 
   clearSelection: () => {
-    if (get().selection) set({ selection: null });
+    if (get().selection) set((s) => ({ selection: null, ...toolBack(s) }));
   },
   doneWithLasso: () =>
     set((s) => ({ selection: null, tool: s.tool === "lassoSelect" ? s.prevTool : s.tool })),
@@ -912,7 +922,7 @@ export const useStore = create<State>()((set, get) => ({
   openExplain: (pageIndex) => {
     const nb = get().notebook;
     if (!nb) return;
-    set({ pie: null, selection: null, selectedId: null });
+    set((st) => ({ pie: null, selection: null, selectedId: null, ...toolBack(st) }));
     const i = Math.min(pageIndex ?? get().activePage, nb.pages.length - 1);
     usePlayer.getState().open(i);
     const page = nb.pages[i];
@@ -922,7 +932,7 @@ export const useStore = create<State>()((set, get) => ({
   editExplain: () => {
     const nb = get().notebook;
     if (!nb) return;
-    set({ pie: null, selection: null, selectedId: null });
+    set((st) => ({ pie: null, selection: null, selectedId: null, ...toolBack(st) }));
     usePlayer.getState().openPaused(Math.min(get().activePage, nb.pages.length - 1));
   },
   closeExplain: () => usePlayer.getState().close(),
@@ -935,7 +945,7 @@ export const useStore = create<State>()((set, get) => ({
   hideSteps(pageIndex, indexes) {
     const page = get().notebook?.pages[pageIndex];
     if (page && indexes.length) get().setExplain(pageIndex, hideSteps(page, indexes));
-    set({ selection: null });
+    get().clearSelection();
   },
   showHidden(pageIndex) {
     const page = get().notebook?.pages[pageIndex];
@@ -1127,7 +1137,7 @@ export const useStore = create<State>()((set, get) => ({
     const { notebook, settings, tutor } = get();
     // Eleven skriver själv: text i handstil finns bara i artefakten.
     if (!ARTEFACT || !notebook || tutor.kind === "thinking" || !instruction.trim()) return;
-    get().doneWithLasso();
+    get().clearSelection();
     const { pageIndex } = lasso;
     // Där man står när man ber om texten hamnar den, även om man skriver, spelar vidare eller stänger under tiden.
     const asked = usePlayer.getState();
@@ -1178,13 +1188,8 @@ export const useStore = create<State>()((set, get) => ({
       // Helst på raden under, som när man skriver vidare. Annars den närmaste lediga platsen.
       const below = { x: Math.max(edge, Math.min(target.x + 8, PAGE_W - edge - made.w)), y: target.y + target.h + 10, w: made.w, h: made.h };
       const free = below.y + below.h <= PAGE_H - edge && !obstacles.some((o) => boxesOverlap(o, below, 4));
-      const [px, py] = lasso.point ?? [0, 0];
       const at = lasso.point
-        ? {
-            // Precis där man tryckte, bara inflyttad om den inte får plats på sidan.
-            x: Math.max(edge, Math.min(px, PAGE_W - edge - made.w)),
-            y: Math.max(edge, Math.min(py - Math.min(made.h, CARET_H) / 2, PAGE_H - edge - made.h)),
-          }
+        ? textSpot(lasso.point, made.w, made.h)
         : free ? below : placeHint({ w: made.w, h: made.h }, target, obstacles, { w: PAGE_W, h: PAGE_H }, { edge });
       let t0 = Date.now();
       const strokes = made.strokes.map((s): StrokeEl => {
@@ -1219,7 +1224,9 @@ export const useStore = create<State>()((set, get) => ({
       // Markerad direkt: går att dra till rätt plats eller radera.
       p.edit();
       usePlayer.setState({ land: { id: ids[ids.length - 1] } });
+      const back = get().tool;
       get().selectIds(i, ids, true);
+      set((s) => ({ selection: s.selection && { ...s.selection, back } }));
     } catch (e) {
       console.error(e);
       set({ lasso: null, tutor: { kind: "error", message: mod.describeError(e) } });

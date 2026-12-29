@@ -8,6 +8,15 @@ type Sel = Pick<Selection, "ids" | "areas" | "point">;
 /** Höjden på markören där text ska infogas, ungefär en rad. */
 export const CARET_H = 30;
 
+/** Marginalen som infogad text håller till sidans kanter. */
+const TEXT_EDGE = 16;
+
+/** Här hamnar text som infogas vid ett tryck: precis där, bara inflyttad om den inte får plats på sidan. */
+export const textSpot = ([px, py]: [number, number], w: number, h: number): { x: number; y: number } => ({
+  x: Math.max(TEXT_EDGE, Math.min(px, PAGE_W - TEXT_EDGE - w)),
+  y: Math.max(TEXT_EDGE, Math.min(py - Math.min(h, CARET_H) / 2, PAGE_H - TEXT_EDGE - h)),
+});
+
 export const boxOf = (e: El): Box => (e.type === "stroke" ? e.bbox : e.box);
 
 /** Det som syns av elementet: hela bubblan för en förklaringsruta. */

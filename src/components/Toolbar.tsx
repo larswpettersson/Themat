@@ -118,7 +118,9 @@ function IconButton({
 }
 
 function ToolButton({ tool, t }: { tool: Tool; t: ToolHelp }) {
-  const active = useStore((s) => s.tool === tool);
+  const placing = usePlayer((p) => p.placing);
+  // Infoga text är också ett verktyg: bara ett är valt i taget.
+  const active = useStore((s) => s.tool === tool) && !placing;
   const setTool = useStore((s) => s.setTool);
   return <IconButton t={t} active={active} onClick={() => setTool(tool)} />;
 }
@@ -233,6 +235,7 @@ const Sep = (): ReactNode => <span className="sep" aria-hidden />;
 export function Toolbar() {
   const s = useStore();
   const playing = usePlayer((p) => p.page !== null);
+  const placing = usePlayer((p) => p.placing);
   const fileInput = useRef<HTMLInputElement>(null);
   const nbInput = useRef<HTMLInputElement>(null);
   const nb = s.notebook;
@@ -363,7 +366,7 @@ export function Toolbar() {
         menuLabel="Mer"
         align="end"
         // Bläddra och Markera ligger under Mer: syns ändå på knappen när de är valda.
-        className={`icon${s.tool === "pan" || s.tool === "select" ? " active" : ""}`}
+        className={`icon${!placing && (s.tool === "pan" || s.tool === "select") ? " active" : ""}`}
         trigger={<TOOLS.more.icon size={20} strokeWidth={1.8} aria-hidden />}
       >
         {(close) => (
