@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { activePhrases } from "../explain/narration";
+import { mp3Url } from "../explain/saved";
 import { newSoundId, soundIds, unpackNotebook, type SoundFile } from "../explain/soundFile";
 import { storage } from "../lib/storage";
 import { saveNotebookFile } from "../localFile";
@@ -273,7 +274,9 @@ function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
       const part = parts.get(queue[i] ?? "");
       if (!part) return setPlaying(null);
       setPlaying(queue[i]);
-      a.src = `data:audio/mpeg;base64,${part.mp3}`;
+      // Samma sorts adress som i spelaren, där den är provad på iPad.
+      URL.revokeObjectURL(a.src);
+      a.src = mp3Url(part.mp3);
       a.onended = () => next(i + 1);
       a.play().catch((e) => {
         if (e instanceof DOMException && e.name === "AbortError") return;

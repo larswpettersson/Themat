@@ -3077,6 +3077,26 @@ test("K-LJUD-05: en vuxen läser in explanogrammet, gör om en mening och tar bo
   await section.getByRole("button", { name: "Godkänn och spara" }).click();
   await expect(section.getByRole("status")).toHaveText("Ljudet är godkänt och sparat.");
   expect(await sounds()).toHaveLength(1);
+  // Det sparade ljudet hörs: låtsasmikrofonens pip finns i varje mening.
+  const peaks = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const open = indexedDB.open("keyval-store");
+      open.onsuccess = () => resolve(open.result);
+    });
+    const file = await new Promise<{ parts: { mp3: string }[] }>((resolve) => {
+      const get = db.transaction("keyval").objectStore("keyval").getAll(IDBKeyRange.bound("ljud-", "ljud-\uffff"));
+      get.onsuccess = () => resolve(get.result[0]);
+    });
+    db.close();
+    return Promise.all(
+      file.parts.map(async (p) => {
+        const audio = await new OfflineAudioContext(1, 1, 24_000).decodeAudioData(Uint8Array.from(atob(p.mp3), (c) => c.charCodeAt(0)).buffer);
+        return audio.getChannelData(0).reduce((m, s) => Math.max(m, Math.abs(s)), 0);
+      }),
+    );
+  });
+  expect(peaks).toHaveLength(2);
+  for (const peak of peaks) expect(peak).toBeGreaterThan(0.5);
 
   await page.getByRole("link", { name: "Till Themat" }).click();
   await page.waitForTimeout(500);

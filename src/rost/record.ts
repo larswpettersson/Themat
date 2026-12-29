@@ -82,7 +82,11 @@ export async function record(onLost: () => void): Promise<Recording> {
         const audio = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(raw).catch(() => {
           throw new Error("Inspelningen gick inte att läsa. Försök igen.");
         });
-        return encode(audio.getChannelData(0));
+        const part = await encode(audio.getChannelData(0));
+        // Lyssna på resultatet: en tyst fil ska aldrig se ut som en lyckad inspelning.
+        const back = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(Uint8Array.from(atob(part.mp3), (c) => c.charCodeAt(0)).buffer);
+        if (back.getChannelData(0).reduce((m, s) => Math.max(m, Math.abs(s)), 0) < 0.2) throw new Error("Ljudet blev tyst när det gjordes om till MP3. Spela in meningen igen.");
+        return part;
       },
       cancel: close,
     };

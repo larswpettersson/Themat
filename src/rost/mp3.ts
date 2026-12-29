@@ -5,6 +5,8 @@
 
 export const RATE = 24_000;
 const KBPS = 32;
+/** En ram i 24 kHz. Får lamejs större bitar än så i 32 kbit/s blir ljudet tyst, utan något fel. */
+const FRAME = 576;
 const WINDOW = RATE / 50; // 20 ms
 /** Så mycket luft lämnas före och efter talet. */
 const PAD = RATE * 0.15;
@@ -50,7 +52,7 @@ export async function encode(samples: Float32Array): Promise<{ mp3: string; ms: 
   const encoder = new Mp3Encoder(1, RATE, KBPS);
   const pcm = toPcm(speech);
   const chunks: Uint8Array[] = [];
-  for (let i = 0; i < pcm.length; i += 1152) chunks.push(Uint8Array.from(encoder.encodeBuffer(pcm.subarray(i, i + 1152))));
+  for (let i = 0; i < pcm.length; i += FRAME) chunks.push(Uint8Array.from(encoder.encodeBuffer(pcm.subarray(i, i + FRAME))));
   chunks.push(Uint8Array.from(encoder.flush()));
   return { mp3: base64(chunks), ms: Math.round((speech.length / RATE) * 1000) };
 }
