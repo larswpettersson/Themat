@@ -310,7 +310,8 @@ test.describe("med Claude", () => {
     expect(await page.evaluate(() => (window as unknown as { language: string }).language)).toBe("sv");
   });
 
-  test("A-VOICE-04: tipsen läses också med Claudes röst, och ett eget röstval respekteras", async ({ page }) => {
+  /** Enhetens röst, låtsad: device är det den har läst. */
+  async function withDevice(page: Page) {
     await page.addInitScript(() => {
       const w = window as unknown as Record<string, unknown>;
       w.device = [];
@@ -335,6 +336,10 @@ test.describe("med Claude", () => {
         },
       });
     });
+  }
+
+  test("A-VOICE-04: tipsen läses också med Claudes röst, och ett eget röstval respekteras", async ({ page }) => {
+    await withDevice(page);
     await withVoice(page);
     const claude = () => page.evaluate(() => (window as unknown as { said: [string, { voice: string }][] }).said.map((x) => x[1].voice));
     const device = () => page.evaluate(() => (window as unknown as { device: string[] }).device.filter(Boolean).length);
@@ -490,6 +495,40 @@ test.describe("med Claude", () => {
     await expect(page.getByTestId("voice-status")).toHaveText("Automatisk är Claudes röst Buttery.");
   });
 
+  test("A-VOICE-09b: efter två fel i rad vilar Claudes röst i en minut och försöker sedan igen", async ({ page }) => {
+    await page.clock.install();
+    await withDevice(page);
+    await withVoice(page);
+    const device = () => page.evaluate(() => (window as unknown as { device: string[] }).device.filter(Boolean).length);
+    const status = async (text: string) => {
+      await menuItem(page, "Inställningar");
+      await expect(page.getByTestId("voice-status")).toContainText(text);
+    };
+    await draw(page, [100, 220], [300, 230]);
+    await page.getByRole("button", { name: "Fråga handledaren" }).click();
+    const speak = page.getByTestId("hint-speak").first();
+    await page.evaluate(() => ((window as unknown as { ttsError: string | null }).ttsError = "upstream_error"));
+    for (const n of [1, 2]) {
+      await speak.click();
+      // Enhetens röst läser frasen som Claudes röst inte klarade.
+      await expect.poll(device).toBe(n);
+      expect(await saidCount(page)).toBe(n);
+    }
+    // Under vilan läser enhetens röst direkt, även när Claudes röst skulle fungera.
+    await page.evaluate(() => ((window as unknown as { ttsError: string | null }).ttsError = null));
+    await speak.click();
+    await expect.poll(device).toBe(3);
+    expect(await saidCount(page)).toBe(2);
+    await status("Claudes röst svarar inte just nu");
+    // Texten ändras av sig själv när vilan är slut.
+    await page.clock.fastForward(61_000);
+    await expect(page.getByTestId("voice-status")).toHaveText("Automatisk är Claudes röst Buttery.");
+    await page.getByRole("dialog", { name: "Inställningar" }).getByRole("button", { name: "Spara" }).click();
+    await speak.click();
+    await expect.poll(() => saidCount(page)).toBe(3);
+    expect(await device()).toBe(3);
+  });
+
   test("A-VOICE-10: på iPad får Claudes ljudknapp en plats i raden, och rösten läser när den är på", async ({ page }) => {
     await withVoice(page);
     await page.addInitScript(() => {
@@ -516,6 +555,23 @@ test.describe("med Claude", () => {
     expect(box.y + box.height).toBeGreaterThan(1180 - 120);
     expect(await page.evaluate(() => (window as unknown as { slot: Element }).slot?.className)).toBe("sound-slot");
     expect(await saidCount(page)).toBe(0);
+
+    // Provar man rösten i Inställningar innan ljudet är på står det vad man ska göra.
+    await page.evaluate(async () => {
+      const w = window as unknown as Record<string, unknown>;
+      const tts = (await window.claude!.use("tts")) as Record<string, unknown>;
+      w.speak = tts.speak;
+      tts.speak = () => Promise.reject({ code: "stopped", message: "" });
+    });
+    await menuItem(page, "Inställningar");
+    const dialog = page.getByRole("dialog", { name: "Inställningar" });
+    await dialog.getByRole("button", { name: "Lyssna på Claude (Buttery)" }).click();
+    await expect(dialog.getByText("Välj rösten och slå på Claudes ljud")).toBeVisible();
+    await dialog.getByRole("button", { name: "Spara" }).click();
+    await page.evaluate(async () => {
+      const w = window as unknown as Record<string, unknown>;
+      ((await window.claude!.use("tts")) as Record<string, unknown>).speak = w.speak;
+    });
 
     await page.evaluate(() => (window as unknown as { soundOn: () => void }).soundOn());
     await expect(page.getByText("Tryck på ljudknappen i raden")).toHaveCount(0);

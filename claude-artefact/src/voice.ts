@@ -151,15 +151,17 @@ const withClaude = (id: string): Tts | null => (wanted(id) && (!owned || soundOn
 /** Ska raden ha en plats för Claudes ljudknapp? */
 export const hasSoundSlot = (): boolean => !!tts?.soundButton && !muted && wanted(preferredVoice()) && (owned || !asked);
 export const soundSlot = (el: Element | null): void => void askForSound(el);
+/** Claude äger ljudet, och användaren har inte slagit på det än. */
+export const soundOff = (): boolean => owned && !soundOn;
 /** Claudes röst väntar på att användaren slår på ljudet. */
-export const needsSound = (): boolean => owned && !soundOn && hasSoundSlot();
+export const needsSound = (): boolean => soundOff() && hasSoundSlot();
 
 /** Vilken röst som läser, och varför. */
 export function voiceStatus(): string | null {
   if (muted) return "Uppläsning är avstängd för Themat i Claudes behörigheter.";
   if (waiting) return "Väntar på Claudes röst. Så länge läser enhetens röst.";
   if (!tts) return "Claude erbjuder ingen egen röst här. Enhetens röst läser.";
-  if (owned && !soundOn) return "Claudes röst är avstängd tills du trycker på ljudknappen i raden under ▶ Spela upp. Så länge läser enhetens röst.";
+  if (soundOff()) return "Claudes röst är avstängd tills du trycker på ljudknappen i raden under ▶ Spela upp. Så länge läser enhetens röst.";
   if (performance.now() < restUntil) return "Claudes röst svarar inte just nu. Enhetens röst läser, och appen försöker igen om en minut.";
   return "Automatisk är Claudes röst Buttery.";
 }
@@ -218,7 +220,11 @@ export async function say(text: string, { rate = 1, onStart, onHeard, voice }: S
       if (code !== "unavailable" && code !== "upstream_error") return "failed";
       // Bara den här frasen: nästa försöker med Claudes röst igen.
       fellBack = true;
-      if (++failures >= 2) restUntil = performance.now() + REST_MS;
+      if (++failures >= 2) {
+        restUntil = performance.now() + REST_MS;
+        // Inställningar ska visa att vilan är slut.
+        setTimeout(changed, REST_MS + 50);
+      }
       changed();
     } finally {
       if (heard === follow) {

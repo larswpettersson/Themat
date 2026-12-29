@@ -4,7 +4,7 @@ import { folderSupported } from "../folder";
 import { useStore } from "../store";
 import { EFFORT_OPTIONS, MODEL_LABEL } from "../tutor/prompt";
 import { ARTEFACT, CLOUD, GOOGLE } from "../platform";
-import { onVoiceChange, say, voiceChoices, voiceStatus } from "../voice";
+import { onVoiceChange, say, soundOff, voiceChoices, voiceStatus } from "../voice";
 import { DriveDiagnostics } from "./DriveDiagnostics";
 
 export function SettingsDialog() {
@@ -203,7 +203,9 @@ function VoicePicker({ value, onChange }: { value: string; onChange: (id: string
                   ? "Klar. Hördes inget? Kontrollera ljudlöst läge och volymen."
                   : r === "failed"
                     ? "Rösten kom inte igång på den här enheten."
-                    : "",
+                    : id === "claude" && soundOff()
+                      ? "Välj rösten och slå på Claudes ljud med ljudknappen under ▶ Spela upp."
+                      : "",
             },
       ),
     );

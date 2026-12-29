@@ -73,6 +73,8 @@ export const voiceStatus = (): string | null => null;
 export const hasSoundSlot = (): boolean => false;
 export const soundSlot = (_el: Element | null): void => undefined;
 export const needsSound = (): boolean => false;
+/** Claude äger ljudet och det är av. Bara i artefakten. */
+export const soundOff = (): boolean => false;
 
 export const hush = stopSpeaking;
 /** Anropas direkt i ett klick, så att uppläsningen får starta senare. */

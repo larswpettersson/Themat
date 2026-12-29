@@ -202,7 +202,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | A-VOICE-07 | Claudes röst byter fart mitt i frasen, mellan 0,7 och 1,5 | e2e |
 | A-VOICE-06 | Claudes röst och enhetens röst hörs aldrig samtidigt, och enhetens röst startar direkt i trycket | e2e |
 | A-VOICE-08 | Claudes röst används även när Claudes språklista saknar svenska eller inte går att hämta | e2e |
-| A-VOICE-09 | Ett tillfälligt fel gäller bara den frasen. Efter två fel i rad vilar Claudes röst i en minut. Inställningar visar vilken röst som läser, och varför | e2e |
+| A-VOICE-09 | Ett tillfälligt fel gäller bara den frasen. Efter två fel i rad vilar Claudes röst i en minut. Inställningar visar vilken röst som läser, och varför. Texten ändras av sig själv när vilan är slut | e2e |
 | A-VOICE-10 | Där Claude äger ljudet (Claude-appen på iPad) får Claudes ljudknapp en plats i uppspelningsraden. Tills den är på läser enhetens röst | e2e |
 | A-VOICE-05 | Kan Claudes röst inte läsa just nu visas ett besked, och det går att försöka igen | e2e |
 | A-VOICE-04 | Där Claudes röst finns läser rösten Buttery både explanogram och tips. Har man valt en annan röst används den | e2e |
