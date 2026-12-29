@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { folderSupported } from "../folder";
 import { useStore } from "../store";
 import { EFFORT_OPTIONS, MODEL_LABEL } from "../tutor/prompt";
-import { ARTEFACT, GOOGLE } from "../platform";
+import { ARTEFACT, CLOUD, GOOGLE } from "../platform";
 import { onVoiceChange, say, voiceChoices } from "../voice";
 import { DriveDiagnostics } from "./DriveDiagnostics";
 
@@ -42,7 +42,7 @@ function SettingsForm() {
         }}
       >
         <h2>Inställningar</h2>
-        {!ARTEFACT && (
+        {!ARTEFACT && !CLOUD && (
           <>
             <label>
               Claude API-nyckel
@@ -120,7 +120,7 @@ function SettingsForm() {
             </>
           )
         )}
-        {!ARTEFACT && folderSupported() && (
+        {!ARTEFACT && !CLOUD && folderSupported() && (
           <>
             <div className="folder-row">
               <span>

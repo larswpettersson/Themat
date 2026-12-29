@@ -6,6 +6,9 @@ export const ARTEFACT: boolean = true;
 /** Artefakten har Google Drive via Claude-kopplingen (styrs av ARTEFACT, inte av den här). */
 export const GOOGLE: boolean = true;
 
+/** Artefakten har aldrig någon server. */
+export const CLOUD: boolean = false;
+
 export { SaveStatus } from "./SaveStatus";
 
 function dialog(message: string, input: string | null): Promise<string | null> {

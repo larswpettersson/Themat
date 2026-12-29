@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { CropDialog } from "./components/CropDialog";
 import { DriveOpenDialog } from "./components/DriveOpenDialog";
-import { GOOGLE } from "./platform";
+import { CLOUD, GOOGLE } from "./platform";
 import { SaveDialog } from "./components/SaveDialog";
 import { PageView } from "./components/PageView";
 import { PieMenu } from "./components/PieMenu";
@@ -89,6 +89,7 @@ function StatusBanner() {
 
 export default function App() {
   const ready = useStore((s) => s.ready);
+  const noticeText = useStore((s) => s.notice?.message);
   const pages = useStore((s) => s.notebook?.pages);
   const activePage = useStore((s) => s.activePage);
   const addPage = useStore((s) => s.addPage);
@@ -202,7 +203,7 @@ export default function App() {
       .setPendingImage({ src: await readAsDataUrl(file), pageIndex });
   };
 
-  if (!ready || !pages) return <div className="loading">Laddar…</div>;
+  if (!ready || !pages) return <div className="loading">{(CLOUD && noticeText) || "Laddar…"}</div>;
 
   return (
     <>

@@ -1,4 +1,3 @@
-import { del, get as idbGet, set as idbSet } from "idb-keyval";
 import { create } from "zustand";
 import { boundsOf, boxesOverlap, clusterBoxes, strokeHit, unionBox } from "./geometry";
 import { measureHintText } from "./measure";
@@ -22,9 +21,11 @@ import { preferVoice } from "./speech";
 import { hush, prepareVoice, say } from "./voice";
 import type { Effort } from "./tutor/prompt";
 import * as folder from "./folder";
-import { ARTEFACT } from "./platform";
+import { ARTEFACT, CLOUD } from "./platform";
+import { UnreadableError } from "./lib/ports/storage";
+import { storage } from "./lib/storage";
 import { isInView } from "./zoom";
-import { decodeNotebook, encodeNotebook, type StoredNotebook } from "./notebookFormat";
+import { decodeNotebook, encodeNotebook } from "./notebookFormat";
 import type { Ruler } from "./ruler";
 import {
   type Phrase,
@@ -58,15 +59,9 @@ function newNotebook(title: string): Notebook {
   return { id: uid(), title, pages: [newPage()], updatedAt: Date.now(), round: 0, lastAskAt: 0 };
 }
 
-const INDEX_KEY = "notebooks";
-const nbKey = (id: string) => `nb:${id}`;
-/** Blocken lagras i det kompakta filformatet (version 2), och läses i båda versionerna. */
-const putNb = (nb: Notebook) => idbSet(nbKey(nb.id), encodeNotebook(nb));
-const getNb = async (id: string): Promise<Notebook | undefined> => {
-  const raw = (await idbGet(nbKey(id))) as StoredNotebook | Notebook | undefined;
-  return raw ? decodeNotebook(raw) : undefined;
-};
 const SETTINGS_KEY = "themat.settings";
+/** Artefakten använder Claude-kontot, och webbtjänsten serverns nyckel. */
+const NEEDS_KEY = !ARTEFACT && !CLOUD;
 /** Det som ringats in med lassot. ids kan vara tom (inringning runt något som inte är elevens drag). */
 export interface Selection {
   pageIndex: number;
@@ -367,7 +362,7 @@ export const useStore = create<State>()((set, get) => ({
 
   async init() {
     // Mappen först, så att block som ändrats i mappen (t.ex. på en annan dator) läses in.
-    if (folder.folderSupported()) {
+    if (!CLOUD && folder.folderSupported()) {
       try {
         const h = await folder.savedFolder();
         if (h) {
@@ -389,7 +384,8 @@ export const useStore = create<State>()((set, get) => ({
         console.error(e);
       }
     }
-    const index = ((await idbGet(INDEX_KEY)) as NotebookIndexEntry[] | undefined) ?? [];
+    const server = CLOUD ? await serverAnswers() : null;
+    const index = server?.index ?? (await storage.list()) ?? [];
     if (index.length === 0) {
       const nb = newNotebook("Mitt block");
       set({ index: [{ id: nb.id, title: nb.title, updatedAt: nb.updatedAt }], notebook: nb, ready: true });
@@ -397,14 +393,23 @@ export const useStore = create<State>()((set, get) => ({
     }
     const latest = [...index].sort((a, b) => b.updatedAt - a.updatedAt)[0];
     set({ index });
-    await get().openNotebook(latest.id);
+    if (server) set({ notebook: server.notebook });
+    else await get().openNotebook(latest.id);
     // Gick blocket inte att läsa (t.ex. Drive svarar inte): börja med ett nytt.
     if (!get().notebook) get().createNotebook();
     set({ ready: true });
   },
 
   async openNotebook(id) {
-    const nb = await getNb(id);
+    let nb: Notebook | undefined;
+    try {
+      nb = await storage.load(id);
+    } catch (e) {
+      // Vid start får felet gå vidare. Senare ligger det öppna blocket kvar.
+      if (!get().ready) throw e;
+      set({ notice: { kind: "error", message: "Blocket gick inte att öppna. Försök igen." } });
+      return;
+    }
     if (!nb) return;
     usePlayer.getState().close();
     set({
@@ -446,17 +451,19 @@ export const useStore = create<State>()((set, get) => ({
     if (!nb) return;
     clearTimeout(saveTimer);
     try {
-      await del(nbKey(nb.id));
+      await storage.remove(nb.id);
     } catch (e) {
       set({ notice: { kind: "error", message: `Blocket kunde inte raderas: ${e instanceof Error ? e.message : String(e)}` } });
       return;
     }
+    // Det som ritades medan raderingen pågick ska inte skapa blocket igen.
+    clearTimeout(saveTimer);
     if (folderHandle) {
       const h = folderHandle;
       await queueFolder(() => folder.removeBlock(h, nb.id));
     }
     const index = get().index.filter((e) => e.id !== nb.id);
-    await idbSet(INDEX_KEY, index);
+    await storage.saveList(index);
     set({ index, notebook: null });
     if (index.length) await get().openNotebook(index[0].id);
     if (!get().notebook) get().createNotebook();
@@ -938,7 +945,7 @@ export const useStore = create<State>()((set, get) => ({
     const { notebook, settings, explainBusy } = get();
     const page = notebook?.pages[pageIndex];
     if (!page || explainBusy) return;
-    if (!ARTEFACT && !settings.apiKey) {
+    if (NEEDS_KEY && !settings.apiKey) {
       set({ settingsOpen: true, notice: { kind: "error", message: "Lägg in en API-nyckel först." } });
       return;
     }
@@ -1048,7 +1055,7 @@ export const useStore = create<State>()((set, get) => ({
       set({ notice: { kind: "error", message: "Filen är inte ett Themat-block." } });
       return;
     }
-    await putNb(nb);
+    await storage.save(nb);
     set((s) => ({
       index: s.index.some((e) => e.id === nb.id)
         ? s.index.map((e) => (e.id === nb.id ? { id: nb.id, title: nb.title, updatedAt: nb.updatedAt } : e))
@@ -1065,7 +1072,7 @@ export const useStore = create<State>()((set, get) => ({
     if (settings.readAloud) prepareVoice();
     else hush();
     if (lasso) get().doneWithLasso();
-    if (!ARTEFACT && !settings.apiKey) {
+    if (NEEDS_KEY && !settings.apiKey) {
       set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
       return;
     }
@@ -1256,7 +1263,7 @@ export const useStore = create<State>()((set, get) => ({
     const { notebook, settings, tutor } = get();
     if (!notebook || tutor.kind === "thinking") return null;
     get().doneWithLasso();
-    if (!ARTEFACT && !settings.apiKey) {
+    if (NEEDS_KEY && !settings.apiKey) {
       set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
       return null;
     }
@@ -1296,7 +1303,7 @@ export const useStore = create<State>()((set, get) => ({
     set({ folder: { name: h.name, ok: true } });
     // Spara aktuellt block först, så att inget går förlorat.
     const nb = get().notebook;
-    if (nb) await putNb(nb);
+    if (nb) await storage.save(nb);
     await get().syncFolder();
     set({ notice: { kind: "info", message: `Klart. Blocken sparas nu i mappen ${h.name}, ett block per mapp och en fil per sida.` } });
   },
@@ -1328,7 +1335,7 @@ export const useStore = create<State>()((set, get) => ({
       await queueFolder(async () => {
         const blocks = await folder.listBlocks(h);
         const synced = await folder.syncedIds();
-        let index = [...(((await idbGet(INDEX_KEY)) as NotebookIndexEntry[] | undefined) ?? get().index)];
+        let index = [...((await storage.list()) ?? get().index)];
         const current = get().notebook;
         let reopen = false;
 
@@ -1338,7 +1345,7 @@ export const useStore = create<State>()((set, get) => ({
           const localTime = current?.id === b.meta.id ? current.updatedAt : (local?.updatedAt ?? -1);
           if (localTime >= b.meta.updatedAt) continue;
           const nb = await folder.readBlock(h, b);
-          await putNb(nb);
+          await storage.save(nb);
           const entry = { id: nb.id, title: nb.title, updatedAt: nb.updatedAt };
           index = local ? index.map((e) => (e.id === nb.id ? entry : e)) : [...index, entry];
           if (current?.id === nb.id) reopen = true;
@@ -1350,16 +1357,16 @@ export const useStore = create<State>()((set, get) => ({
           const b = inFolder.get(e.id);
           if (!b && synced.has(e.id)) {
             // Fanns i mappen förut men är borttaget där: radera här också.
-            await del(nbKey(e.id));
+            await storage.remove(e.id);
             await folder.forgetBlock(e.id);
             index = index.filter((x) => x.id !== e.id);
             continue;
           }
-          const nb = current?.id === e.id ? current : (await getNb(e.id));
+          const nb = current?.id === e.id ? current : (await storage.load(e.id));
           if (nb && (!b || nb.updatedAt > b.meta.updatedAt)) await folder.writeBlock(h, nb);
         }
 
-        await idbSet(INDEX_KEY, index);
+        await storage.saveList(index);
         set({ index });
         if (current && !index.some((e) => e.id === current.id)) {
           if (index.length) await get().openNotebook(index[0].id);
@@ -1411,18 +1418,59 @@ function driveLinkFor(nb: Notebook, subject: string, name: string): DriveLink {
 
 export const hintsOf = (page: Page): HintEl[] => page.elements.filter((e): e is HintEl => e.type === "hint");
 
-// --- Automatisk sparning till IndexedDB (fördröjd så att varje penndrag inte skriver till disk) ---
+/**
+ * Väntar tills servern svarar. Annars skulle ett nytt, tomt block skapas när den
+ * är nere. Ger listan och det senaste blocket som går att läsa: går ett block
+ * inte att läsa ligger det kvar på servern, och nästa öppnas.
+ */
+async function serverAnswers(): Promise<{ index: NotebookIndexEntry[]; notebook: Notebook | null }> {
+  for (;;) {
+    try {
+      const index = (await storage.list()) ?? [];
+      const broken: string[] = [];
+      let notebook: Notebook | null = null;
+      for (const e of [...index].sort((a, b) => b.updatedAt - a.updatedAt)) {
+        try {
+          notebook = (await storage.load(e.id)) ?? null;
+        } catch (err) {
+          if (!(err instanceof UnreadableError)) throw err;
+          broken.push(e.title);
+        }
+        if (notebook) break;
+      }
+      useStore.setState({
+        notice: broken.length ? { kind: "error", message: `Gick inte att läsa: ${broken.join(", ")}. Det ligger kvar på servern.` } : null,
+      });
+      return { index, notebook };
+    } catch {
+      useStore.setState({ notice: { kind: "error", message: "Ingen kontakt med servern. Försöker igen…" } });
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+  }
+}
+
+const SAVE_TROUBLE = {
+  offline: "Det senaste är inte sparat än: servern svarar inte. Appen försöker igen, så låt fliken vara öppen.",
+  rejected: "Servern tog inte emot blocket, så det senaste är inte sparat. Välj Spara som fil, så att inget går förlorat.",
+};
+storage.onTrouble?.((trouble) => {
+  const shown = useStore.getState().notice?.message;
+  if (trouble) useStore.setState({ notice: { kind: "error", message: SAVE_TROUBLE[trouble] } });
+  else if (Object.values(SAVE_TROUBLE).some((m) => m === shown)) useStore.setState({ notice: null });
+});
+
+// --- Automatisk sparning (fördröjd så att varje penndrag inte sparas för sig) ---
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 useStore.subscribe((s, prev) => {
   if (!s.notebook || s.notebook === prev.notebook) return;
   clearTimeout(saveTimer);
   const nb = s.notebook;
   saveTimer = setTimeout(async () => {
-    await putNb(nb);
+    await storage.save(nb);
     const entry = { id: nb.id, title: nb.title, updatedAt: nb.updatedAt };
     const index = useStore.getState().index;
     const next = index.some((e) => e.id === nb.id) ? index.map((e) => (e.id === nb.id ? entry : e)) : [...index, entry];
-    await idbSet(INDEX_KEY, next);
+    await storage.saveList(next);
     useStore.setState({ index: next });
     const h = folderHandle;
     if (h) {
