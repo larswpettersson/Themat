@@ -25,7 +25,7 @@ import {
 import { RulerView } from "./RulerView";
 import { confirmDialog } from "../platform";
 import { anchorAt, dragZoom, pagesEl, animateZoom, zoomAnchored, type Anchor } from "../zoom";
-import { CARET_H, inSelection, objectAt } from "../selection";
+import { CARET_H, inSelection, insideChosen, objectAt, strokeAt } from "../selection";
 import {
   GRID,
   GRID_COLOR,
@@ -155,7 +155,7 @@ function useCanSpeakAloud(): boolean {
 
 function HintView({ hint, dimAll, loose, interactive }: { hint: HintEl; dimAll: boolean; loose: boolean; interactive: boolean }) {
   const toggleHint = useStore((s) => s.toggleHint);
-  const d = loose ? null : markupPath(hint.markup, hint.box, hint.target, hint.id);
+  const d = loose ? null : markupPath(hint.markup, hint.box, hint.target, hint.id, hint.markSide);
   const opacity = dimAll || hint.dimmed ? 0.3 : 1;
   return (
     <g
@@ -417,6 +417,23 @@ const LONG_PRESS_SLOP = 8;
 /** Dubbeltryck med fingret: andra trycket inom så här lång tid och nära det första. */
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_SLOP = 30;
+
+/** Så nära ett streck räcker det att trycka med lassot, i skärmpixlar. Fingret är mindre exakt än pennan. */
+const TAP_REACH = { pen: 10, touch: 18 };
+/** På en ruta eller bild måste man träffa strecket nästan precis, annars går den inte att välja. */
+const TAP_REACH_ON_OBJECT = 3;
+
+/** Så länge efter pennan räknas ett kort fingertryck som handen som vilar, inte som ett tryck. */
+const PALM_MS = 500;
+/** Pennan ligger an mot papperet, på någon av sidorna, och när den senast gjorde det. */
+let penDown = false;
+let penAt = -Infinity;
+function trackPen(e: React.PointerEvent, down: boolean) {
+  if (e.pointerType !== "pen") return;
+  penDown = down;
+  penAt = performance.now();
+}
+const isPalm = (pointer: string) => pointer === "touch" && (penDown || performance.now() - penAt < PALM_MS);
 
 /** Minsta storlek på en inringning, i sidpixlar. */
 const MIN_LASSO = 20;
@@ -712,6 +729,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   };
 
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    trackPen(e, true);
     const s = useStore.getState();
     if (placing) return placeStart(e);
     if (rulerDown(e)) return;
@@ -760,7 +778,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     activePointer.current = e.pointerId;
     const [x, y] = toPage(e);
     if (tool === "lassoSelect") {
-      if (inSelection(selection, x, y)) {
+      const onChosen = selection?.pageIndex === index && selection.ids.includes(tappedAt(x, y, e.pointerType)?.id ?? "");
+      if (onChosen || inSelection(selection, x, y)) {
         moveDrag.current = { x, y, moved: false };
         return;
       }
@@ -808,7 +827,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (hintMove(e)) return;
     if (tool === "lassoSelect" && e.pointerType !== "touch" && e.buttons === 0) {
       const [x, y] = toPage(e);
-      setCanGrab(inSelection(selection, x, y) || objectAt(elements, x, y) !== null);
+      setCanGrab(inSelection(selection, x, y) || tappedAt(x, y, e.pointerType) !== null);
     }
     const dz = dragZoomRef.current;
     if (dz && dz.id === e.pointerId) {
@@ -883,29 +902,39 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     }
   };
 
-  /** Ett tryck med lassot på en förklaringsruta eller bild väljer den, så att den går att flytta, skala eller radera. */
-  const selectObjectAt = (x: number, y: number): boolean => {
-    const el = objectAt(elements, x, y);
+  /** Det man trycker på med lassot: strecket närmast, annars förklaringsrutan eller bilden. */
+  const tappedAt = (x: number, y: number, pointer: string): El | null => {
+    const object = objectAt(elements, x, y);
+    const reach = object ? TAP_REACH_ON_OBJECT : pointer === "touch" ? TAP_REACH.touch : TAP_REACH.pen;
+    const scale = (svgRef.current?.getBoundingClientRect().width ?? PAGE_W) / PAGE_W;
+    return strokeAt(elements, x, y, reach / scale) ?? object;
+  };
+
+  /** Ett tryck med lassot på ett streck, en förklaringsruta eller en bild väljer det. Ett valt streck tas bort ur markeringen. */
+  const selectObjectAt = (x: number, y: number, pointer: string): boolean => {
+    const el = tappedAt(x, y, pointer);
     if (!el) return false;
     useStore.getState().selectObject(index, el);
     return true;
   };
 
-  /** Ett tryck med lassot väljer det man trycker på. Bredvid släpps markeringen. Det skapar aldrig något. */
-  const tapWithLasso = (x: number, y: number) => {
-    if (!selectObjectAt(x, y)) useStore.getState().clearSelection();
+  /** Ett tryck med lassot väljer det man trycker på. Bredvid släpps markeringen, men inte mitt i en vald ring. Det skapar aldrig något. */
+  const tapWithLasso = (x: number, y: number, pointer: string) => {
+    if (isPalm(pointer)) return;
+    if (!selectObjectAt(x, y, pointer) && !insideChosen(elements, selection, x, y)) useStore.getState().clearSelection();
   };
 
   // Tar även emot pointercancel: avbryter systemet ett penndrag sparas det som hann
   // skrivas (inget får kapa ett streck). Sudd och lasso görs däremot bara klart vid lyft.
   const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    trackPen(e, false);
     if (longPress.current?.id === e.pointerId) cancelLongPress();
     if (placeEnd(e)) return;
     if (rulerUp(e)) return;
     if (hintDrag.current?.pointer === e.pointerId) {
       const d = hintDrag.current;
       hintDrag.current = null;
-      if (tool === "lassoSelect" && !d.moved && e.type === "pointerup") tapWithLasso(d.x, d.y);
+      if (tool === "lassoSelect" && !d.moved && e.type === "pointerup") tapWithLasso(d.x, d.y, e.pointerType);
       return;
     }
     if (dragZoomRef.current?.id === e.pointerId) {
@@ -921,7 +950,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       fingerScroll.current = null;
       // När pennan har använts scrollar fingret, men ett kort tryck gör samma sak som pennans.
       const still = Math.hypot(e.clientX - fs.x0, e.clientY - fs.y0) <= LONG_PRESS_SLOP;
-      if (tool === "lassoSelect" && still && e.type === "pointerup" && e.timeStamp - fs.t < DOUBLE_TAP_MS) tapWithLasso(...toPage(e));
+      if (tool === "lassoSelect" && still && e.type === "pointerup" && e.timeStamp - fs.t < DOUBLE_TAP_MS) tapWithLasso(...toPage(e), e.pointerType);
       // Ett kort tryck utan att röra fingret kan vara första halvan av ett dubbeltryck.
       lastTap.current =
         !fs.moved && e.type === "pointerup" && e.timeStamp - fs.t < DOUBLE_TAP_MS
@@ -953,7 +982,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (moveDrag.current) {
       const d = moveDrag.current;
       moveDrag.current = null;
-      if (!d.moved && e.type === "pointerup") selectObjectAt(d.x, d.y);
+      if (!d.moved && e.type === "pointerup") selectObjectAt(d.x, d.y, e.pointerType);
       return;
     }
     if (tool === "lassoSelect") {
@@ -967,7 +996,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         // En ny inringning läggs till.
         if (pts.length >= 3 && big) useStore.getState().selectInLasso(index, pts);
         else if (big) useStore.getState().clearSelection();
-        else tapWithLasso(...pts[0]);
+        else tapWithLasso(...pts[0], e.pointerType);
       }
     }
     livePoints.current = [];

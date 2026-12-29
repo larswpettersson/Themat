@@ -9,7 +9,7 @@ import { followTargets } from "./hints/link";
 import { scaleArea, scaleEl } from "./resize";
 import { placeHint } from "./hints/placement";
 import { studentRegions } from "./tutor/context";
-import { areaAround, boxArea, CARET_H, frameOf, strokesIn, tidyArea } from "./selection";
+import { areaAround, areaOf, boxArea, CARET_H, placeCopy, frameOf, strokesIn, tidyArea, without } from "./selection";
 import { activePhrases, describe, retold, sentences } from "./explain/narration";
 import type { DescribeOptions } from "./explain/describePrompt";
 import { usePlayer } from "./explain/player";
@@ -71,6 +71,8 @@ export interface Selection {
   ids: string[];
   /** Ett område för varje inringning. */
   areas: Area[];
+  /** Elementet som varje område hör till när man tryckt på det, annars null (en inringning). Lika lång som areas. */
+  owners: (string | null)[];
   /** Ny för varje ny markering (inte när den flyttas eller byggs på). */
   seq: number;
   /** Bara en plats: man tryckte med lassot utan att ringa in något. */
@@ -79,8 +81,8 @@ export interface Selection {
 
 let selectionSeq = 0;
 
-function makeSelection(pageIndex: number, all: string[], areas: Area[], seq = ++selectionSeq): Selection {
-  return { pageIndex, ids: [...new Set(all)], areas, seq };
+function makeSelection(pageIndex: number, all: string[], areas: Area[], owners: (string | null)[], seq = ++selectionSeq): Selection {
+  return { pageIndex, ids: [...new Set(all)], areas, owners, seq };
 }
 
 /** Störst tillåtna zoom (400 %). */
@@ -201,8 +203,8 @@ interface State {
   doneWithLasso(): void;
   /** Markera skriften i en inringning. Läggs till det som redan är markerat på sidan. */
   selectInLasso(pageIndex: number, area: Area): void;
-  /** Markera en förklaringsruta eller bild med ett tryck. Läggs till det som redan är markerat på sidan. */
-  selectObject(pageIndex: number, el: HintEl | ImageEl): void;
+  /** Markera ett streck, en förklaringsruta eller en bild med ett tryck. Läggs till det som redan är markerat på sidan. Ett valt streck tas bort. */
+  selectObject(pageIndex: number, el: El): void;
   /** Markera just de här elementen. one: en enda ruta runt allt. */
   selectIds(pageIndex: number, ids: string[], one?: boolean): void;
   /** Markera allt på sidan. */
@@ -210,6 +212,8 @@ interface State {
   /** Flytta markeringen (anropa checkpoint i början av draget). */
   moveSelection(dx: number, dy: number): void;
   deleteSelection(): void;
+  /** Kopiera den valda skriften och de valda bilderna. Kopian läggs bredvid och är markerad. */
+  duplicateSelection(): void;
   /** Välj en plats på sidan, för att infoga text eller fråga där. */
   selectPoint(pageIndex: number, x: number, y: number): void;
   clearSelection(): void;
@@ -556,7 +560,7 @@ export const useStore = create<State>()((set, get) => ({
     const frame = strokesIn(page.elements, tidy).join() === ids.join() ? tidy : area;
     // Även en inringning utan drag (t.ex. runt en tryckt uppgift) går att fråga om och zooma till.
     set({
-      selection: makeSelection(pageIndex, [...(add?.ids ?? []), ...ids], [...(add?.areas ?? []), frame], add?.seq),
+      selection: makeSelection(pageIndex, [...(add?.ids ?? []), ...ids], [...(add?.areas ?? []), frame], [...(add?.owners ?? []), null], add?.seq),
       activePage: pageIndex,
     });
   },
@@ -564,9 +568,22 @@ export const useStore = create<State>()((set, get) => ({
   selectObject(pageIndex, el) {
     const old = get().selection;
     const add = old?.pageIndex === pageIndex && !old.point ? old : null;
-    if (add?.ids.includes(el.id)) return;
+    if (add?.ids.includes(el.id)) {
+      const page = get().notebook?.pages[pageIndex];
+      // Tryck igen på ett streck tar bort det, till exempel text som följde med i inringningen.
+      if (el.type !== "stroke" || !page) return;
+      const rest = without(page.elements, add, el);
+      set({ selection: rest.ids.length ? { ...add, ...rest } : null });
+      return;
+    }
     set({
-      selection: makeSelection(pageIndex, [...(add?.ids ?? []), el.id], [...(add?.areas ?? []), boxArea(frameOf(el))], add?.seq),
+      selection: makeSelection(
+        pageIndex,
+        [...(add?.ids ?? []), el.id],
+        [...(add?.areas ?? []), areaOf(el)],
+        [...(add?.owners ?? []), el.id],
+        add?.seq,
+      ),
       activePage: pageIndex,
     });
   },
@@ -582,7 +599,7 @@ export const useStore = create<State>()((set, get) => ({
     }
     const areas = clusterBoxes(boxes, one ? Infinity : 18).map((c) => boxArea(c.box));
     set((s) => ({
-      selection: makeSelection(pageIndex, ids, areas, s.selection?.pageIndex === pageIndex ? s.selection.seq : undefined),
+      selection: makeSelection(pageIndex, ids, areas, areas.map(() => null), s.selection?.pageIndex === pageIndex ? s.selection.seq : undefined),
       tool: "lassoSelect",
       prevTool: s.tool === "lassoSelect" ? s.prevTool : s.tool,
       selectedId: null,
@@ -631,9 +648,57 @@ export const useStore = create<State>()((set, get) => ({
     set({ notebook: erasePage(notebook, selection.pageIndex, (e) => ids.has(e.id)), selection: null });
   },
 
+  duplicateSelection() {
+    const { notebook, selection } = get();
+    const page = selection && notebook?.pages[selection.pageIndex];
+    if (!page) return;
+    const { pageIndex } = selection;
+    const picked = new Set(selection.ids);
+    // Handledarens tips hör till det de beskriver och kopieras inte.
+    const from = page.elements.filter((e): e is StrokeEl | ImageEl => picked.has(e.id) && e.type !== "hint");
+    if (!from.length) return;
+    const [dx, dy] = placeCopy(page.elements, from);
+    let t0 = Date.now();
+    const newId = new Map(from.map((e) => [e.id, uid()]));
+    const copies = from.map((e): StrokeEl | ImageEl => {
+      const id = newId.get(e.id)!;
+      if (e.type === "image") return { ...e, id, meta: { ...e.meta, createdAt: t0 }, box: { ...e.box, x: e.box.x + dx, y: e.box.y + dy } };
+      const el: StrokeEl = {
+        ...e,
+        id,
+        meta: { ...e.meta, createdAt: t0 },
+        points: e.points.map(([x, y, p]) => [x + dx, y + dy, p] as Pt),
+        bbox: { ...e.bbox, x: e.bbox.x + dx, y: e.bbox.y + dy },
+        t0,
+      };
+      t0 += (e.times?.at(-1) ?? 200) + 100;
+      return el;
+    });
+    get().checkpoint();
+    const next = mapPage(notebook, pageIndex, (els) => [...els, ...copies]);
+    const strokes = copies.flatMap((e) => (e.type === "stroke" ? [e.id] : []));
+    const player = usePlayer.getState();
+    const inPlayer = player.page === pageIndex && strokes.length > 0;
+    if (inPlayer) {
+      next.pages[pageIndex].explain = player.parts
+        ? addToStep(page, currentStep(player, resolve(page)), ...strokes)
+        : insertAfter(page, pausedAt(player.tl, player.t).after, ...strokes);
+    }
+    const areas = selection.areas.flatMap((area, i) => {
+      const owner = selection.owners[i];
+      if (owner !== null && !newId.has(owner)) return [];
+      return [{ area: area.map(([x, y]) => [x + dx, y + dy] as [number, number]), owner: owner && newId.get(owner)! }];
+    });
+    set({
+      notebook: next,
+      selection: { ...selection, ids: copies.map((e) => e.id), areas: areas.map((a) => a.area), owners: areas.map((a) => a.owner) },
+    });
+    if (inPlayer && !player.parts) usePlayer.setState({ land: { id: strokes[strokes.length - 1] } });
+  },
+
   selectPoint(pageIndex, x, y) {
     usePlayer.getState().edit();
-    set({ selection: { ...makeSelection(pageIndex, [], [areaAround([x, y])]), point: [x, y] }, activePage: pageIndex });
+    set({ selection: { ...makeSelection(pageIndex, [], [areaAround([x, y])], [null]), point: [x, y] }, activePage: pageIndex });
   },
 
   clearSelection: () => {

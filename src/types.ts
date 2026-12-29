@@ -52,7 +52,11 @@ export interface ImageEl {
   box: Box;
 }
 
-export type Markup = "circle" | "underline" | "arrow" | "none";
+/** correct: ett handskrivet R, som en svensk lärare sätter vid det som stämmer. En bock betyder fel. */
+export type Markup = "circle" | "underline" | "arrow" | "correct" | "none";
+
+/** Var R:et står i förhållande till det som stämmer. */
+export type MarkSide = "right" | "left" | "above" | "below";
 
 export interface HintEl {
   id: string;
@@ -67,6 +71,8 @@ export interface HintEl {
   /** Dragen eller bilden som target hör till. Saknas i äldre block; tom = bara en plats på papperet. */
   targetIds?: string[];
   markup: Markup;
+  /** Platsen för R:et, vald när tipset kom så att det inte hamnar på elevens skrift. Saknas i äldre block. */
+  markSide?: MarkSide;
   /** Flyttad från platsen appen valde: då ritas en linje till det den beskriver. */
   moved?: boolean;
   /** Dämpad till 30 % (äldre omgångar dämpas automatiskt). */
