@@ -1391,3 +1391,10 @@ button.icon.small {
     padding-bottom: 60vh;
   }
 }
+
+/* Claudes ljudknapp ritas ovanpå, 32–48 px. */
+.sound-slot {
+  flex: none;
+  width: 36px;
+  height: 36px;
+}

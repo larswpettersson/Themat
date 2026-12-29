@@ -67,6 +67,13 @@ export function say(text: string, { rate = 1, onStart, onHeard, voice }: SayOpti
 /** Rösterna som går att välja i inställningarna. */
 export const voiceChoices = (): VoiceChoice[] => browserVoices();
 
+/** Vilken röst som läser, och varför. Bara i artefakten, som har mer än en sort. */
+export const voiceStatus = (): string | null => null;
+/** Platsen för Claudes ljudknapp. Bara i artefakten. */
+export const hasSoundSlot = (): boolean => false;
+export const soundSlot = (_el: Element | null): void => undefined;
+export const needsSound = (): boolean => false;
+
 export const hush = stopSpeaking;
 /** Anropas direkt i ett klick, så att uppläsningen får starta senare. */
 export const prepareVoice = unlockSpeech;

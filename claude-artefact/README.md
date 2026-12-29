@@ -22,7 +22,7 @@ Innehållet i `dist/` publiceras som artefakt med alla filer (index.html och
 assets/). Artefakten deklarerar:
 
 ```json
-{ "sample": { "images": true },
+{ "sample": { "images": true }, "tts": {}, "dictation": {}, "speech": {},
   "mcp": { "servers": [{ "server": "Google Drive",
     "tools": ["search_files", "list_recent_files", "read_file_content", "create_file", "download_file_content", "trash_file"] }] } }
 ```

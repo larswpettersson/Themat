@@ -449,6 +449,93 @@ test.describe("med Claude", () => {
     await expect(alert).toHaveCount(0);
   });
 
+  /** Skriver en beskrivning av ett streck och lyssnar. */
+  async function narrateStroke(page: Page, text: string) {
+    await draw(page, [100, 220], [300, 230]);
+    await page.getByRole("button", { name: "Spela upp" }).click();
+    await page.getByRole("button", { name: "Berätta" }).click();
+    const box = page.getByTestId("recorder");
+    await box.getByRole("textbox", { name: "Beskrivning" }).fill(text);
+    await box.getByRole("button", { name: "Klar och lyssna" }).click();
+  }
+  const saidCount = (page: Page) => page.evaluate(() => (window as unknown as { said: unknown[] }).said.length);
+
+  test("A-VOICE-08: Claudes röst används även när språklistan saknar svenska eller inte går att hämta", async ({ page }) => {
+    await withVoice(page);
+    await page.addInitScript(() => {
+      const use = window.claude!.use;
+      window.claude = {
+        use: async (name) => {
+          const c = await use(name);
+          return name === "tts" ? { ...(c as object), languages: () => Promise.reject({ code: "upstream_error" }) } : c;
+        },
+      };
+    });
+    await page.reload();
+    await narrateStroke(page, "Ett streck");
+    await expect.poll(() => saidCount(page)).toBe(1);
+  });
+
+  test("A-VOICE-09: ett tillfälligt fel stänger inte av Claudes röst för resten av besöket", async ({ page }) => {
+    await withVoice(page);
+    await page.evaluate(() => ((window as unknown as { ttsError: string | null }).ttsError = "upstream_error"));
+    await narrateStroke(page, "Ett streck");
+    await expect.poll(() => saidCount(page)).toBe(1);
+    await page.evaluate(() => ((window as unknown as { ttsError: string | null }).ttsError = null));
+    await page.getByRole("region", { name: "Spela upp" }).getByRole("button", { name: "Klar", exact: true }).click();
+    await page.getByRole("button", { name: "Spela upp" }).click();
+    await page.getByRole("region", { name: "Spela upp" }).getByRole("button", { name: "Spela", exact: true }).click();
+    await expect.poll(() => saidCount(page)).toBeGreaterThan(1);
+    await menuItem(page, "Inställningar");
+    await expect(page.getByTestId("voice-status")).toHaveText("Automatisk är Claudes röst Buttery.");
+  });
+
+  test("A-VOICE-10: på iPad får Claudes ljudknapp en plats i raden, och rösten läser när den är på", async ({ page }) => {
+    await withVoice(page);
+    await page.addInitScript(() => {
+      const w = window as unknown as Record<string, unknown>;
+      const use = window.claude!.use;
+      let sound: (e: { drawn: boolean; on: boolean }) => void = () => undefined;
+      w.soundOn = () => sound({ drawn: true, on: true });
+      const extra = {
+        onSound: (f: typeof sound) => ((sound = f), () => undefined),
+        soundButton: async (el: Element | null) => ((w.slot = el), true),
+      };
+      let tts: unknown;
+      window.claude = { use: async (name) => (name === "tts" ? (tts ??= { ...((await use(name)) as object), ...extra }) : use(name)) };
+    });
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await page.reload();
+    await narrateStroke(page, "Ett streck som ritas här");
+    await expect(page.getByTestId("explain-subtitle")).toContainText("Tryck på ljudknappen i raden");
+    const slot = page.getByTestId("sound-slot");
+    const box = (await slot.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(32);
+    expect(box.width).toBeLessThanOrEqual(48);
+    // Claude kräver att platsen ligger nära skärmens kant.
+    expect(box.y + box.height).toBeGreaterThan(1180 - 120);
+    expect(await page.evaluate(() => (window as unknown as { slot: Element }).slot?.className)).toBe("sound-slot");
+    expect(await saidCount(page)).toBe(0);
+
+    await page.evaluate(() => (window as unknown as { soundOn: () => void }).soundOn());
+    await expect(page.getByText("Tryck på ljudknappen i raden")).toHaveCount(0);
+    const play = page.getByRole("region", { name: "Spela upp" }).getByRole("button", { name: "Spela", exact: true });
+    await expect(play).toBeVisible({ timeout: 15_000 });
+    await play.click();
+    await expect.poll(() => saidCount(page)).toBe(1);
+
+    // Alla knappar får plats även med ljudknappen, när det är pausat.
+    await expect(play).toBeVisible({ timeout: 15_000 });
+    for (const [width, height] of [[1180, 820], [820, 1180], [390, 844]] as const) {
+      await page.setViewportSize({ width, height });
+      const outside = await page.getByRole("region", { name: "Spela upp" }).locator("button, .sound-slot").evaluateAll((els, w) => els.filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width === 0 || r.left < 0 || r.right > w || r.bottom > innerHeight || r.top < innerHeight - 160;
+      }).length, width);
+      expect(outside, `${width} px`).toBe(0);
+    }
+  });
+
   test("A-VOICE-02: finns inte svensk diktering går det att skriva i stället", async ({ page }) => {
     await withVoice(page, true);
     await draw(page, [100, 220], [300, 230]);
