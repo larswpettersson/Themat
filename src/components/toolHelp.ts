@@ -62,7 +62,7 @@ export const TOOLS = {
     tip: "Håll fingret här: snabbmenyn där pennan är",
     help: "Håll fingret på knappen, så syns snabbmenyn där pennan är eller senast var. Välj med pennan; släpper du fingret försvinner menyn. Ett kort tryck låter menyn stå kvar.",
   },
-  pen: { label: "Penna", icon: Pen, tip: "Penna", help: "Skriv och rita med vald färg och tjocklek." },
+  pen: { label: "Penna", icon: Pen, tip: "Penna", help: "Skriv och rita med vald färg och tjocklek. Håll pennan still en stund innan du lyfter, så blir en linje, fyrkant eller ring rak och jämn." },
   color: {
     label: "Färg",
     icon: Palette,
@@ -199,6 +199,7 @@ export const GESTURES: { what: string; how: string }[] = [
   { what: "Flytta ett tips", how: "Dra pratbubblan med fingret, eller med musen i Markera. En linje visar vad tipset handlar om, och följer med om du flyttar det." },
   { what: "Ta bort ett tips", how: "Tryck på krysset i bubblans hörn. Du kan också sudda över texten, eller trycka på bubblan med lassot och välja Radera. Ångra tar tillbaka tipset." },
   { what: "Ändra storlek på en bild", how: "Välj lassot, tryck på bilden med pennan eller fingret och dra i ett hörn. Ska skriften på bilden skalas med ringar du in den först och trycker sedan på bilden. Dra mitt på för att flytta." },
+  { what: "Raka figurer", how: "Rita ett streck, en fyrkant eller en ring och håll kvar pennan en halv sekund innan du lyfter. Ångra ger tillbaka det du ritade. Tryck på figuren med lassot för att ändra den: dra i linjens ändar, i hörnen eller i sidorna. Det vita handtaget vrider." },
   { what: "Linjalen", how: "Flytta med ett finger, vrid med två. Med musen: hjulet vrider." },
   { what: "Scrolla", how: "När du har skrivit med pennan scrollar fingret sidan. Pennan skriver alltid." },
 ];

@@ -7,6 +7,7 @@ import { composeText } from "./handwriting/compose";
 import { bubbleBox, clampHint } from "./hints/bubble";
 import { followTargets } from "./hints/link";
 import { scaleArea, scaleEl } from "./resize";
+import { asShape, HOLD_MS, moveStroke } from "./shapes";
 import { placeHint } from "./hints/placement";
 import { studentRegions } from "./tutor/context";
 import { areaAround, areaOf, boxArea, CARET_H, placeCopy, frameOf, strokesIn, tidyArea, without } from "./selection";
@@ -40,6 +41,7 @@ import {
   type NotebookIndexEntry,
   type Page,
   type Pt,
+  type Shape,
   type StrokeEl,
   type Explain,
   type Tool,
@@ -228,6 +230,10 @@ interface State {
   /** Lägger till ett drag och returnerar dess id. */
   /** time: när draget började (ms sedan 1970) och tiden för varje punkt i ms sedan dess. */
   addStroke(pageIndex: number, points: Pt[], pressure: boolean, time?: { t0: number; times?: number[] }): string | null;
+  /** Byt strecket som just ritades mot en rättad figur. Ångra ger tillbaka det handritade. */
+  straighten(pageIndex: number, id: string, shape: Shape): void;
+  /** Ändra en figur (när man drar i ett handtag). */
+  setShape(pageIndex: number, id: string, shape: Shape): void;
   /** Ta bort ett drag som just lades till, utan spår i ångra-historiken (t.ex. pricken från ett långt tryck). */
   discardStroke(id: string): void;
   eraseAt(pageIndex: number, x: number, y: number, r: number): void;
@@ -626,13 +632,7 @@ export const useStore = create<State>()((set, get) => ({
         // Tipsens mål följer med det de beskriver.
         followTargets(els, els.map((e) => {
           if (!ids.has(e.id)) return e;
-          if (e.type === "stroke") {
-            return {
-              ...e,
-              points: e.points.map(([x, y, p]) => [x + dx, y + dy, p] as Pt),
-              bbox: { ...e.bbox, x: e.bbox.x + dx, y: e.bbox.y + dy },
-            };
-          }
+          if (e.type === "stroke") return moveStroke(e, dx, dy);
           const box = { ...e.box, x: e.box.x + dx, y: e.box.y + dy };
           return e.type === "hint" && alone ? { ...e, box, moved: true } : { ...e, box };
         })),
@@ -664,11 +664,9 @@ export const useStore = create<State>()((set, get) => ({
       const id = newId.get(e.id)!;
       if (e.type === "image") return { ...e, id, meta: { ...e.meta, createdAt: t0 }, box: { ...e.box, x: e.box.x + dx, y: e.box.y + dy } };
       const el: StrokeEl = {
-        ...e,
+        ...moveStroke(e, dx, dy),
         id,
         meta: { ...e.meta, createdAt: t0 },
-        points: e.points.map(([x, y, p]) => [x + dx, y + dy, p] as Pt),
-        bbox: { ...e.bbox, x: e.bbox.x + dx, y: e.bbox.y + dy },
         t0,
       };
       t0 += (e.times?.at(-1) ?? 200) + 100;
@@ -753,6 +751,29 @@ export const useStore = create<State>()((set, get) => ({
     set({ notebook: nb });
     if (player.page === pageIndex && !player.parts) usePlayer.setState({ land: { id: stroke.id } });
     return stroke.id;
+  },
+
+  straighten(pageIndex, id, shape) {
+    const { notebook } = get();
+    if (!notebook) return;
+    get().checkpoint();
+    set({
+      notebook: mapPage(notebook, pageIndex, (els) =>
+        // Tiden då pennan hölls still hör inte till figuren.
+        els.map((e) => (e.id === id && e.type === "stroke" ? asShape(e, shape, Math.max(200, (e.times?.at(-1) ?? 700) - HOLD_MS)) : e)),
+      ),
+    });
+  },
+
+  setShape(pageIndex, id, shape) {
+    const { notebook, selection } = get();
+    const old = notebook?.pages[pageIndex]?.elements.find((e) => e.id === id);
+    if (!notebook || old?.type !== "stroke") return;
+    const el = asShape(old, shape);
+    set({
+      notebook: mapPage(notebook, pageIndex, (els) => followTargets(els, els.map((e) => (e.id === id ? el : e)))),
+      ...(selection?.ids.includes(id) ? { selection: { ...selection, areas: [areaOf(el)], owners: [id] } } : {}),
+    });
   },
 
   discardStroke(id) {

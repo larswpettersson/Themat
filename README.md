@@ -31,6 +31,7 @@ Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DE
 |---|---|
 | Snabbmeny (◎) | Håll fingret på knappen: snabbmenyn med 8 val syns där pennan är eller senast var, tills du släpper. |
 | Penna | Skriver med vald färg och tjocklek. Tryckkänslig med penna. När en penna har använts ritar fingrar inte längre, som skydd mot handflatan. |
+| Raka figurer | Rita ett streck, en fyrkant eller en ring och **håll kvar pennan en halv sekund** innan du lyfter. Då blir det en rak linje, rektangel (eller kvadrat) eller ellips (eller cirkel), och det syns innan du lyfter. Nästan vågrätt eller lodrätt blir det helt. Ritar du vidare i stället för att lyfta är strecket kvar som du ritade det. Former under en centimeter och sådant som inte liknar en figur rättas aldrig. **Ångra** ger tillbaka det handritade. **Ändra efteråt:** tryck på figuren med lassot. Linjen har ett handtag i varje ände och hakar i vågrätt, lodrätt och 45°. Rektangeln ändras i hörnen. Cirkeln ändrar radien i hörnen, och drar du i en sida blir den en ellips. Det vita handtaget vrider rektanglar och ellipser. Bara en ensam vald figur har handtag, aldrig vanlig skrift. |
 | Färg | Knappen visar vald färg. Menyn har svart, blått och rött. Att välja färg byter inte verktyg. |
 | Tjocklek | Knappen visar vald tjocklek. Menyn har tunn, mellan och tjock. |
 | Zoom (100 %) | Visar zoomen. Zooma med lassot (Zooma → Anpassa till området, 150, 200 eller 300 %), med dubbeltryck och dra med ett finger (nedåt in, uppåt ut), eller Ctrl + hjul, upp till 400 %. Ett finger scrollar då även i sidled. Tryck på procenten för att gå tillbaka till 100 %. Det finns ingen nypzoom med två fingrar. |
@@ -210,6 +211,8 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-LASSO-10 | Ett tryck på ett streck väljer bara det (mus, penna, finger, även zoomat), och ett tryck till tar bort det. Mitt i en vald ring händer inget, och handen som vilar bredvid pennan väljer inget. Text som följde med i en inringning går att trycka bort, och frågan gäller bara resten | e2e + enhet |
 | K-LASSO-11 | Duplicera gör en markerad kopia på sidan. Originalet ligger still, och Ångra tar bort hela kopian. Kopian syns även när markeringen fyller sidan, och hamnar där man pausade i explanogrammet | e2e + enhet |
 | K-HINT-10 | Det handledaren säger stämmer får ett handskrivet R bredvid, på en plats inne på sidan utan skrift, som bubblan inte täcker | e2e + enhet |
+| K-FIG-01 | Hålls pennan still i slutet blir en linje, rektangel eller ellips rättad innan den lyfts. Ångra ger tillbaka det handritade. Vanlig skrift, små former och ett streck som ritas vidare rättas inte | e2e + enhet |
+| K-FIG-02 | En ensam vald figur har handtag: linjens ändar, rektangelns hörn, ellipsens hörn och sidor, och vridning. Skrift har inga. Ändringen går att ångra och är kvar efter omladdning | e2e + enhet |
 | K-LASSO-06 | Lägg till beskrivning sparar egen text ord för ord utan AI; tom ruta ger ett förslag | e2e |
 | K-LASSO-07 | En nästan rektangulär eller elliptisk inringning blir en rak ram eller jämn ellips, men bara om samma skrift är vald | e2e + enhet |
 | A-EXPL-02 | Föreslå ordning godtar små avvikelser i svaret, frågar en gång till om det inte går att läsa och säger varför ett önskemål inte går | artefakt e2e + enhet |

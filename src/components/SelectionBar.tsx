@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { placeBar, selectionBounds } from "../selection";
 import { canSpeak, listen, type Listening } from "../speech";
+import { unionBox } from "../geometry";
+import { handleBounds } from "../shapes";
 import { isShowing, usePlayer } from "../explain/player";
 import { ARTEFACT } from "../platform";
 import { useStore } from "../store";
@@ -46,7 +48,10 @@ function usePlaced() {
   usePlayer((p) => p.panel);
   const ref = useRef<HTMLDivElement>(null);
   const [, setTick] = useState(0);
-  const box = selection && elements ? selectionBounds(elements, selection) : null;
+  const ink = selection && elements ? selectionBounds(elements, selection) : null;
+  // Raden ska inte täcka handtagen på en rättad figur.
+  const only = selection?.ids.length === 1 ? elements?.find((e) => e.id === selection.ids[0]) : undefined;
+  const box = ink && only?.type === "stroke" && only.shape ? unionBox(ink, handleBounds(only.shape)) : ink;
 
   // Följ med när sidan scrollas eller fönstret ändrar storlek.
   useEffect(() => {

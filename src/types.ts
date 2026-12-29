@@ -23,6 +23,11 @@ export interface Box {
   h: number;
 }
 
+/** En rättad figur. angle i grader, medurs. En cirkel är en ellips med w = h, och en kvadrat en rektangel med w = h. */
+export type Shape =
+  | { kind: "line"; x1: number; y1: number; x2: number; y2: number }
+  | { kind: "rect" | "ellipse"; cx: number; cy: number; w: number; h: number; angle: number };
+
 export interface StrokeEl {
   id: string;
   type: "stroke";
@@ -37,6 +42,8 @@ export interface StrokeEl {
   t0?: number;
   /** Tid för varje punkt i ms sedan t0 (parallellt med points), för att kunna spela upp hur sidan skrevs. */
   times?: number[];
+  /** Strecket är en rättad figur, och points räknas ut från den. */
+  shape?: Shape;
   /** När draget suddades. Bara satt på drag i Page.erased. */
   erasedAt?: number;
 }

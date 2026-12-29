@@ -11,6 +11,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 ## 2. Pennan skriver alltid
 - Inget får kapa ett streck: varken menyer, systemets gester (Scribble, kopieringsmeny, textmarkering), zoom eller snabbmenyn. Avbryter systemet ändå ett streck sparas det som hann skrivas.
 - Ett stilla finger öppnar snabbmenyn, med alla verktyg (suddet väntar tills fingret rör sig). En penna som står still mitt i skrivandet gör det inte.
+- En linje, fyrkant eller ring rättas bara när eleven själv ber om det, genom att hålla pennan still innan den lyfts. Det syns direkt, och Ångra ger tillbaka det handritade. Ritar eleven vidare var det bara en paus, och strecket är kvar. Skrift rättas aldrig.
 - När en penna har använts ritar fingrar inte längre (handflatsskydd). Fingret scrollar (och zoomar med dubbeltryck och dra), och pennan skriver.
 
 ## 3. Lugn verktygsrad
@@ -29,6 +30,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Verktyg (penna, sudd, lasso) är skilda från egenskaper (färg, tjocklek). Att byta färg byter inte verktyg.
 - Ingen nypzoom med två fingrar: den krockade med pennan och linjalen och fungerade dåligt på iPad. Zooma med lassot (Zooma), med dubbeltryck och dra med ett finger (som i kartappar), eller med Ctrl + hjul. Det finns alltid ett tryck tillbaka till 100 %, både i verktygsraden och i snabbmenyn.
 - Det som går att skala visar det: en ny bild är markerad med handtag i hörnen, och ett tryck med lassot tar fram dem igen. Penna och finger gör samma sak.
+- En rättad figur ändras med handtag när den är ensam vald. En rektangel förblir en rektangel och en linje en linje. Vanlig skrift får aldrig handtag, så att den inte blir utdragen.
 - Ctrl+Z / Ctrl+Y, Delete och Esc gör det man väntar sig.
 
 ## 6. Snabbmenyn går att lära sig med handen
