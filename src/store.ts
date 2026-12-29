@@ -9,11 +9,11 @@ import { followTargets } from "./hints/link";
 import { scaleArea, scaleEl } from "./resize";
 import { placeHint } from "./hints/placement";
 import { studentRegions } from "./tutor/context";
-import { areaAround, boxArea, boxOf, CARET_H, inArea } from "./selection";
-import { activePhrases, describe } from "./explain/narration";
+import { areaAround, boxArea, CARET_H, frameOf, strokesIn, tidyArea } from "./selection";
+import { activePhrases, describe, retold, sentences } from "./explain/narration";
 import type { DescribeOptions } from "./explain/describePrompt";
 import { usePlayer } from "./explain/player";
-import { addToStep, currentStep, hideSteps, resolve, schedule, showHidden } from "./explain/order";
+import { addToStep, insertAfter, pausedAt, currentStep, hideSteps, resolve, schedule, showHidden } from "./explain/order";
 import { layoutNotes } from "./tutor/layout";
 import { speakInClick } from "./explain/speaker";
 import { paceOf } from "./explain/pace";
@@ -22,6 +22,7 @@ import { hush, prepareVoice, say } from "./voice";
 import type { Effort } from "./tutor/prompt";
 import * as folder from "./folder";
 import { ARTEFACT } from "./platform";
+import { isInView } from "./zoom";
 import { decodeNotebook, encodeNotebook, type StoredNotebook } from "./notebookFormat";
 import type { Ruler } from "./ruler";
 import {
@@ -198,8 +199,10 @@ interface State {
 
   /** Släpp markeringen och gå tillbaka till verktyget före lassot (oftast pennan). */
   doneWithLasso(): void;
-  /** Markera det som ligger i en inringning. Läggs till det som redan är markerat på sidan. */
+  /** Markera skriften i en inringning. Läggs till det som redan är markerat på sidan. */
   selectInLasso(pageIndex: number, area: Area): void;
+  /** Markera en förklaringsruta eller bild med ett tryck. Läggs till det som redan är markerat på sidan. */
+  selectObject(pageIndex: number, el: HintEl | ImageEl): void;
   /** Markera just de här elementen. one: en enda ruta runt allt. */
   selectIds(pageIndex: number, ids: string[], one?: boolean): void;
   /** Markera allt på sidan. */
@@ -240,6 +243,8 @@ interface State {
   setSettingsOpen(open: boolean): void;
   setHelpOpen(open: boolean): void;
   openExplain(pageIndex?: number): void;
+  /** Öppna explanogrammet pausat, för att ändra det. */
+  editExplain(): void;
   closeExplain(): void;
   /** Spara explanogrammets ordning för en sida (går att ångra). */
   /** undefined: tillbaka till skrivordningen. */
@@ -264,7 +269,9 @@ interface State {
   /** Skriv ny text på sidan i elevens handstil. Gäller det markerade. */
   writeOnPage(lasso: Lasso, instruction: string): Promise<void>;
   /** Skriv en beskrivning av det markerade till explanogrammet. */
-  describeSelection(lasso: Lasso, instruction?: string): Promise<void>;
+  describeSelection(lasso: Lasso): Promise<void>;
+  /** Spara en egen beskrivning av det inringade, ord för ord. */
+  addDescription(lasso: Lasso, text: string): void;
   /** Be AI:n om en beskrivning av det markerade. null: det gick inte, och felet visas. */
   askDescription(lasso: Lasso, opts?: DescribeOptions): Promise<Phrase[] | null>;
 
@@ -543,10 +550,23 @@ export const useStore = create<State>()((set, get) => ({
     if (!page) return;
     const old = get().selection;
     const add = old?.pageIndex === pageIndex && !old.point ? old : null;
-    const ids = page.elements.filter((e) => inArea(e, area)).map((e) => e.id);
+    const ids = strokesIn(page.elements, area);
+    // Den rättade formen används bara när den väljer precis samma skrift som den ritade.
+    const tidy = tidyArea(area);
+    const frame = strokesIn(page.elements, tidy).join() === ids.join() ? tidy : area;
     // Även en inringning utan drag (t.ex. runt en tryckt uppgift) går att fråga om och zooma till.
     set({
-      selection: makeSelection(pageIndex, [...(add?.ids ?? []), ...ids], [...(add?.areas ?? []), area], add?.seq),
+      selection: makeSelection(pageIndex, [...(add?.ids ?? []), ...ids], [...(add?.areas ?? []), frame], add?.seq),
+      activePage: pageIndex,
+    });
+  },
+
+  selectObject(pageIndex, el) {
+    const old = get().selection;
+    const add = old?.pageIndex === pageIndex && !old.point ? old : null;
+    if (add?.ids.includes(el.id)) return;
+    set({
+      selection: makeSelection(pageIndex, [...(add?.ids ?? []), el.id], [...(add?.areas ?? []), boxArea(frameOf(el))], add?.seq),
       activePage: pageIndex,
     });
   },
@@ -555,7 +575,7 @@ export const useStore = create<State>()((set, get) => ({
     const page = get().notebook?.pages[pageIndex];
     if (!page) return;
     const set_ = new Set(ids);
-    const boxes = page.elements.filter((e) => set_.has(e.id)).map((e) => ({ box: boxOf(e) }));
+    const boxes = page.elements.filter((e) => set_.has(e.id)).map((e) => ({ box: frameOf(e) }));
     if (!boxes.length) {
       set({ selection: null });
       return;
@@ -580,6 +600,9 @@ export const useStore = create<State>()((set, get) => ({
     const { notebook, selection } = get();
     if (!notebook || !selection || !selection.ids.length) return;
     const ids = new Set(selection.ids);
+    // En förklaringsruta som flyttas ensam får en linje till det den handlar om.
+    const page = notebook.pages[selection.pageIndex];
+    const alone = page.elements.every((e) => !ids.has(e.id) || e.type === "hint");
     set({
       selection: { ...selection, areas: selection.areas.map((a) => a.map(([x, y]) => [x + dx, y + dy])) },
       notebook: mapPage(notebook, selection.pageIndex, (els) =>
@@ -593,7 +616,8 @@ export const useStore = create<State>()((set, get) => ({
               bbox: { ...e.bbox, x: e.bbox.x + dx, y: e.bbox.y + dy },
             };
           }
-          return { ...e, box: { ...e.box, x: e.box.x + dx, y: e.box.y + dy } };
+          const box = { ...e.box, x: e.box.x + dx, y: e.box.y + dy };
+          return e.type === "hint" && alone ? { ...e, box, moved: true } : { ...e, box };
         })),
       ),
     });
@@ -653,14 +677,16 @@ export const useStore = create<State>()((set, get) => ({
     if (time?.times?.length === points.length) stroke.times = time.times;
     get().checkpoint();
     const nb = mapPage(notebook, pageIndex, (els) => [...els, stroke]);
-    // Med spelaren öppen hamnar det nya i steget man står på.
+    // Med spelaren öppen hamnar det nya precis där man pausade, eller i delen man berättar om.
     const player = usePlayer.getState();
     if (player.page === pageIndex) {
-      const page = nb.pages[pageIndex];
       const old = notebook.pages[pageIndex];
-      page.explain = addToStep(old, currentStep(player, resolve(old)), stroke.id);
+      nb.pages[pageIndex].explain = player.parts
+        ? addToStep(old, currentStep(player, resolve(old)), stroke.id)
+        : insertAfter(old, pausedAt(player.tl, player.t).after, stroke.id);
     }
     set({ notebook: nb });
+    if (player.page === pageIndex && !player.parts) usePlayer.setState({ land: { id: stroke.id } });
     return stroke.id;
   },
 
@@ -799,6 +825,12 @@ export const useStore = create<State>()((set, get) => ({
     const page = nb.pages[i];
     const phrases = activePhrases(page);
     if (phrases.length && usePlayer.getState().voice) speakInClick(schedule(page, resolve(page), phrases, paceOf()), 0);
+  },
+  editExplain: () => {
+    const nb = get().notebook;
+    if (!nb) return;
+    set({ pie: null, selection: null, selectedId: null });
+    usePlayer.getState().openPaused(Math.min(get().activePage, nb.pages.length - 1));
   },
   closeExplain: () => usePlayer.getState().close(),
   setExplain(pageIndex, explain) {
@@ -1000,13 +1032,15 @@ export const useStore = create<State>()((set, get) => ({
 
   async writeOnPage(lasso, instruction) {
     const { notebook, settings, tutor } = get();
-    if (!notebook || tutor.kind === "thinking" || !instruction.trim()) return;
+    // Eleven skriver själv: text i handstil finns bara i artefakten.
+    if (!ARTEFACT || !notebook || tutor.kind === "thinking" || !instruction.trim()) return;
     get().doneWithLasso();
-    if (!ARTEFACT && !settings.apiKey) {
-      set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
-      return;
-    }
     const { pageIndex } = lasso;
+    // Där man står när man ber om texten hamnar den, även om man skriver, spelar vidare eller stänger under tiden.
+    const asked = usePlayer.getState();
+    const inPlayer = asked.page === pageIndex;
+    const from = pausedAt(asked.tl, asked.t).after;
+    const passed = asked.tl.items.filter((it) => it.start < asked.t).map((it) => it.stroke.id);
     const pageId = notebook.pages[pageIndex]?.id;
     set({ tutor: { kind: "thinking", doing: "write" }, lasso });
     let mod: typeof import("./tutor/client");
@@ -1079,11 +1113,19 @@ export const useStore = create<State>()((set, get) => ({
       const ids = strokes.map((s) => s.id);
       get().checkpoint();
       const next = mapPage(nb, i, (els) => [...els, ...strokes]);
-      const player = usePlayer.getState();
-      if (player.page === i) next.pages[i].explain = addToStep(page, currentStep(player, resolve(page)), ...ids);
+      // Är draget man stod efter borta gäller det närmast före.
+      const inOrder = new Set(resolve(page).flatMap((st) => st.ids));
+      if (inPlayer) next.pages[i].explain = insertAfter(page, passed.findLast((id) => inOrder.has(id)) ?? null, ...ids);
+      const p = usePlayer.getState();
+      const waited =
+        p.page === i && !p.playing && !p.parts && !p.placing && !get().selection &&
+        pausedAt(p.tl, p.t).after === from && isInView(i, strokes.map((s) => s.bbox).reduce(unionBox));
       set({ notebook: next, lasso: null, tutor: { kind: "idle" } });
+      // Har man gått vidare får man vara i fred: då läggs texten bara in.
+      if (!waited) return;
       // Markerad direkt: går att dra till rätt plats eller radera.
-      usePlayer.getState().edit();
+      p.edit();
+      usePlayer.setState({ land: { id: ids[ids.length - 1] } });
       get().selectIds(i, ids, true);
     } catch (e) {
       console.error(e);
@@ -1091,13 +1133,30 @@ export const useStore = create<State>()((set, get) => ({
     }
   },
 
-  async describeSelection(lasso, instruction) {
+  addDescription(lasso, text) {
+    const page = get().notebook?.pages[lasso.pageIndex];
+    const picked = new Set(lasso.ids);
+    const ids = page?.elements.flatMap((e) => (e.type === "stroke" && picked.has(e.id) ? [e.id] : [])) ?? [];
+    const phrases = sentences(text).map((t) => ({ text: t, ids }));
+    if (!page || !ids.length || !phrases.length) return;
+    get().doneWithLasso();
+    get().setExplain(lasso.pageIndex, describe(page, ids, phrases));
+    if (usePlayer.getState().page !== lasso.pageIndex) usePlayer.getState().open(lasso.pageIndex);
+    usePlayer.getState().review(ids[0]);
+  },
+
+  async describeSelection(lasso) {
     const before = get().notebook;
     const page = before?.pages[lasso.pageIndex];
-    const phrases = await get().askDescription(lasso, { instruction });
+    const phrases = await get().askDescription(lasso);
     const nb = get().notebook;
     const i = nb?.pages.findIndex((p) => p.id === page?.id) ?? -1;
-    if (!phrases || !nb || nb.id !== before?.id || i < 0) return;
+    if (!phrases || !page || !nb || nb.id !== before?.id || i < 0) return;
+    // Det eleven själv har skrivit under tiden går före förslaget.
+    if (retold(page, nb.pages[i], lasso.ids)) {
+      set({ notice: { kind: "info", message: "Din egen beskrivning är kvar." } });
+      return;
+    }
     get().setExplain(i, describe(nb.pages[i], lasso.ids, phrases));
     // Visa beskrivningen i ordningen, så att den går att läsa och ändra.
     if (usePlayer.getState().page !== i) usePlayer.getState().open(i);

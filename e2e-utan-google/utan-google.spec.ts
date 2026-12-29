@@ -157,6 +157,7 @@ test("K-EXPL-08: på pekskärm visas att tangentbordets mikrofon ska användas",
   await page.goto("/");
   await expect(page.getByTestId("page")).toHaveCount(1);
   // En del högst upp och en långt ned på sidan.
+  await expect(page.getByTestId("page")).toBeVisible();
   const box = (await page.getByTestId("page").boundingBox())!;
   for (const y of [30, 480]) {
     await page.mouse.move(box.x + 40, box.y + y);
@@ -181,4 +182,11 @@ test("K-EXPL-08: på pekskärm visas att tangentbordets mikrofon ska användas",
   const close = (await page.getByRole("button", { name: "Stäng uppspelningen" }).boundingBox())!;
   expect(close.x + close.width).toBeLessThanOrEqual(390);
   await context.close();
+});
+
+test("A-HAND-01: Infoga text finns inte, eleven skriver själv", async ({ page }) => {
+  await menuItem(page, "Redigera explanogram");
+  const player = page.getByRole("region", { name: "Spela upp" });
+  await expect(player.getByRole("button", { name: "Berätta" })).toBeVisible();
+  await expect(player.getByRole("button", { name: "Infoga text" })).toHaveCount(0);
 });

@@ -10,7 +10,7 @@ import { buildContext } from "../../src/tutor/context";
 import { askInstruction, SYSTEM_PROMPT, type Effort, TutorReplySchema, type TutorReply } from "../../src/tutor/prompt";
 import { snapshot } from "../../src/tutor/snapshot";
 import { cap, errorCode } from "./claude";
-import { EXPLAIN_FORMAT, EXPLAIN_PROMPT, ExplainReplySchema, explainContext } from "../../src/explain/prompt";
+import { EXPLAIN_FORMAT, EXPLAIN_PROMPT, explainContext, readExplainReply } from "../../src/explain/prompt";
 import { stepsFromRegions } from "../../src/explain/order";
 import type { ExplainStep, Phrase } from "../../src/types";
 import { DESCRIBE_FORMAT, DescribeReplySchema, describeContext, describePrompt, phrasesFromReply, type DescribeOptions } from "../../src/explain/describePrompt";
@@ -120,16 +120,20 @@ export async function askExplainOrder(
   const { main, scale } = await snapshot(page, undefined, BUDGET);
   const { regions, text } = explainContext(page, scale, { w: main.w, h: main.h }, opts.comment);
   const prompt = `${EXPLAIN_PROMPT}\n\n---\n\nBilden är elevens sida.\n\n${text}\n\n${EXPLAIN_FORMAT}`;
-  const raw = await sample.json(prompt, {
-    images: [await blobFrom(`data:${main.media};base64,${main.base64}`)],
-    modelTier: TIER[opts.effort ?? "low"],
-    cache: false,
-  });
-  const parsed = ExplainReplySchema.safeParse(raw);
-  if (!parsed.success) throw new TutorError("Förslaget gick inte att läsa. Försök igen.");
-  const steps = stepsFromRegions(regions, parsed.data.steps);
-  if (!steps.length) throw new TutorError("Förslaget gick inte att använda. Försök igen.");
-  return steps;
+  const images = [await blobFrom(`data:${main.media};base64,${main.base64}`)];
+  // Ett svar som inte går att använda är oftast en tillfällighet: fråga en gång till.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const raw = await sample.json(prompt, { images, modelTier: TIER[opts.effort ?? "low"], cache: false }).catch((e: unknown) => {
+      if (errorCode(e) === "invalid_json" || errorCode(e) === "empty_completion") return e;
+      throw e;
+    });
+    const reply = readExplainReply(raw);
+    const steps = reply ? stepsFromRegions(regions, reply.steps) : [];
+    if (steps.length) return steps;
+    if (reply?.message) throw new TutorError(reply.message);
+    console.warn("[ordning] oväntat svar", raw);
+  }
+  throw new TutorError("Förslaget gick inte att läsa. Försök igen.");
 }
 
 /** Text i sidans handstil. Opus, med den kraftfullaste nivån som reserv. Här får den även skriva lösningar. */

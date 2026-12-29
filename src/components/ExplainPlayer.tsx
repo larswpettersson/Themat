@@ -13,6 +13,7 @@ import {
   Sparkles,
   Square,
   Trash2,
+  Type,
   Volume2,
   VolumeX,
   X,
@@ -21,12 +22,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { activePhrases, stepOfPhrase, withNarration, withoutOrder } from "../explain/narration";
 import { Narrator } from "../explain/narrator";
 import { isUnread, narrate, silence, speakInClick, speedChanged } from "../explain/speaker";
-import { cueAt, currentStep, resolve, schedule } from "../explain/order";
+import { cueAt, currentStep, keepPlaying, moveTime, pausedAt, resolve, schedule } from "../explain/order";
 import { paceOf } from "../explain/pace";
 import { playUntil, SPEEDS, usePlayer } from "../explain/player";
 import { hasMic, useRecorder } from "../explain/recorder";
 import { unionBox } from "../geometry";
 import { boxOf } from "../selection";
+import { ARTEFACT } from "../platform";
 import { useStore } from "../store";
 import type { ExplainStep, Page, Phrase } from "../types";
 import { canNarrate, onVoiceChange, voiceRate } from "../voice";
@@ -47,7 +49,7 @@ export function ExplainPlayer() {
 
 function Player({ index, page }: { index: number; page: Page }) {
   const { close, play, pause, seek } = usePlayer.getState();
-  const { t, playing, showing, speed, panel, selected, parts, part, voice, voiceFailed, attempt } = usePlayer();
+  const { t, playing, showing, land, placing, speed, panel, selected, parts, part, voice, voiceFailed, attempt } = usePlayer();
   const recording = useRecorder((s) => s.on);
   const [, refresh] = useState(0);
   // Mikrofonen och rösterna kan dyka upp en stund efter start.
@@ -65,8 +67,12 @@ function Player({ index, page }: { index: number; page: Page }) {
   const narrated = phrases.length > 0;
 
   useLayoutEffect(() => {
-    usePlayer.setState((s) => ({ tl, t: Math.min(s.t, tl.total) }));
-  }, [tl]);
+    usePlayer.setState((s) => ({
+      tl,
+      t: s.parts ? Math.min(s.t, tl.total) : s.playing ? keepPlaying(s.tl, s.t, tl) : moveTime(s.tl, s.t, tl, s.land),
+      land: null,
+    }));
+  }, [tl, land]);
 
   useEffect(() => {
     if (!playing) return;
@@ -109,6 +115,7 @@ function Player({ index, page }: { index: number; page: Page }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      if (usePlayer.getState().placing) return usePlayer.setState({ placing: false });
       // Esc stänger det översta först: menyer, rutor och markeringen.
       const s = useStore.getState();
       const typing = (e.target as Element | null)?.closest?.("input, textarea");
@@ -119,8 +126,16 @@ function Player({ index, page }: { index: number; page: Page }) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [close]);
 
-  const step = currentStep({ tl, t, selected }, steps);
-  const atEnd = showing && !playing && t >= tl.total;
+  const paused = !playing && !recording;
+  const step = paused && selected === null ? pausedAt(tl, t).step : currentStep({ tl, t, selected }, steps);
+  const atEnd = !playing && t >= tl.total;
+  const where = placing
+    ? "Tryck på sidan där texten ska stå."
+    : !steps.length
+      ? "Det du skriver läggs in här."
+      : atEnd
+        ? "I slutet. Det du skriver läggs in sist."
+        : `Pausad i steg ${step + 1} av ${steps.length}. Det du skriver läggs in här.`;
   const cue = showing && narrated ? cueAt(tl, t) : undefined;
   const togglePlay = () => {
     if (playing) return pause();
@@ -149,7 +164,7 @@ function Player({ index, page }: { index: number; page: Page }) {
   return (
     <>
       {recording && <RecorderBox />}
-      {panel && !recording && <OrderPanel index={index} page={page} steps={steps} current={step} starts={tl.stepStarts} />}
+      {panel && !recording && <OrderPanel index={index} page={page} steps={steps} current={step} />}
       {cue && !recording && (
         <p className="explain-subtitle no-print" data-testid="explain-subtitle">
           {cue.text}
@@ -181,18 +196,58 @@ function Player({ index, page }: { index: number; page: Page }) {
             ))}
           </div>
         </div>
-        <span className="explain-title" data-testid="explain-title">
-          {parts ? `Del ${part + 1} av ${parts.length}` : steps.length ? (steps[step]?.title ?? `Steg ${step + 1} av ${steps.length}`) : "Inget att spela"}
-        </span>
-        <button
-          className={`explain-rec${recording ? " active" : ""}`}
-          aria-label={recording ? "Klar med berättandet" : "Berätta"}
-          data-tip={recording ? "Spara det du har berättat" : "Berätta om en del i taget"}
-          onClick={() => (recording ? useRecorder.getState().stop() : useRecorder.getState().start(index))}
-        >
-          {recording ? <Square size={16} fill="currentColor" aria-hidden /> : <MessageSquareText size={18} aria-hidden />}
-          {recording ? "Klar" : "Berätta"}
-        </button>
+        <div className={`explain-where${paused ? " paused" : ""}`}>
+          <span className="explain-title" data-testid="explain-title">
+            {parts ? `Del ${part + 1} av ${parts.length}` : steps.length ? (steps[step]?.title ?? `Steg ${step + 1} av ${steps.length}`) : "Inget att spela"}
+          </span>
+          {paused && <small data-testid="explain-where">{where}</small>}
+        </div>
+        {(!playing || recording) && (
+          <button
+            className={`explain-rec${recording ? " active" : ""}`}
+            aria-label={recording ? "Klar med berättandet" : "Berätta"}
+            data-tip={recording ? "Spara det du har berättat" : "Berätta om en del i taget"}
+            onClick={() => (recording ? useRecorder.getState().stop() : useRecorder.getState().start(index))}
+          >
+            {recording ? <Square size={16} fill="currentColor" aria-hidden /> : <MessageSquareText size={18} aria-hidden />}
+            {recording ? "Klar" : "Berätta"}
+          </button>
+        )}
+        {!playing && !recording && (
+          <>
+            <button
+              className={`icon${panel ? " active" : ""}`}
+              aria-label="Ordningen"
+              data-tip="Ordningen: flytta, ändra och ta bort steg"
+              aria-expanded={panel}
+              disabled={recording}
+              onClick={() => usePlayer.setState({ panel: !panel, placing: false })}
+            >
+              <ListOrdered size={20} aria-hidden />
+            </button>
+            <button className="ask" disabled={busy || recording} onClick={() => void suggest(index)} aria-label="Föreslå ordning" data-tip="Handledaren föreslår en logisk ordning">
+              <Sparkles size={18} aria-hidden />
+              <span className="explain-text">{busy ? "Tänker…" : "Föreslå ordning"}</span>
+            </button>
+            {/* Eleven skriver själv: text i handstil finns bara i artefakten. */}
+            {ARTEFACT && (
+              <button
+                className={`explain-insert${placing ? " active" : ""}`}
+                aria-label="Infoga text"
+                aria-pressed={placing}
+                data-tip="Infoga text i handstil där du pausade"
+                onClick={() => {
+                  useStore.getState().clearSelection();
+                  usePlayer.getState().edit();
+                  usePlayer.setState({ placing: !placing });
+                }}
+              >
+                <Type size={18} aria-hidden />
+                <span className="explain-text">Infoga text</span>
+              </button>
+            )}
+          </>
+        )}
         <button
           className="icon"
           aria-label={voiceLabel}
@@ -215,23 +270,15 @@ function Player({ index, page }: { index: number; page: Page }) {
         >
           {String(speed).replace(".", ",")}×
         </button>
-        <button className="ask" disabled={busy || recording} onClick={() => void suggest(index)} aria-label="Föreslå ordning" data-tip="Handledaren föreslår en logisk ordning">
-          <Sparkles size={18} aria-hidden />
-          <span className="explain-text">{busy ? "Tänker…" : "Föreslå ordning"}</span>
-        </button>
-        <button
-          className={`icon${panel ? " active" : ""}`}
-          aria-label="Ordningen"
-          data-tip="Ordningen: flytta, ändra och ta bort steg"
-          aria-expanded={panel}
-          disabled={recording}
-          onClick={() => usePlayer.setState({ panel: !panel })}
-        >
-          <ListOrdered size={20} aria-hidden />
-        </button>
-        <button className="icon" aria-label="Stäng uppspelningen" data-tip="Stäng (Esc)" onClick={close}>
-          <X size={20} aria-hidden />
-        </button>
+        {recording ? (
+          <button className="icon" aria-label="Stäng uppspelningen" data-tip="Stäng (Esc)" onClick={close}>
+            <X size={20} aria-hidden />
+          </button>
+        ) : (
+          <button className="explain-done" data-tip="Klar (Esc). Allt är sparat." onClick={close}>
+            Klar
+          </button>
+        )}
       </div>
     </>
   );
@@ -243,13 +290,11 @@ function OrderPanel({
   page,
   steps,
   current,
-  starts,
 }: {
   index: number;
   page: Page;
   steps: ExplainStep[];
   current: number;
-  starts: number[];
 }) {
   const s = useStore.getState();
   const suggest = useStore((st) => st.suggestExplain);
@@ -281,7 +326,6 @@ function OrderPanel({
     s.selectIds(index, indexes.flatMap((i) => steps[i].ids));
   };
   const choose = (i: number) => {
-    usePlayer.setState({ t: starts[i] ?? 0 });
     usePlayer.getState().select(steps[i].ids[0]);
     pick([i]);
     const ids = new Set(steps[i].ids);

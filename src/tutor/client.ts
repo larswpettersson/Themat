@@ -125,7 +125,7 @@ export async function askExplainOrder(
   });
   if (res.stop_reason === "refusal" || !res.parsed_output) throw new TutorError("Det gick inte att få ett förslag. Försök igen.");
   const steps = stepsFromRegions(regions, res.parsed_output.steps);
-  if (!steps.length) throw new TutorError("Förslaget gick inte att använda. Försök igen.");
+  if (!steps.length) throw new TutorError(res.parsed_output.message.trim() || "Förslaget gick inte att använda. Försök igen.");
   return steps;
 }
 

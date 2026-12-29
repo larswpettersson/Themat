@@ -137,6 +137,18 @@ export function showBox(pageIndex: number, box: Box) {
   if (outX) main.scrollBy({ left: b.x - (v.left + (v.right - v.left) * 0.25), behavior: "smooth" });
 }
 
+/** Syns någon del av rutan på skärmen? */
+export function isInView(pageIndex: number, box: Box): boolean {
+  const page = document.querySelector(`svg.page[data-page-index="${pageIndex}"]`);
+  if (!page) return false;
+  const v = viewRect();
+  const r = page.getBoundingClientRect();
+  const k = r.width / PAGE_W;
+  const x = r.left + box.x * k;
+  const y = r.top + box.y * k;
+  return x < v.right && x + box.w * k > v.left && y < v.bottom && y + box.h * k > v.top;
+}
+
 /** Ctrl + hjul (och nyp på Chromebookens styrplatta) zoomar kring muspekaren. */
 export function useWheelZoom(ref: RefObject<HTMLElement | null>, enabled: boolean) {
   useEffect(() => {

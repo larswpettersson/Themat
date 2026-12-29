@@ -195,7 +195,7 @@ export const useRecorder = create<RecorderState>()((set, get) => {
       set({ on: true, text: texts[part], partial: "", listening: false, message: null });
       store.clearSelection();
       const tl = schedule(page, parts);
-      usePlayer.setState({ parts, part, tl, selected: null, panel: false });
+      usePlayer.setState({ parts, part, tl, selected: null, panel: false, placing: false });
       if (all.length) usePlayer.getState().playPart(part);
       else {
         usePlayer.getState().edit();
