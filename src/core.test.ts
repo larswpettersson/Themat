@@ -157,6 +157,16 @@ describe("handledarens svar blir låsta AI-element (K-HINT-01, K-HINT-05)", () =
   let n = 0;
   const makeId = () => `id${n++}`;
 
+  it("R:et hamnar inte på en uppgiftsbild bredvid (K-HINT-10)", () => {
+    const image = (x: number) => ({ id: "b", type: "image" as const, meta: { author: "task" as const, createdAt: 1 }, src: "", naturalW: 200, naturalH: 120, box: { x, y: 60, w: 200, h: 120 } });
+    const side = (elements: Page["elements"]) =>
+      layoutNotes([{ text: "Det stämmer", target: { x: 100, y: 100, w: 200, h: 40 }, markup: "correct" }], { id: "p", elements }, 1, 1, measure, makeId)[0].markSide;
+    expect(side(page.elements)).toBe("right");
+    expect(side([...page.elements, image(305)])).toBe("left");
+    // Hela uppgiften på bilden: då finns ingen ledig sida.
+    expect(side([{ ...image(20), box: { x: 20, y: 20, w: 500, h: 300 } }])).toBe("right");
+  });
+
   it("skalar om, taggar och grupperar", () => {
     const hints = layoutNotes(
       [
