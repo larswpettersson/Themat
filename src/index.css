@@ -596,6 +596,9 @@ button.icon {
   margin: 0;
 }
 @media print {
+  .unplayed {
+    opacity: 1;
+  }
   :root,
   body {
     background: #fff;
@@ -769,8 +772,23 @@ label.radio .hint-text {
     animation: none;
   }
 }
-.selection-move {
-  cursor: move;
+.page.can-grab {
+  cursor: pointer;
+}
+.page.placing,
+.page.placing * {
+  cursor: crosshair;
+}
+/* Pausad uppspelning: det som inte är uppspelat går att läsa, men drar sig undan. */
+.unplayed {
+  opacity: 0.35;
+}
+/* Valda drag: en svag blå kant visar exakt vad som följer med. */
+.picked {
+  stroke: rgb(37 99 235 / 0.35);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 
 /* Raden under det inringade. Placeras med skärmkoordinater (SelectionBar). */
@@ -955,9 +973,33 @@ label.radio .hint-text {
 .explain-dots span.on {
   background: var(--accent);
 }
-.explain-title {
-  width: 200px;
+.explain-where {
+  display: flex;
+  flex-direction: column;
   flex: none;
+  width: 200px;
+}
+.explain-where.paused {
+  width: 290px;
+}
+.explain-where small {
+  font-size: 12px;
+  line-height: 1.25;
+}
+.explain-bar button.explain-insert {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.explain-bar button.explain-insert.active {
+  border-color: var(--accent);
+  background: #f0fdfa;
+}
+.explain-bar button.explain-done {
+  font-weight: 600;
+}
+.explain-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1256,8 +1298,8 @@ button.icon.small {
   align-items: center;
   gap: 6px;
 }
-/* Telefon: spelarraden får två rader, och skrivfältet ligger överst så att tangentbordet inte täcker det. */
-@media (max-width: 600px) {
+/* iPad och mindre: tidslinjen får en egen rad, så att alla knappar får plats även när det är pausat. */
+@media (max-width: 1100px) {
   .explain-bar {
     flex-wrap: wrap;
     row-gap: 4px;
@@ -1269,10 +1311,7 @@ button.icon.small {
     order: -1;
     flex-basis: calc(100% - 44px);
   }
-  .explain-title {
-    display: none;
-  }
-  .explain-bar button.explain-rec {
+  .explain-where {
     margin-right: auto;
   }
   .explain-edit {
@@ -1282,8 +1321,38 @@ button.icon.small {
   .explain-recorder {
     bottom: 108px;
   }
+}
+@media (max-width: 900px) {
   .explain-edit ~ .explain-subtitle {
     bottom: calc(42vh + 114px);
+  }
+}
+/* Telefon: texten om var man är får en egen rad. */
+@media (max-width: 600px) {
+  .explain-bar {
+    column-gap: 4px;
+    padding-inline: 8px;
+  }
+  .explain-title,
+  .explain-where {
+    display: none;
+  }
+  .explain-where.paused {
+    display: flex;
+    flex-basis: 100%;
+  }
+  .explain-bar button.explain-rec {
+    margin-right: auto;
+  }
+  .explain-edit {
+    bottom: 128px;
+  }
+  .explain-subtitle,
+  .explain-recorder {
+    bottom: 132px;
+  }
+  .explain-edit ~ .explain-subtitle {
+    bottom: calc(42vh + 138px);
   }
 }
 @media (max-width: 900px) {

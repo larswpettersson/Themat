@@ -1,0 +1,43 @@
+# Kör alla kontroller på varje pull request. Inget publiceras, och inga hemligheter används.
+name: Tester
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tester-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Namnet används i regeln som kräver gröna tester före merge. Byt det inte utan att ändra regeln.
+  tester:
+    name: Tester
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - name: Typkontroll av artefakten
+        run: npx tsc -p claude-artefact --noEmit
+      - run: npm test
+      # Typkontroll och alla fyra versioner. Offline-testerna behöver den byggda filen.
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --retries=1 --reporter=list
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results
+          path: test-results
+          if-no-files-found: ignore

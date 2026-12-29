@@ -77,7 +77,16 @@ export function showHidden(page: Page): Explain {
   return { ...page.explain, steps, hidden: undefined, by: "edited", updatedAt: Date.now() };
 }
 
-/** Lägg nya drag i ett steg (det som ritas med spelaren öppen). */
+/** Lägg nya drag direkt efter ett annat, i samma steg. after = null: före allt annat. */
+export function insertAfter(page: Page, after: string | null, ...ids: string[]): Explain {
+  const steps = resolve(page).map((s) => ({ ...s, ids: [...s.ids] }));
+  const st = after === null ? steps[0] : steps.find((s) => s.ids.includes(after));
+  if (st) st.ids.splice(after === null ? 0 : st.ids.indexOf(after) + 1, 0, ...ids);
+  else steps.push({ ids });
+  return { ...page.explain, steps, by: page.explain?.by ?? "edited", updatedAt: Date.now() };
+}
+
+/** Lägg nya drag sist i ett steg (det som ritas medan man berättar). */
 export function addToStep(page: Page, index: number, ...ids: string[]): Explain {
   const steps = resolve(page).map((s) => ({ ...s, ids: [...s.ids] }));
   const st = steps[Math.min(index, steps.length - 1)];
@@ -215,6 +224,36 @@ export const stepAt = (tl: Timeline, t: number): number => {
   while (i + 1 < tl.stepStarts.length && tl.stepStarts[i + 1] <= t) i++;
   return i;
 };
+
+/** Där man står när det är pausat: draget som senast började ritas, och dess steg. null = före allt annat. */
+export function pausedAt(tl: Timeline, t: number): { after: string | null; step: number } {
+  const last = tl.items.findLast((it) => it.start < t);
+  return { after: last?.stroke.id ?? null, step: last?.step ?? 0 };
+}
+
+/** Efter vilket drag tiden ska stå. step: sist i dragets steg. "end": efter allt. */
+export type Land = "end" | { id: string; step?: boolean };
+
+/** Tiden i en ny tidslinje, så att man står kvar efter samma drag, eller vid land. */
+export function moveTime(old: Timeline, t: number, tl: Timeline, land: Land | null): number {
+  const after = (it: Scheduled | undefined) => (it ? it.start + it.dur : 0);
+  if (land === "end") return tl.total;
+  if (land) {
+    const it = tl.items.find((i) => i.stroke.id === land.id);
+    if (it) return after(land.step ? tl.items.findLast((i) => i.step === it.step) : it);
+  }
+  if (old === tl) return Math.min(t, tl.total);
+  if (t >= old.total) return tl.total;
+  const now = new Map(tl.items.map((it) => [it.stroke.id, it]));
+  return after(now.get(old.items.findLast((it) => it.start < t && now.has(it.stroke.id))?.stroke.id ?? ""));
+}
+
+/** Tiden i en ny tidslinje medan det spelas: samma ställe i samma drag, så att inget ritas om. */
+export function keepPlaying(old: Timeline, t: number, tl: Timeline): number {
+  const it = old.items.findLast((i) => i.start <= t);
+  const now = it && tl.items.find((i) => i.stroke.id === it.stroke.id);
+  return Math.min(now ? t + now.start - it.start : t, tl.total);
+}
 
 /** Steget man står på: det valda i ordningen, annars det som pågår vid tiden t. */
 export function currentStep(at: { tl: Timeline; t: number; selected: string | null }, steps: ExplainStep[]): number {

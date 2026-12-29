@@ -37,6 +37,13 @@ export function describe(page: Page, ids: string[], phrases: Phrase[]): Explain 
   return withNarration(page, [...keep, ...phrases]);
 }
 
+/** Har någon ändrat det som sägs om de här dragen? */
+export function retold(before: Page, now: Page, ids: string[]): boolean {
+  const about = new Set(ids);
+  const said = (p: Page) => JSON.stringify((p.explain?.narration ?? []).filter((n) => n.ids.some((id) => about.has(id))));
+  return said(before) !== said(now);
+}
+
 /** Tillbaka till skrivordningen. Beskrivningen är kvar. */
 export function withoutOrder(page: Page): Explain | undefined {
   const narration = page.explain?.narration;
