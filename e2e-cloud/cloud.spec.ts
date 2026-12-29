@@ -84,3 +84,35 @@ test("C-MOLN-03: utan kontakt med servern försvinner inget", async ({ page }) =
   await expect(strokes(page)).toHaveCount(1);
   await expect(page.getByRole("combobox").first().locator("option")).toHaveCount(1);
 });
+
+test("C-MOLN-04: ett block som inte går att läsa stoppar inte appen, och ligger kvar", async ({ page, request }) => {
+  const put = saved(page);
+  await draw(page, 200);
+  await put;
+  const broken = { id: "trasigt", title: "Trasigt", updatedAt: Date.now() + 60_000, formatVersion: 2, pages: [{ id: "p", elements: [{ type: "stroke" }] }] };
+  expect((await request.put("/api/notebooks/trasigt", { data: broken })).status()).toBe(204);
+  await page.reload();
+  await expect(strokes(page)).toHaveCount(1);
+  await expect(page.getByText("Gick inte att läsa: Trasigt")).toBeVisible();
+  await expect(page.getByRole("combobox").first().locator("option")).toHaveCount(2);
+
+  // Finns inget annat block börjar man på ett nytt.
+  const { notebooks } = (await (await request.get("/api/notebooks")).json()) as { notebooks: { id: string }[] };
+  for (const { id } of notebooks) if (id !== "trasigt") await request.delete(`/api/notebooks/${id}`);
+  await page.reload();
+  await expect(page.getByTestId("page").first()).toBeVisible();
+  await expect(strokes(page)).toHaveCount(0);
+  expect((await request.get("/api/notebooks/trasigt")).status()).toBe(200);
+});
+
+test("C-MOLN-05: nekar servern blocket sägs det, och fliken varnar innan den stängs", async ({ page }) => {
+  await page.route("**/api/notebooks/*", (r) => r.fulfill({ status: 413, json: { error: "too_large" } }));
+  await draw(page, 200);
+  await expect(page.getByText("Servern tog inte emot blocket")).toBeVisible();
+  const asked = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+  const dialog = await asked;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+  await expect(strokes(page)).toHaveCount(1);
+});

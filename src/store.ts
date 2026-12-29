@@ -22,6 +22,7 @@ import { hush, prepareVoice, say } from "./voice";
 import type { Effort } from "./tutor/prompt";
 import * as folder from "./folder";
 import { ARTEFACT, CLOUD } from "./platform";
+import { UnreadableError } from "./lib/ports/storage";
 import { storage } from "./lib/storage";
 import { isInView } from "./zoom";
 import { decodeNotebook, encodeNotebook } from "./notebookFormat";
@@ -383,8 +384,8 @@ export const useStore = create<State>()((set, get) => ({
         console.error(e);
       }
     }
-    if (CLOUD) await serverAnswers();
-    const index = (await storage.list()) ?? [];
+    const server = CLOUD ? await serverAnswers() : null;
+    const index = server?.index ?? (await storage.list()) ?? [];
     if (index.length === 0) {
       const nb = newNotebook("Mitt block");
       set({ index: [{ id: nb.id, title: nb.title, updatedAt: nb.updatedAt }], notebook: nb, ready: true });
@@ -392,7 +393,8 @@ export const useStore = create<State>()((set, get) => ({
     }
     const latest = [...index].sort((a, b) => b.updatedAt - a.updatedAt)[0];
     set({ index });
-    await get().openNotebook(latest.id);
+    if (server) set({ notebook: server.notebook });
+    else await get().openNotebook(latest.id);
     // Gick blocket inte att läsa (t.ex. Drive svarar inte): börja med ett nytt.
     if (!get().notebook) get().createNotebook();
     set({ ready: true });
@@ -454,6 +456,8 @@ export const useStore = create<State>()((set, get) => ({
       set({ notice: { kind: "error", message: `Blocket kunde inte raderas: ${e instanceof Error ? e.message : String(e)}` } });
       return;
     }
+    // Det som ritades medan raderingen pågick ska inte skapa blocket igen.
+    clearTimeout(saveTimer);
     if (folderHandle) {
       const h = folderHandle;
       await queueFolder(() => folder.removeBlock(h, nb.id));
@@ -1414,15 +1418,30 @@ function driveLinkFor(nb: Notebook, subject: string, name: string): DriveLink {
 
 export const hintsOf = (page: Page): HintEl[] => page.elements.filter((e): e is HintEl => e.type === "hint");
 
-/** Väntar tills servern svarar. Annars skulle ett nytt, tomt block skapas när den är nere. */
-async function serverAnswers() {
+/**
+ * Väntar tills servern svarar. Annars skulle ett nytt, tomt block skapas när den
+ * är nere. Ger listan och det senaste blocket som går att läsa: går ett block
+ * inte att läsa ligger det kvar på servern, och nästa öppnas.
+ */
+async function serverAnswers(): Promise<{ index: NotebookIndexEntry[]; notebook: Notebook | null }> {
   for (;;) {
     try {
       const index = (await storage.list()) ?? [];
-      const latest = [...index].sort((a, b) => b.updatedAt - a.updatedAt)[0];
-      if (latest) await storage.load(latest.id);
-      useStore.setState({ notice: null });
-      return;
+      const broken: string[] = [];
+      let notebook: Notebook | null = null;
+      for (const e of [...index].sort((a, b) => b.updatedAt - a.updatedAt)) {
+        try {
+          notebook = (await storage.load(e.id)) ?? null;
+        } catch (err) {
+          if (!(err instanceof UnreadableError)) throw err;
+          broken.push(e.title);
+        }
+        if (notebook) break;
+      }
+      useStore.setState({
+        notice: broken.length ? { kind: "error", message: `Gick inte att läsa: ${broken.join(", ")}. Det ligger kvar på servern.` } : null,
+      });
+      return { index, notebook };
     } catch {
       useStore.setState({ notice: { kind: "error", message: "Ingen kontakt med servern. Försöker igen…" } });
       await new Promise((r) => setTimeout(r, 3000));

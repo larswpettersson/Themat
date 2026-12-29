@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Notebook } from "../../types";
+import { UnreadableError } from "../ports/storage";
 import { CloudStorageAdapter } from "./cloudStorage";
 
 const nb = (updatedAt: number, id = "a"): Notebook => ({ id, title: "Matte", updatedAt, pages: [{ id: "p", elements: [] }], lastAskAt: 0, round: 1 });
@@ -74,4 +75,32 @@ it("radera väntar in en sparning på väg, och behåller det osparade om det mi
   await s.save(nb(2));
   await expect(s.remove("a")).rejects.toThrow();
   expect((await s.load("a"))?.updatedAt).toBe(2);
+});
+
+it("det som ritas medan blocket raderas skapar det inte igen, men finns kvar om raderingen misslyckas", async () => {
+  const s = new CloudStorageAdapter(1000);
+  for (const [answer, at] of [[204, undefined], ["offline", 2]] as const) {
+    sent = [];
+    answers = [answer];
+    let open = () => {};
+    gate = new Promise((r) => (open = r));
+    const removing = s.remove("a").catch(() => {});
+    await vi.advanceTimersByTimeAsync(0);
+    await s.save(nb(2));
+    expect(sent.map((x) => x.method)).toEqual(["DELETE"]);
+    open();
+    await removing;
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(sent.map((x) => x.at)).toEqual(at ? [undefined, at] : [undefined]);
+  }
+});
+
+it("skiljer på ett block som inte går att läsa och en server som inte svarar", async () => {
+  const s = new CloudStorageAdapter();
+  for (const body of ["{", "null", '{"id":"a","formatVersion":2,"pages":[{"id":"p","elements":[{"type":"stroke"}]}]}']) {
+    vi.stubGlobal("fetch", async () => new Response(body));
+    await expect(s.load("a")).rejects.toBeInstanceOf(UnreadableError);
+  }
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 500 }));
+  await expect(s.load("a")).rejects.not.toBeInstanceOf(UnreadableError);
 });

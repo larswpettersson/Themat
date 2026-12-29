@@ -13,5 +13,8 @@ export interface StorageAdapter {
   onTrouble?(tell: (trouble: SaveTrouble | null) => void): void;
 }
 
+/** Blocket kom fram men gick inte att läsa. Då hjälper det inte att försöka igen. */
+export class UnreadableError extends Error {}
+
 /** offline: försöker igen av sig själv. rejected: blocket togs inte emot. */
 export type SaveTrouble = "offline" | "rejected";

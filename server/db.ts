@@ -16,7 +16,10 @@ const notebooks = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.id] })],
 );
 
-/** Samma tabell som ovan. Låset gör att flera poddar kan starta samtidigt. */
+/**
+ * Samma tabell som ovan. En tabell som redan finns ändras inte: ändras kolumnerna
+ * behövs riktiga migreringar (drizzle-kit). Låset gör att flera poddar kan starta samtidigt.
+ */
 const SCHEMA = [
   sql`select pg_advisory_xact_lock(7436841)`,
   sql`create table if not exists notebooks (

@@ -342,6 +342,8 @@ npm run build:cloud && npm run build:server && DATABASE_URL=postgres://… npm r
 | C-MOLN-01 | Blocken sparas på servern och finns i en annan webbläsare. Nytt block, byte och radering fungerar | e2e-cloud |
 | C-MOLN-02 | Handledaren frågas genom servern. Nyckeln, nyckelfältet och mappsynken finns inte i webbläsaren | e2e-cloud, enhet |
 | C-MOLN-03 | Svarar inte servern försöker appen igen och säger att det senaste inte är sparat. Inget nytt block skapas när servern är nere vid start | e2e-cloud, enhet |
+| C-MOLN-04 | Går ett block inte att läsa öppnas nästa, eller ett nytt. Det trasiga ligger kvar på servern, och appen säger vilket det är | e2e-cloud, enhet |
+| C-MOLN-05 | Nekar servern blocket sägs det, och fliken varnar innan den stängs | e2e-cloud |
 
 ## Artefaktversionen (inuti Claude)
 

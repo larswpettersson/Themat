@@ -1,9 +1,16 @@
 import { decodeNotebook, encodeNotebook, type StoredNotebook } from "../../notebookFormat";
 import type { Notebook, NotebookIndexEntry } from "../../types";
-import type { SaveTrouble, StorageAdapter } from "../ports/storage";
+import { UnreadableError, type SaveTrouble, type StorageAdapter } from "../ports/storage";
 
 const urlOf = (id: string) => `/api/notebooks/${encodeURIComponent(id)}`;
 const entryOf = (nb: StoredNotebook): NotebookIndexEntry => ({ id: nb.id, title: nb.title, updatedAt: nb.updatedAt });
+
+/** Ett streck utan punkter skulle stoppa hela appen när sidan ritas. */
+function drawable(nb: Notebook): Notebook {
+  const strokes = nb.pages.flatMap((p) => [...p.elements.filter((e) => e.type === "stroke"), ...(p.erased ?? [])]);
+  if (!nb.pages.length || strokes.some((s) => !s.points?.length || !s.bbox)) throw new Error("Trasigt innehåll");
+  return nb;
+}
 
 /**
  * Blocken på servern. Det senaste läget av varje block väntar i en kö tills
@@ -13,6 +20,8 @@ const entryOf = (nb: StoredNotebook): NotebookIndexEntry => ({ id: nb.id, title:
 export class CloudStorageAdapter implements StorageAdapter {
   private waiting = new Map<string, StoredNotebook>();
   private sending = new Map<string, Promise<void>>();
+  /** Block som håller på att raderas: inget skickas förrän servern har svarat. */
+  private removing = new Set<string>();
   private retry: ReturnType<typeof setTimeout> | undefined;
   private trouble: SaveTrouble | null = null;
   private tell: (trouble: SaveTrouble | null) => void = () => {};
@@ -22,7 +31,10 @@ export class CloudStorageAdapter implements StorageAdapter {
     this.retryMs = retryMs;
     if (typeof window === "undefined") return;
     window.addEventListener("beforeunload", (e) => {
-      if (this.waiting.size) e.preventDefault();
+      if (!this.waiting.size) return;
+      e.preventDefault();
+      // Äldre webbläsare frågar bara om det här också är satt.
+      e.returnValue = true;
     });
   }
 
@@ -46,7 +58,13 @@ export class CloudStorageAdapter implements StorageAdapter {
     const res = await fetch(urlOf(id));
     if (res.status === 404) return undefined;
     if (!res.ok) throw new Error(`Servern svarade ${res.status}`);
-    return decodeNotebook((await res.json()) as StoredNotebook);
+    // Bryts nätet mitt i är det ett vanligt fel. Bara innehållet räknas som oläsligt.
+    const text = await res.text();
+    try {
+      return drawable(decodeNotebook(JSON.parse(text) as StoredNotebook));
+    } catch (e) {
+      throw new UnreadableError("Blocket gick inte att läsa", { cause: e });
+    }
   }
 
   async save(nb: Notebook): Promise<void> {
@@ -57,22 +75,28 @@ export class CloudStorageAdapter implements StorageAdapter {
   async remove(id: string): Promise<void> {
     const unsaved = this.waiting.get(id);
     this.waiting.delete(id);
+    this.removing.add(id);
     // En sparning som är på väg skulle annars skapa blocket igen.
     await this.sending.get(id);
     try {
       const res = await fetch(urlOf(id), { method: "DELETE" });
       if (!res.ok && res.status !== 404) throw new Error(`Servern svarade ${res.status}`);
+      // Det som ritades medan raderingen pågick hör till det raderade blocket.
+      this.waiting.delete(id);
     } catch (e) {
       // Blocket är kvar, och då även det som inte hann sparas.
       if (unsaved && !this.waiting.has(id)) this.waiting.set(id, unsaved);
       if (this.waiting.size) this.later();
       throw e;
+    } finally {
+      this.removing.delete(id);
     }
     if (!this.waiting.size) this.report(null);
   }
 
   /** Ett anrop i taget för varje block, så att ett äldre läge aldrig skrivs sist. */
   private send(id: string): Promise<void> {
+    if (this.removing.has(id)) return Promise.resolve();
     const running = this.sending.get(id);
     if (running) return running;
     const run = this.sendAll(id).finally(() => this.sending.delete(id));
