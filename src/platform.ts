@@ -8,6 +8,12 @@ export const ARTEFACT: boolean = false;
 /** false i versionen utan Google: inget Spara i Google Docs, Från Drive eller klient-ID. */
 export const GOOGLE: boolean = true;
 
+/**
+ * true i webbtjänsten (npm run build:cloud, VITE_APP_MODE=cloud): blocken sparas
+ * på servern, och den frågar Claude. De andra versionerna har alltid false.
+ */
+export const CLOUD: boolean = import.meta.env.VITE_APP_MODE === "cloud";
+
 /** Visar om blocket är sparat (bara i artefakten, där allt sparas i Google Drive). */
 export function SaveStatus(): null {
   return null;

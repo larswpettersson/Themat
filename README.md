@@ -107,7 +107,10 @@ Varje element har `meta.author`: `"student"`, `"ai"` eller `"task"`. Elevens dra
 | Fil | Innehåll |
 |---|---|
 | `src/tutor/prompt.ts` | Systemprompten (de pedagogiska reglerna) och svarsformatet |
-| `src/tutor/client.ts` | Anropet till Claude |
+| `src/tutor/client.ts` | Bilderna och texten till Claude, och svaret tillbaka till sidan |
+| `src/tutor/askClaude.ts` | Själva anropet, samma i webbläsaren och på servern |
+| `src/lib/ports/`, `src/lib/adapters/` | Var blocken sparas och vem som frågar Claude: lokalt eller på servern |
+| `server/` | Servern i webbtjänsten |
 | `src/tutor/context.ts` | JSON-beskrivningen av sidan |
 | `src/handwriting/` | Text i sidans handstil: bokstavskandidater och uppbyggnad (`compose.ts`), prompt och svarsformat (`prompt.ts`), bilderna som skickas (`request.ts`) |
 | `src/tutor/snapshot.ts` | Ritar sidan, eller lasso-utsnittet, till JPEG |
@@ -283,6 +286,50 @@ inte med webbappens block. Ingen kod som når Google finns med i bygget.
   `src/utanGoogle/platform.ts` (`GOOGLE = false`), `src/google/drive.ts` mot en tom
   ersättare och lagringen mot `src/utanGoogle/kv.ts`.
 - Utveckling: `npm run dev:utan-google`. Tester: `e2e-utan-google/`.
+
+## Webbtjänsten (testutkast)
+
+Samma app, men blocken sparas i Postgres på en server, och servern frågar Claude med sin egen nyckel. De andra versionerna fungerar som förut och har ingen server.
+
+> **Utan inloggning får den inte ligga öppet på nätet.** Alla är samma testanvändare (`test-user`): alla ser samma block, och alla kan använda nyckeln. Använd inga riktiga elevers block, se princip 15 i [DESIGNPRINCIPER.md](DESIGNPRINCIPER.md).
+
+**Prova på den egna datorn** (kräver Docker):
+
+```bash
+cp .env.example .env      # lägg in ANTHROPIC_API_KEY. Utan den fungerar allt utom handledaren
+docker compose up --build # http://localhost:8080
+```
+
+| Miljövariabel | |
+|---|---|
+| `DATABASE_URL` | Krävs. Tabellen skapas av sig själv |
+| `ANTHROPIC_API_KEY` | Bara på servern. Hör hemma i en Secret, aldrig i koden |
+| `PORT` | 8080 om inget anges |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Förberett men inte byggt. Bilderna ligger i blocket |
+
+| Anrop | |
+|---|---|
+| `GET /api/health` | 200 när servern lever (liveness). Med `?ready=1` kontrolleras också databasen (readiness) |
+| `GET /api/notebooks` | Listan över blocken |
+| `GET`, `PUT`, `DELETE /api/notebooks/:id` | Ett block, i samma format som filerna. Högst 40 MB |
+| `POST /api/ask` | En fråga: sort (`tutor`, `order`, `description`), bilder, text och hur länge Claude tänker. Prompten och modellen bestämmer servern |
+
+**OpenShift:** containern kör utan root, med valfritt användar-id i grupp 0, och skriver inget till disk. Handledaren kan behöva mer än 30 sekunder, så höj routens tidsgräns: `haproxy.router.openshift.io/timeout: 180s`.
+
+**Inte löst än:** inloggning, betalning och bilder i S3. Skriver man i samma block i två flikar vinner den som sparar sist. Stängs fliken inom en halv sekund efter ett streck kan det strecket saknas.
+
+**Utveckling:** `npm run build:cloud`, och sedan `DATABASE_URL=… npm run dev:server`. Testerna mot en riktig Postgres körs inte på GitHub än:
+
+```bash
+TEST_DATABASE_URL=postgres://… npm test
+npm run build:cloud && npm run build:server && DATABASE_URL=postgres://… npm run test:e2e:cloud
+```
+
+| ID | Krav | Test |
+|---|---|---|
+| C-MOLN-01 | Blocken sparas på servern och finns i en annan webbläsare. Nytt block, byte och radering fungerar | e2e-cloud |
+| C-MOLN-02 | Handledaren frågas genom servern. Nyckeln, nyckelfältet och mappsynken finns inte i webbläsaren | e2e-cloud, enhet |
+| C-MOLN-03 | Svarar inte servern försöker appen igen och säger att det senaste inte är sparat. Inget nytt block skapas när servern är nere vid start | e2e-cloud, enhet |
 
 ## Artefaktversionen (inuti Claude)
 

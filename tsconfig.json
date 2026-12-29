@@ -8,6 +8,9 @@
       "path": "./tsconfig.node.json"
     },
     {
+      "path": "./tsconfig.server.json"
+    },
+    {
       "path": "./claude-artefact"
     }
   ]

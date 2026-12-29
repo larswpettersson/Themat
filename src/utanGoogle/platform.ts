@@ -7,6 +7,9 @@ export const ARTEFACT: boolean = false;
 /** false i versionen utan Google: inget Spara i Google Docs, Från Drive eller klient-ID. */
 export const GOOGLE: boolean = false;
 
+/** Den här versionen har aldrig någon server. */
+export const CLOUD: boolean = false;
+
 /** Visar om blocket är sparat (bara i artefakten, där allt sparas i Google Drive). */
 export function SaveStatus(): null {
   return null;

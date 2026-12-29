@@ -24,3 +24,8 @@ dist-ssr
 *.sw?
 test-results/
 playwright-report/
+
+# Webbtjänsten
+dist-cloud
+dist-server
+.env
