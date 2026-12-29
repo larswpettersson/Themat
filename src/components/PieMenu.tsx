@@ -17,6 +17,7 @@ const SLOTS = 8;
 const DEAD = 28; // inom den radien väljs inget
 const SWIPE = 6; // så långt måste pekdonet röra sig för att räknas som en svajp
 const OUTER = R + ITEM; // utanför: stäng utan val
+const EDGE = R + ITEM / 2 + 2; // så nära skärmens kant får mitten ligga: alla val syns
 
 interface Item {
   key: string;
@@ -95,8 +96,10 @@ function Pie({ x, y, holdBy, onChosen }: { x: number; y: number; holdBy?: number
     };
   }, []);
   // Håll menyn på skärmen.
-  const cx = Math.min(Math.max(x, OUTER), window.innerWidth - OUTER);
-  const cy = Math.min(Math.max(y, OUTER), window.innerHeight - OUTER);
+  const cx = Math.min(Math.max(x, EDGE), window.innerWidth - EDGE);
+  const cy = Math.min(Math.max(y, EDGE), window.innerHeight - EDGE);
+  /** Nära skärmens kant ligger menyn en bit från fingret. */
+  const moved = Math.hypot(cx - x, cy - y) > DEAD / 2;
 
   const pen = (label: string): Item => {
     const p = PEN_COLORS.find((c) => c.label === label)!;
@@ -147,6 +150,20 @@ function Pie({ x, y, holdBy, onChosen }: { x: number; y: number; holdBy?: number
     return Math.round(a / ((Math.PI * 2) / n)) % n;
   };
 
+  /**
+   * Vad svajpen som öppnade menyn pekar på. Har menyn flyttats in från kanten
+   * ligger fingret redan över ett val: då räknas bara val som svajpen når fram
+   * till, och en liten rörelse väljer aldrig något.
+   */
+  const swipeAt = (px: number, py: number): number | null | "outside" | "between" => {
+    if (Math.hypot(px - x, py - y) < DEAD) return null;
+    if (!moved) return sectorAt(px, py);
+    const d = Math.hypot(px - cx, py - cy);
+    if (d < DEAD) return null;
+    const i = items.findIndex((_, k) => Math.hypot(px - cx - Math.sin(angleOf(k)) * R, py - cy + Math.cos(angleOf(k)) * R) <= ITEM / 2 + 6);
+    return i >= 0 ? i : d > OUTER + 20 ? "outside" : "between";
+  };
+
   useEffect(() => {
     const close = useStore.getState().closePie;
     const choose = (i: number) => {
@@ -161,9 +178,10 @@ function Pie({ x, y, holdBy, onChosen }: { x: number; y: number; holdBy?: number
       const w = swipes.current.get(e.pointerId) ?? { x, y, down: false, far: false, passed: null };
       const d = Math.hypot(e.clientX - w.x, e.clientY - w.y);
       const n = Math.max(1, Math.ceil(d / 6));
+      const at = w.down ? sectorAt : swipeAt;
       if (d > SWIPE || w.far) {
         for (let i = 1; i <= n; i++) {
-          const sec = sectorAt(w.x + ((e.clientX - w.x) * i) / n, w.y + ((e.clientY - w.y) * i) / n);
+          const sec = at(w.x + ((e.clientX - w.x) * i) / n, w.y + ((e.clientY - w.y) * i) / n);
           if (typeof sec === "number") w.passed = sec;
           else if (sec === null) w.passed = null;
         }
@@ -177,8 +195,8 @@ function Pie({ x, y, holdBy, onChosen }: { x: number; y: number; holdBy?: number
     const onMove = (e: PointerEvent) => {
       if (e.pointerId === holdBy) return;
       const w = e.buttons ? track(e) : null;
-      const sec = sectorAt(e.clientX, e.clientY);
-      setHot(typeof sec === "number" ? sec : sec === "outside" ? (w?.passed ?? null) : null);
+      const sec = (w && !w.down ? swipeAt : sectorAt)(e.clientX, e.clientY);
+      setHot(typeof sec === "number" ? sec : sec === null ? null : (w?.passed ?? null));
     };
     const onUp = (e: PointerEvent) => {
       // Fingret på knappen Snabbmeny sköts av knappen själv.
@@ -187,10 +205,10 @@ function Pie({ x, y, holdBy, onChosen }: { x: number; y: number; holdBy?: number
       swipes.current.delete(e.pointerId);
       // Trycket som öppnade menyn släpps utan att ha rört sig: menyn står kvar.
       if (!w.far && !w.down) return;
-      const sec = sectorAt(e.clientX, e.clientY);
-      if (sec === "outside") {
+      const sec = (w.down ? sectorAt : swipeAt)(e.clientX, e.clientY);
+      if (sec === "outside" || sec === "between") {
         if (w.passed !== null) choose(w.passed);
-        else close();
+        else if (sec === "outside") close();
       } else if (sec !== null) choose(sec);
       // I mitten (t.ex. när pennan lyfts efter det långa trycket): menyn står kvar.
     };

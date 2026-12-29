@@ -15,7 +15,9 @@ const PEN_MS = 500;
 export function useGreyPress() {
   useEffect(() => {
     let press: { id: number; x: number; y: number; timer: number } | null = null;
-    let opened = false;
+    /** Pekdonet som öppnade menyn, tills det lyfts. */
+    let opener: number | null = null;
+    let openedAt = -Infinity;
     let penAt = -Infinity;
     const touches = new Set<number>();
     const cancel = () => {
@@ -26,8 +28,11 @@ export function useGreyPress() {
 
     const onDown = (e: PointerEvent) => {
       cancel();
-      opened = false;
-      if (e.pointerType === "touch") touches.add(e.pointerId);
+      if (e.pointerType === "touch") {
+        // Första fingret: ett lyft som aldrig kom fram (appen i bakgrunden) ska inte räknas.
+        if (e.isPrimary) touches.clear();
+        touches.add(e.pointerId);
+      }
       const writing = e.timeStamp - penAt < PEN_MS;
       if (e.pointerType === "pen") penAt = e.timeStamp;
       if (e.pointerType === "mouse" || !isGrey(e.target) || useStore.getState().pie) return;
@@ -39,7 +44,8 @@ export function useGreyPress() {
         y,
         timer: window.setTimeout(() => {
           press = null;
-          opened = true;
+          opener = id;
+          openedAt = performance.now();
           open(x, y);
         }, LONG_PRESS_MS),
       };
@@ -53,16 +59,19 @@ export function useGreyPress() {
     };
     const onEnd = (e: PointerEvent) => {
       touches.delete(e.pointerId);
+      if (opener === e.pointerId) opener = null;
       if (e.pointerType === "pen") penAt = e.timeStamp;
       if (press?.id === e.pointerId) cancel();
     };
     // Svajpen mot ett val, utan att lyfta, ska inte scrolla sidan.
     const onTouchMove = (e: TouchEvent) => {
-      if (opened && e.cancelable) e.preventDefault();
+      if (opener !== null && e.cancelable) e.preventDefault();
     };
     const onContextMenu = (e: MouseEvent) => {
       if (!isGrey(e.target)) return;
       e.preventDefault();
+      // Chromebook: systemets långa tryck kommer efter appens egen mätning. Menyn är redan öppnad, kanske redan använd.
+      if (opener !== null || performance.now() - openedAt < 1000) return;
       cancel();
       open(e.clientX, e.clientY);
     };

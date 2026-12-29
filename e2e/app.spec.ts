@@ -549,6 +549,41 @@ test("K-PIE-09: snabbmenyn öppnas även på den grå ytan bredvid papperet", as
   await expect(strokes).toHaveCount(1);
 });
 
+test("K-PIE-10: nära skärmens kant väljer en liten rörelse ingenting, men en svajp till ett val fungerar", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await draw(page, [100, 100], [300, 140]);
+  const strokes = page.locator('path[data-author="student"]');
+  const menu = page.getByRole("menu", { name: "Snabbmeny" });
+  const press = async (x: number, y: number, ...to: [number, number][]) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button: "right" });
+    await expect(menu).toBeVisible();
+    for (const [dx, dy] of to) await page.mouse.move(x + dx, y + dy, { steps: 4 });
+    await page.mouse.up({ button: "right" });
+  };
+  for (const [x, dx] of [[20, 10], [20, -10], [1280, -10], [1280, 10]]) {
+    await press(x, 400, [dx, 4]);
+    await expect(menu).toBeVisible();
+    await expect(strokes).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+  }
+  // Bort från Ångra och tillbaka till det.
+  await press(20, 400, [80, 0], [8, 0], [80, 0], [8, 0]);
+  await expect(strokes).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await press(1280, 400, [-200, 0]);
+  await expect(menu).toHaveCount(0);
+  await expect(strokes).toHaveCount(0);
+  // Den grå ytan på en iPad på bredden: en blind svajp åt vänster, höger och nedåt väljer rätt.
+  await press(96, 400, [130, 0]);
+  await expect(strokes).toHaveCount(1);
+  await press(96, 400, [-80, 0]);
+  await expect(strokes).toHaveCount(0);
+  await press(96, 400, [0, 140]);
+  await expect(page.getByRole("button", { name: "Sudd", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
 /** Ring in med lassot (musen), i sidpixlar. */
 async function lassoAround(page: Page, loop: [number, number][]) {
   const lasso = page.getByRole("button", { name: "Lasso", exact: true });
@@ -1027,6 +1062,8 @@ test("K-LASSO-11: en kopia som görs i ett pausat explanogram hamnar där man pa
   await page.getByRole("button", { name: "Spela upp" }).click();
   const player = page.getByRole("region", { name: "Spela upp" });
   const time = player.getByRole("slider", { name: "Tidslinje" });
+  // Pausa först: står tiden redan på 20 blir dragningen ingen ändring.
+  await player.getByRole("button", { name: "Pausa" }).click();
   await time.fill("20");
   await expect(page.locator("path.unplayed")).toHaveCount(2);
   await page.getByRole("button", { name: "Lasso", exact: true }).click();

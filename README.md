@@ -170,6 +170,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-PIE-06 | En svajp som passerar ett val och släpps utanför menyn väljer det; ett tryck utanför stänger | e2e |
 | K-PIE-07 | Ett stilla finger öppnar snabbmenyn även med suddet, utan att något suddas | e2e |
 | K-PIE-08 | Det valda visas kort vid skärmens kant, inte där man tryckte: Ångra går att svajpa två gånger i rad på samma ställe | e2e |
+| K-PIE-10 | Trycker man nära skärmens kant flyttas menyn in: en liten rörelse väljer inget, men en svajp fram till ett val gör det | e2e |
 | K-PIE-09 | Snabbmenyn öppnas även på den grå ytan: högerklick, ett stilla finger och en svajp i samma gest. Scrollning och en hand som vilar där medan man skriver öppnar den inte | e2e |
 | K-PIE-03 | På iPad öppnar ett stilla finger snabbmenyn; en penna som står still mitt i skrivandet gör det inte | e2e |
 | K-TOUCH-01 | Sidan tar själv emot beröring så att iOS gester (Scribble, långt tryck) inte tappar snabba streck; knappar i sidan och Bläddra fungerar | e2e |
