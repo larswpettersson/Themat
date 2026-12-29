@@ -2805,6 +2805,19 @@ test("K-FIG-01: håll kvar pennan så blir linjen rak, och Ångra ger tillbaka d
   expect(await heightOf(strokes.nth(3))).toBeGreaterThan(70);
 });
 
+test("K-FIG-01: linjen rättas fast pennan darrar och glider medan den hålls still", async ({ page }) => {
+  await drawAndHold(page, [[100, 200], [200, 206], [300, 197], [400, 204]], 0);
+  const box = await boxOf(page.getByTestId("page").first());
+  const [x, y] = [box.x + (400 * box.width) / 794, box.y + (204 * box.width) / 794];
+  for (let i = 0; i < 18; i++) {
+    await page.mouse.move(x + 4 * (i % 2 ? 1 : -1) + i / 4, y + 3 * (i % 3 ? 1 : -1));
+    await page.waitForTimeout(40);
+  }
+  await expect(page.getByTestId("live-shape")).toHaveCount(1);
+  await page.mouse.up();
+  expect(await heightOf(page.locator('path[data-author="student"]'))).toBeLessThan(5);
+});
+
 test("K-FIG-02: rektangel, cirkel och linje ändras med handtag, och skrift har inga", async ({ page }) => {
   const strokes = page.locator('path[data-author="student"]');
   await drawAndHold(page, [[100, 200], [300, 203], [298, 320], [102, 318], [101, 204]]);
