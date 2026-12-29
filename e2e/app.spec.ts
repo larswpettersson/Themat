@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { checkCalmToolbar, checkOneRow, checkHelpCoversAll, fakeSpeech, fakeVoice, hear, said, menuItem, spoken } from "./helpers.ts";
+import { deviceVoice, kore, listen, played, soundBlock, soundBlockJson, spySound, storedKeys } from "./soundBlock.ts";
 
 /** Elementets ruta. Väntar tills sidan har ritats klart (annars null direkt efter laddning). */
 async function boxOf(l: Locator) {
@@ -2934,40 +2936,132 @@ test("K-PALM-01: en hand som landar på papperet medan pennan skriver tar inte b
   }
 });
 
-test("K-LJUD-01: sparat ljud spelas i explanogrammet, även efter omladdning, i rätt fart och utan enhetens röst", async ({ page }) => {
+test("K-LJUD-01: ett block med sparat ljud spelas i rätt fart utan enhetens röst, även efter omladdning, och ljudet raderas med blocket", async ({ page }) => {
+  test.slow(); // Ljudet spelas i verklig tid.
+  await spySound(page);
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock());
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  // Listan över blocken sparas en stund efter att blocket öppnats.
+  await page.waitForTimeout(1000);
+  await page.reload();
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(500);
+  await listen(page);
+  await listen(page);
+  expect(await deviceVoice(page)).toEqual([]);
+
+  // Ändras texten stämmer inte ljudet längre: då läser enhetens röst allt, och det sägs varför.
+  const altered = JSON.parse(soundBlockJson());
+  altered.pages[0].explain.narration[1].text = "En ny mening.";
+  await page.getByTestId("notebook-input").setInputFiles({ name: "a.themat.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(altered)) });
+  await page.waitForTimeout(500);
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  await expect(page.getByTestId("explain-subtitle")).toContainText("Texten har ändrats sedan ljudet skapades.");
+  await page.getByRole("region", { name: "Spela upp" }).getByRole("button", { name: "Klar", exact: true }).click();
+
+  // Samma fil en gång till ersätter blocket och ljudet.
+  const keys = () => storedKeys(page).then((k) => k.filter((x) => x.startsWith("ljud-")));
+  const [first] = await keys();
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock());
+  await expect.poll(async () => { const k = await keys(); return k.length === 1 && k[0] !== first; }).toBe(true);
+  page.on("dialog", (d) => void d.accept());
+  await menuItem(page, "Radera block");
+  await expect.poll(keys).toEqual([]);
+});
+
+test("K-LJUD-02: en vuxen skapar, lyssnar på och godkänner ljudet på en egen sida, och det spelas sedan i appen", async ({ page }) => {
+  test.slow(); // Ljudet spelas i verklig tid.
+  await spySound(page);
+  const asked: { text: string; key?: string }[] = [];
+  let broken = true;
+  await page.route("https://eu-texttospeech.googleapis.com/**", (route) => {
+    if (broken) return route.fulfill({ status: 400, json: { error: { message: "x", details: [{ reason: "API_KEY_INVALID" }] } } });
+    const body = route.request().postDataJSON();
+    expect(body.voice.name).toBe("sv-SE-Chirp3-HD-Kore");
+    asked.push({ text: body.input.text, key: route.request().headers()["x-goog-api-key"] });
+    return route.fulfill({ json: { audioContent: kore[(asked.length - 1) % 2].mp3 } });
+  });
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock(false));
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  // Listan över blocken sparas en stund efter att blocket öppnats.
+  await page.waitForTimeout(1000);
+  await menuItem(page, "Inställningar");
+  await page.getByRole("link", { name: "Skapa röst" }).click();
+
+  await page.getByLabel("Block i webbappen på den här enheten").selectOption({ label: "Block med ljud" });
+  const section = page.getByRole("region", { name: "Sida 1" });
+  await expect(section.getByRole("button", { name: /Skapa ljud/ })).toBeDisabled();
+  await page.getByLabel("Nyckel till Cloud Text-to-Speech").fill("provnyckel");
+  await section.getByRole("button", { name: /Skapa ljud/ }).click();
+  await expect(section.getByRole("alert")).toContainText("Nyckeln är inte giltig");
+  broken = false;
+  await section.getByRole("button", { name: /Skapa ljud/ }).click();
+  await section.getByRole("button", { name: "Spela allt" }).click();
+  await expect.poll(() => played(page).then((p) => p.length), { timeout: 15_000 }).toBe(2);
+  await section.getByRole("button", { name: /^Gör om/ }).first().click();
+  await expect.poll(() => asked.length).toBe(3);
+  expect(asked.map((a) => a.text)).toEqual([kore[0].text, kore[1].text, kore[0].text]);
+  expect(asked[0].key).toBe("provnyckel");
+  // Inget är sparat förrän det är godkänt.
+  expect((await storedKeys(page)).filter((k) => k.startsWith("ljud-"))).toEqual([]);
+  await section.getByRole("button", { name: "Godkänn och spara" }).click();
+  await expect(section.getByRole("status")).toHaveText("Ljudet är godkänt och sparat.");
+
+  await page.evaluate(() => {
+    delete (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+  });
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Spara som fil" }).click()]);
+  const file = JSON.parse(readFileSync(await download.path(), "utf8"));
+  expect(file.sounds).toHaveLength(1);
+  expect(file.sounds[0].id).toBe(file.pages[0].explain.audio);
+  expect(JSON.stringify(file)).not.toContain("provnyckel");
+
+  await page.getByRole("link", { name: "Till Themat" }).click();
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(500);
+  await listen(page);
+  expect(await deviceVoice(page)).toEqual([]);
+});
+
+test("K-LJUD-03: ljudet följer med blocket genom mappen till en annan enhet", async ({ page }) => {
   await page.addInitScript(() => {
-    const w = window as unknown as { played: { ms: number; rate: number }[]; device: string[] };
-    w.played = [];
-    w.device = [];
-    const play = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function () {
-      this.addEventListener("ended", () => w.played.push({ ms: Math.round(this.duration * 1000), rate: this.playbackRate }), { once: true });
-      return play.call(this);
-    };
-    const speak = speechSynthesis.speak.bind(speechSynthesis);
-    speechSynthesis.speak = (u) => (u.text && w.device.push(u.text), speak(u));
+    (window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker =
+      async () => (await navigator.storage.getDirectory()).getDirectoryHandle("Themat", { create: true });
   });
   await page.goto("/");
-  await menuItem(page, "Inställningar");
-  await page.getByRole("button", { name: "Prova färdigt ljud" }).click();
-  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Prov med sparat ljud");
-  const listen = async () => {
-    const before = await page.evaluate(() => (window as unknown as { played: unknown[] }).played.length);
-    await page.getByRole("button", { name: "Spela upp" }).click();
-    await expect(page.getByTestId("explain-subtitle")).toContainText("Rösten är AI-genererad (Google Kore).");
-    await page.getByRole("button", { name: "Hastighet" }).click();
-    await page.getByRole("button", { name: "Hastighet" }).click();
-    await expect.poll(() => page.evaluate(() => (window as unknown as { played: unknown[] }).played.length), { timeout: 15_000 }).toBe(before + 2);
-    await expect(page.getByRole("region", { name: "Spela upp" })).toHaveAttribute("data-ended", "true", { timeout: 10_000 });
-    await page.getByRole("region", { name: "Spela upp" }).getByRole("button", { name: "Klar", exact: true }).click();
-  };
-  await listen();
-  await page.reload();
   await expect(page.getByTestId("page")).toHaveCount(1);
-  await page.waitForTimeout(500);
-  await listen();
-  const played = await page.evaluate(() => (window as unknown as { played: { ms: number; rate: number }[] }).played);
-  expect(played.map((x) => x.rate)).toEqual([1.5, 1.5]);
-  expect(played[0].ms).toBeLessThan(played[1].ms);
-  expect(await page.evaluate(() => (window as unknown as { device: string[] }).device)).toEqual([]);
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock());
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  const chooseFolder = async () => {
+    await menuItem(page, "Inställningar");
+    await page.getByRole("button", { name: "Välj mapp…" }).click();
+    await expect(page.getByTestId("folder-name")).toHaveText("Themat");
+    await page.getByRole("button", { name: "Avbryt" }).click();
+  };
+  await chooseFolder();
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const names: string[] = [];
+        const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("Themat");
+        const dir = await root.getDirectoryHandle("Block med ljud").catch(() => null);
+        if (dir) for await (const f of dir.values()) names.push(f.name.replace(/^ljud-.*/, "ljud"));
+        return names.sort();
+      }),
+    )
+    .toEqual(["block.json", "ljud", "sida-1.json"]);
+  // En annan enhet: tom webbläsare, samma mapp.
+  await page.goto("/rost.html");
+  await page.evaluate(() => new Promise((done) => {
+    const open = indexedDB.open("keyval-store");
+    open.onsuccess = () => {
+      const tx = open.result.transaction("keyval", "readwrite");
+      tx.objectStore("keyval").clear();
+      tx.oncomplete = done;
+    };
+  }));
+  await page.goto("/");
+  await expect(page.getByTestId("page")).toHaveCount(1);
+  await chooseFolder();
+  await expect.poll(async () => (await storedKeys(page)).filter((k) => k.startsWith("ljud-")).length).toBe(1);
 });

@@ -16,6 +16,7 @@ import { usePlayer } from "./explain/player";
 import { addToStep, insertAfter, pausedAt, currentStep, hideSteps, resolve, schedule, showHidden } from "./explain/order";
 import { layoutNotes } from "./tutor/layout";
 import { chooseSound, readingPace, speakInClick } from "./explain/speaker";
+import { dropSounds } from "./explain/saved";
 import { preferVoice } from "./speech";
 import { hush, prepareVoice, say } from "./voice";
 import type { Effort } from "./tutor/prompt";
@@ -24,7 +25,7 @@ import { ARTEFACT, CLOUD } from "./platform";
 import { UnreadableError } from "./lib/ports/storage";
 import { storage } from "./lib/storage";
 import { isInView } from "./zoom";
-import { decodeNotebook, encodeNotebook } from "./notebookFormat";
+import { packNotebook, unpackNotebook, type SoundFile } from "./explain/soundFile";
 import type { Ruler } from "./ruler";
 import {
   type Phrase,
@@ -270,8 +271,6 @@ interface State {
   printAs(subject: string, name: string): void;
   saveFile(subject: string, name: string): Promise<void>;
   importNotebook(json: string, source?: string): Promise<void>;
-  /** Prov: öppna ett explanogram med sparat ljud. */
-  openSoundTrial(): Promise<void>;
   /** Utan argument: hela sidan. Med lasso: bara det inringade. */
   askTutor(lasso?: Lasso, question?: string): Promise<void>;
   /** Skriv ny text på sidan i elevens handstil. Gäller det markerade. */
@@ -465,6 +464,7 @@ export const useStore = create<State>()((set, get) => ({
       set({ notice: { kind: "error", message: `Blocket kunde inte raderas: ${e instanceof Error ? e.message : String(e)}` } });
       return;
     }
+    await dropSounds(nb);
     // Det som ritades medan raderingen pågick ska inte skapa blocket igen.
     clearTimeout(saveTimer);
     if (folderHandle) {
@@ -1006,7 +1006,7 @@ export const useStore = create<State>()((set, get) => ({
         clientId: settings.googleClientId,
         name: title,
         docx,
-        json: JSON.stringify(encodeNotebook(saved)),
+        json: JSON.stringify(await packNotebook(saved, (id) => storage.loadSound(id))),
         previous: notebook.drive,
       });
       const cur = get().notebook;
@@ -1060,30 +1060,26 @@ export const useStore = create<State>()((set, get) => ({
     }
   },
 
-  async openSoundTrial() {
-    const { soundTrial } = await import("./explain/soundTrial");
-    const { notebook, sound } = soundTrial();
-    try {
-      await storage.saveSound?.(sound);
-    } catch (e) {
-      set({ notice: { kind: "error", message: `Ljudet gick inte att spara. ${e instanceof Error ? e.message : String(e)}` } });
-      return;
-    }
-    set({ settingsOpen: false });
-    await get().importNotebook(JSON.stringify(encodeNotebook(notebook)), "provet");
-  },
-
   async importNotebook(json, source = "filen") {
     let nb: Notebook;
+    let sounds: SoundFile[];
     try {
       const raw = JSON.parse(json);
       if (!raw.id || !Array.isArray(raw.pages)) throw new Error();
-      nb = decodeNotebook(raw);
+      ({ nb, sounds } = unpackNotebook(raw));
     } catch {
       set({ notice: { kind: "error", message: "Filen är inte ett Themat-block." } });
       return;
     }
+    try {
+      for (const s of sounds) await storage.saveSound(s);
+    } catch (e) {
+      set({ notice: { kind: "error", message: `Ljudet i filen gick inte att spara. ${e instanceof Error ? e.message : String(e)}` } });
+      return;
+    }
+    const replaced = get().index.some((e) => e.id === nb.id) ? await storage.load(nb.id).catch(() => undefined) : undefined;
     await storage.save(nb);
+    if (replaced) await dropSounds(replaced, nb);
     set((s) => ({
       index: s.index.some((e) => e.id === nb.id)
         ? s.index.map((e) => (e.id === nb.id ? { id: nb.id, title: nb.title, updatedAt: nb.updatedAt } : e))
@@ -1382,7 +1378,9 @@ export const useStore = create<State>()((set, get) => ({
           const b = inFolder.get(e.id);
           if (!b && synced.has(e.id)) {
             // Fanns i mappen förut men är borttaget där: radera här också.
+            const gone = await storage.load(e.id);
             await storage.remove(e.id);
+            if (gone) await dropSounds(gone);
             await folder.forgetBlock(e.id);
             index = index.filter((x) => x.id !== e.id);
             continue;

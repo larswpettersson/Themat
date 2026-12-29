@@ -1,0 +1,57 @@
+.rost {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 20px 16px 60px;
+  line-height: 1.5;
+}
+.rost section {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 4px 16px 16px;
+  margin-top: 16px;
+}
+.rost h1 {
+  font-size: 24px;
+}
+.rost h2 {
+  font-size: 18px;
+}
+.rost label {
+  display: block;
+  font-weight: 600;
+}
+.rost input[type="password"],
+.rost select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px;
+  /* Under 16 px zoomar iPad in när man trycker i fältet. */
+  font-size: 16px;
+}
+.rost input[type="file"] {
+  display: block;
+  margin-top: 4px;
+}
+.rost ol {
+  padding-left: 24px;
+}
+.rost li {
+  margin-bottom: 8px;
+}
+.rost li button {
+  margin-left: 8px;
+}
+.rost .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.rost .playing {
+  background: #fef3c7;
+}
+.rost [role="alert"] {
+  color: #b91c1c;
+}

@@ -235,10 +235,11 @@ function VoicePicker({ value, onChange }: { value: string; onChange: (id: string
       ))}
       {!CLOUD && GOOGLE && (
         <p className="hint-text">
-          <button type="button" onClick={() => void useStore.getState().openSoundTrial()}>
-            Prova färdigt ljud
-          </button>{" "}
-          Öppnar ett nytt block där ljudet är sparat i förväg. Ljudprov: Google Cloud, CC BY 4.0.
+          Samma röst på alla enheter: en vuxen kan skapa färdigt ljud till ett explanogram.{" "}
+          <a href={ARTEFACT ? "https://larswpettersson.github.io/Themat/rost.html" : "rost.html"} target={ARTEFACT ? "_blank" : undefined} rel="noreferrer">
+            Skapa röst
+          </a>
+          {ARTEFACT && ". Öppna blockets fil från mappen Themat i Google Drive där."}
         </p>
       )}
       {!voices.length && <p className="hint-text">Enheten visar inga svenska röster för appen. Prova den automatiska.</p>}

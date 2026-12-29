@@ -1,25 +1,14 @@
 import { storage } from "../lib/storage";
-import type { Explain } from "../types";
+import type { Explain, Notebook } from "../types";
 import type { Heard, SayOptions } from "../voice";
 import type { SpeechResult } from "../speech";
 import { phraseMs } from "./order";
+import { soundIds, type SoundFile } from "./soundFile";
 
 /*
- * Prov: ljud som är sparat i förväg, i en egen fil bredvid blocket. Samma ljud
- * spelas då i alla miljöer. Ändras en fras stämmer inte ljudet längre, och då
+ * Ljud som är sparat i förväg, se soundFile.ts. Samma ljud spelas då i alla miljöer. Ändras en fras stämmer inte ljudet längre, och då
  * läser enhetens röst hela explanogrammet: två röster blandas aldrig.
  */
-
-/** Ljudfilen. id börjar alltid med "ljud-". */
-export interface SoundFile {
-  id: string;
-  /** Rösten som visas för den som lyssnar. */
-  voice: string;
-  /** En fras per ljud, MP3 som base64. ms = längden. */
-  parts: { text: string; mp3: string; ms: number }[];
-  /** Bara i provet: fyller ut filen till storleken på ett vanligt explanogram. */
-  fill?: string;
-}
 
 interface Loaded {
   voice: string;
@@ -36,7 +25,7 @@ export async function preloadSound(id: string): Promise<void> {
   if (loaded.has(id) || loading.has(id)) return;
   loading.add(id);
   try {
-    const file = await storage.loadSound?.(id);
+    const file = await storage.loadSound(id);
     if (!file?.parts.length) return;
     const urls = new Map(
       file.parts.map((p) => [p.text, URL.createObjectURL(new Blob([Uint8Array.from(atob(p.mp3), (c) => c.charCodeAt(0))], { type: "audio/mpeg" }))]),
@@ -50,10 +39,27 @@ export async function preloadSound(id: string): Promise<void> {
   }
 }
 
+/** Ta bort ljuden till ett block som raderas eller ersätts, utom dem som det nya blocket (keep) använder. */
+export async function dropSounds(nb: Notebook, keep?: Notebook): Promise<void> {
+  const kept = new Set(keep ? soundIds(keep) : []);
+  for (const id of soundIds(nb)) {
+    if (kept.has(id)) continue;
+    loaded.get(id)?.urls.forEach((u) => URL.revokeObjectURL(u));
+    loaded.delete(id);
+    await storage.removeSound(id).catch((e) => console.warn("[ljud] kunde inte tas bort", e));
+  }
+}
+
 /** Det sparade ljudet, om det är hämtat och finns för alla fraserna. */
 export function soundFor(explain: Explain | undefined, texts: string[]): Loaded | null {
   const l = explain?.audio && loaded.get(explain.audio);
   return l && texts.length && texts.every((t) => l.urls.has(t)) ? l : null;
+}
+
+/** Varför det sparade ljudet inte spelas. null = explanogrammet har inget ljud, eller så går det att spela. */
+export function whyNoSound(explain: Explain | undefined, texts: string[]): "missing" | "changed" | null {
+  if (!explain?.audio || !texts.length || soundFor(explain, texts)) return null;
+  return loaded.has(explain.audio) ? "changed" : "missing";
 }
 
 /** 0,05 s tystnad som WAV: låser upp ljudet i ett tryck när ingen fras ska läsas direkt. */

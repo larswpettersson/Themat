@@ -25,6 +25,7 @@ import { canRead, isUnread, narrate, readingPace, readingRate, silence, speakInC
 import { cueAt, currentStep, keepPlaying, moveTime, pausedAt, resolve, schedule } from "../explain/order";
 import { playUntil, SPEEDS, usePlayer } from "../explain/player";
 import { hasMic, useRecorder } from "../explain/recorder";
+import { whyNoSound } from "../explain/saved";
 import { unionBox } from "../geometry";
 import { boxOf } from "../selection";
 import { ARTEFACT } from "../platform";
@@ -72,6 +73,7 @@ function Player({ index, page }: { index: number; page: Page }) {
   const [pace] = useState(readingPace);
   const tl = useMemo(() => schedule(page, steps, phrases, pace), [page, steps, phrases, pace]);
   const narrated = phrases.length > 0;
+  const noSound = whyNoSound(page.explain, tl.cues.map((c) => c.text));
 
   useLayoutEffect(() => {
     usePlayer.setState((s) => ({
@@ -176,7 +178,9 @@ function Player({ index, page }: { index: number; page: Page }) {
           {voiceFailed && !waitsForSound && (
             <small role="alert">Rösten hörs inte. Kontrollera ljudlöst läge och volymen, och tryck på högtalaren.</small>
           )}
-          {voice && !sound && page.explain?.audio && <small>Det sparade ljudet är inte hämtat. Enhetens röst läser.</small>}
+          {voice && !sound && noSound && (
+            <small>{noSound === "changed" ? "Texten har ändrats sedan ljudet skapades." : "Det sparade ljudet är inte hämtat."} Enhetens röst läser.</small>
+          )}
           {voice && sound && !voiceFailed && <small>Rösten är AI-genererad ({sound}).</small>}
           {voice && waitsForSound && <small>Tryck på ljudknappen i raden för att höra Claudes röst.</small>}
         </p>

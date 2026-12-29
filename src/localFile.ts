@@ -1,5 +1,6 @@
 import type { Notebook } from "./types";
-import { encodeNotebook } from "./notebookFormat";
+import { packNotebook } from "./explain/soundFile";
+import { storage } from "./lib/storage";
 
 export const FILE_EXT = ".themat.json";
 
@@ -13,8 +14,8 @@ type SavePicker = (opts: {
  * Google Drive (på en Chromebook finns Drive med där). Annars hamnar filen
  * i Hämtade filer. Returnerar false om man avbröt.
  */
-export async function saveNotebookFile(nb: Notebook, baseName: string): Promise<boolean> {
-  const blob = new Blob([JSON.stringify(encodeNotebook(nb))], { type: "application/json" });
+export async function saveNotebookFile(nb: Notebook, baseName: string, load = (id: string) => storage.loadSound(id)): Promise<boolean> {
+  const blob = new Blob([JSON.stringify(await packNotebook(nb, load))], { type: "application/json" });
   const name = baseName + FILE_EXT;
   const picker = (window as unknown as { showSaveFilePicker?: SavePicker }).showSaveFilePicker;
   if (picker) {

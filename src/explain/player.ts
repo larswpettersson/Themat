@@ -30,7 +30,7 @@ interface PlayerState {
   voice: boolean;
   /** Rösten kom inte igång. */
   voiceFailed: boolean;
-  /** Prov: rösten i det sparade ljudet som spelas. null = en röst läser. */
+  /** Rösten i det sparade ljudet som spelas. null = en röst läser. */
   sound: string | null;
   /** Räknas upp när samma fras ska läsas en gång till. */
   attempt: number;

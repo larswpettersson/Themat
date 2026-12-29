@@ -1,5 +1,7 @@
 import { get as idbGet, set as idbSet } from "idb-keyval";
 import type { Notebook, Page } from "./types";
+import { soundIds, type SoundFile } from "./explain/soundFile";
+import { storage } from "./lib/storage";
 import { decodePage, encodePage, type StoredPage } from "./notebookFormat";
 
 // Synk mot en mapp på datorn (på en Chromebook kan det vara en mapp i Google
@@ -10,6 +12,7 @@ import { decodePage, encodePage, type StoredPage } from "./notebookFormat";
 //       block.json      titel, omgång m.m. och listan över sidfiler
 //       sida-1.json     sidans drag, uppgiftsbilder och tips
 //       sida-2.json
+//       ljud-….json     ljudet till ett explanogram
 //
 // Bygger på File System Access API (Chrome). Mappens "handtag" sparas i
 // IndexedDB; Chrome kan behöva fråga om lov igen efter en omstart.
@@ -141,7 +144,13 @@ export async function readBlock(root: DirHandle, b: FolderBlock): Promise<Notebo
   const map = await loadMap();
   map[id] = b.dir;
   await idbSet(MAP_KEY, map);
-  return { id, title, updatedAt, round: round ?? 0, lastAskAt: lastAskAt ?? 0, drive, pages };
+  const nb: Notebook = { id, title, updatedAt, round: round ?? 0, lastAskAt: lastAskAt ?? 0, drive, pages };
+  for (const s of soundIds(nb)) {
+    if (await storage.loadSound(s)) continue;
+    const sound = await readJson<SoundFile>(dir, `${s}.json`);
+    if (sound) await storage.saveSound(sound);
+  }
+  return nb;
 }
 
 /** Senast skrivna sidor per block, så att bara ändrade sidor skrivs om. */
@@ -177,6 +186,16 @@ export async function writeBlock(root: DirHandle, nb: Notebook): Promise<void> {
     await writeJson(dir, pageFile(i), encodePage(nb.pages[i]));
   }
   if (sameDir) for (let i = nb.pages.length; i < prev.pages.length; i++) await removeQuiet(dir, pageFile(i));
+
+  // Ett ljud ändras aldrig: ett nytt ljud får ett nytt id.
+  const sounds = soundIds(nb);
+  const before = sameDir ? prev.pages.flatMap((p) => p.explain?.audio ?? []) : [];
+  for (const id of sounds) {
+    if (before.includes(id)) continue;
+    const sound = await storage.loadSound(id);
+    if (sound) await writeJson(dir, `${id}.json`, sound);
+  }
+  for (const id of before) if (!sounds.includes(id)) await removeQuiet(dir, `${id}.json`);
 
   const meta: BlockMeta = {
     format: "themat-block",

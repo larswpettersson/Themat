@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { checkCalmToolbar, checkHelpCoversAll, fakeSpeech, menuItem, moreItems, spoken } from "../e2e/helpers.ts";
+import { listen, soundBlock, spySound } from "../e2e/soundBlock.ts";
 
 // Webbappen utan Google: inga Google-knappar eller -inställningar, och blocken
 // sparas i en egen databas i webbläsaren.
@@ -191,4 +192,19 @@ test("A-HAND-01: Infoga text finns inte, eleven skriver själv", async ({ page }
   const player = page.getByRole("region", { name: "Spela upp" });
   await expect(player.getByRole("button", { name: "Berätta" })).toBeVisible();
   await expect(player.getByRole("button", { name: "Infoga text" })).toHaveCount(0);
+});
+
+test("U-LJUD-01: sparat ljud i en fil spelas utan att något hämtas från nätet", async ({ page }) => {
+  const outside: string[] = [];
+  page.on("request", (r) => {
+    if (!r.url().startsWith("http://localhost:5197") && !/^(data|blob):/.test(r.url())) outside.push(r.url());
+  });
+  await spySound(page);
+  await page.reload();
+  await expect(page.getByTestId("page")).toHaveCount(1);
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock());
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(500);
+  await listen(page);
+  expect(outside).toEqual([]);
 });

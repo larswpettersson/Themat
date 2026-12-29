@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { checkCalmToolbar, checkHelpCoversAll, checkOneRow, menuItem, moreItems } from "../../e2e/helpers.ts";
+import { deviceVoice, listen, soundBlockJson, spySound } from "../../e2e/soundBlock";
 
 // Artefaktversionen med en låtsad window.claude: sample (handledaren), db och
 // user (lagring), mcp (Google Drive) och downloads. Inga riktiga anrop görs.
@@ -1044,50 +1045,33 @@ test.describe("med Claude", () => {
     await expect(page.locator('path[data-author="student"]')).toHaveCount(0);
   });
 
-  test("A-LJUD-01: sparat ljud ligger i en egen fil i Drive, hämtas därifrån och skickas inte om när blocket ändras", async ({ page }) => {
-    await page.addInitScript(() => {
-      const w = window as unknown as { played: { ms: number; rate: number }[]; device: string[] };
-      w.played = [];
-      w.device = [];
-      const play = HTMLMediaElement.prototype.play;
-      HTMLMediaElement.prototype.play = function () {
-        this.addEventListener("ended", () => w.played.push({ ms: Math.round(this.duration * 1000), rate: this.playbackRate }), { once: true });
-        return play.call(this);
-      };
-      const speak = speechSynthesis.speak.bind(speechSynthesis);
-      speechSynthesis.speak = (u) => (u.text && w.device.push(u.text), speak(u));
-    });
+  test("A-LJUD-01: en fil med ljud i Drive-mappen: ljudet flyttar till en egen fil, spelas, skickas inte om och raderas med blocket", async ({ page }) => {
+    test.slow(); // Ljudet spelas i verklig tid.
+    await spySound(page);
+    await page.evaluate((content) => {
+      const files = JSON.parse(sessionStorage.getItem("mockFiles") ?? "{}");
+      files.medljud = { name: "Block med ljud.themat.json", mime: "application/json", content, trashed: false, modifiedTime: new Date().toISOString() };
+      sessionStorage.setItem("mockFiles", JSON.stringify(files));
+    }, soundBlockJson());
     await page.reload();
-    await menuItem(page, "Inställningar");
-    await page.getByRole("button", { name: "Prova färdigt ljud" }).click();
-    await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Prov med sparat ljud");
-    const listen = async () => {
-      const before = await page.evaluate(() => (window as unknown as { played: unknown[] }).played.length);
-      await page.getByRole("button", { name: "Spela upp" }).click();
-      await expect(page.getByTestId("explain-subtitle")).toContainText("Rösten är AI-genererad (Google Kore).");
-      await page.getByRole("button", { name: "Hastighet" }).click();
-      await page.getByRole("button", { name: "Hastighet" }).click();
-      await expect.poll(() => page.evaluate(() => (window as unknown as { played: unknown[] }).played.length), { timeout: 15_000 }).toBe(before + 2);
-      await expect(page.getByRole("region", { name: "Spela upp" })).toHaveAttribute("data-ended", "true", { timeout: 10_000 });
-      await page.getByRole("region", { name: "Spela upp" }).getByRole("button", { name: "Klar", exact: true }).click();
-    };
-    await expect.poll(async () => (await liveFiles(page)).map((f) => f.name.replace(/^ljud-[^.]*/, "ljud")).sort(), { timeout: 20_000 }).toEqual(["Prov med sparat ljud.themat.json", "ljud.themat-ljud.json"]);
-    await listen();
-    const soundFile = (await liveFiles(page)).find((f) => f.name.startsWith("ljud"))!;
-    // Lika stor som för ett vanligt explanogram.
-    expect(soundFile.content.length).toBeGreaterThan(480_000);
+    const blocks = page.getByLabel("Välj block");
+    await blocks.selectOption({ label: "Block med ljud" });
+    const names = async () => (await liveFiles(page)).map((f) => f.name.replace(/^ljud-[^.]*/, "ljud")).filter((n) => /ljud/.test(n)).sort();
+    await expect.poll(names, { timeout: 20_000 }).toEqual(["Block med ljud.themat.json", "ljud.themat-ljud.json"]);
+    const block = async () => (await liveFiles(page)).find((f) => f.name.startsWith("Block"))!.content;
+    await expect.poll(async () => (await block()).includes("mp3"), { timeout: 20_000 }).toBe(false);
+    await listen(page);
     await draw(page, [100, 600], [300, 610]);
-    await expect(page.getByTestId("save-status")).toHaveText(/Sparat/, { timeout: 20_000 });
+    await expect.poll(async () => JSON.parse(await block()).pages[0].elements.length, { timeout: 20_000 }).toBe(3);
     expect(await page.evaluate(() => window.__mock.mcp.filter((c) => c.tool === "create_file" && String(c.input.title).startsWith("ljud-")).length)).toBe(1);
-    expect((await liveFiles(page)).find((f) => f.name.startsWith("Prov"))!.content.length).toBeLessThan(20_000);
     await page.reload();
-    await expect(page.getByTestId("page")).toHaveCount(1);
+    await blocks.selectOption({ label: "Block med ljud" });
     await page.waitForTimeout(500);
-    await listen();
-    const played = await page.evaluate(() => (window as unknown as { played: { ms: number; rate: number }[] }).played);
-    expect(played.map((x) => x.rate)).toEqual([1.5, 1.5]);
-    expect(played[0].ms).toBeLessThan(played[1].ms);
-    expect(await page.evaluate(() => (window as unknown as { device: string[] }).device)).toEqual([]);
+    await listen(page);
+    expect(await deviceVoice(page)).toEqual([]);
+    await menuItem(page, "Radera block");
+    await page.getByRole("dialog").getByRole("button", { name: /OK|Radera|Ja/ }).click();
+    await expect.poll(names, { timeout: 20_000 }).toEqual([]);
   });
 
   test("A-DRIVE-03: utan Drive-koppling sägs det tydligt att inget sparas", async ({ page }) => {

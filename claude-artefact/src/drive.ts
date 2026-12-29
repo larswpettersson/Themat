@@ -439,7 +439,7 @@ export async function download(_clientId: string | undefined, id: string, ok: Wa
   throw new DriveError("Filen innehöll inget Themat-block.");
 }
 
-/** Prov: Drive-id för en fil med exakt det här namnet. */
+/** Drive-id för en fil med exakt det här namnet. */
 export async function findFile(name: string): Promise<string | undefined> {
   const s = await schema("search_files");
   const q = pick(s, ["query", "q", "searchQuery", "search_query", "text"]);
