@@ -1,5 +1,5 @@
 // Artefaktversionen av handledaren: frågan går till Claude via artefaktens
-// sample-förmåga, på elevens eget Claude-konto. Ingen API-nyckel behövs.
+// sample-förmåga, på den vuxna handledarens eget Claude-konto. Ingen API-nyckel behövs.
 //
 // Samma innehåll som webbappen skickar (sidbild, uppgiftsbilder, JSON), men
 // sample har ingen systemprompt och tar bilderna separat, så instruktionen,
@@ -110,7 +110,7 @@ export async function askTutor(
   return { reply: { ...parsed.data, notes: parsed.data.notes.map((n) => ({ ...n, target: toPage(n.target) })) } };
 }
 
-/** Explanogram: logisk uppspelningsordning, via sample på elevens Claude-konto. */
+/** Explanogram: logisk uppspelningsordning, via sample på den vuxna handledarens Claude-konto. */
 export async function askExplainOrder(
   page: Page,
   opts: { apiKey?: string; comment?: string; effort?: Effort },

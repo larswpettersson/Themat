@@ -6,8 +6,8 @@ moduler som skiljer:
 
 | Webbappen | Artefakten | Fil |
 |---|---|---|
-| Claude API med egen nyckel | Claude på elevens eget konto (`sample`), ingen nyckel | `src/client.ts` |
-| IndexedDB, mappar, Spara som fil, Google-inloggning | **Bara Google Drive**, via elevens Drive-koppling i Claude (`mcp`). Varje block är en fil `<namn>.themat.json`; listan i appen är de filerna | `src/kv.ts`, `src/drive.ts` |
+| Claude API med egen nyckel | Claude på den vuxna handledarens eget konto (`sample`, 18 år), ingen nyckel | `src/client.ts` |
+| IndexedDB, mappar, Spara som fil, Google-inloggning | **Bara Google Drive**, via den vuxna handledarens Drive-koppling i Claude (`mcp`). Varje block är en fil `<namn>.themat.json`; listan i appen är de filerna | `src/kv.ts`, `src/drive.ts` |
 | `confirm()` / `prompt()` | Egna rutor på sidan | `src/platform.ts` |
 | Mappsynk, Spara-dialogen, Öppna fil, utskrift, kamera, rotera | Finns inte | `src/folder.ts` |
 
@@ -46,7 +46,7 @@ tar emot. Skicka den texten så kan appen anpassas.
 
 Handledarens modell styrs av inställningen: Snabb använder den snabbaste
 modellen, Mellan standardmodellen och Noggrann den kraftfullaste. Frågorna
-räknas mot elevens Claude-användning.
+räknas mot den vuxna handledarens Claude-användning.
 
 ## Tester
 
