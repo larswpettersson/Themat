@@ -47,7 +47,7 @@ export function retold(before: Page, now: Page, ids: string[]): boolean {
 /** Tillbaka till skrivordningen. Beskrivningen är kvar. */
 export function withoutOrder(page: Page): Explain | undefined {
   const narration = page.explain?.narration;
-  return narration?.length ? { steps: timeOrder(page), by: "time", narration, updatedAt: Date.now() } : undefined;
+  return narration?.length ? { steps: timeOrder(page), by: "time", narration, audio: page.explain?.audio, updatedAt: Date.now() } : undefined;
 }
 
 /** Dela en text i meningar. Punkten i 3.5 och t.ex. avslutar ingen mening. */

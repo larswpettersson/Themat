@@ -1,8 +1,10 @@
 import { decodeNotebook, encodeNotebook, type StoredNotebook } from "../../notebookFormat";
+import type { SoundFile } from "../../explain/soundFile";
 import type { Notebook, NotebookIndexEntry } from "../../types";
 import { UnreadableError, type SaveTrouble, type StorageAdapter } from "../ports/storage";
 
 const urlOf = (id: string) => `/api/notebooks/${encodeURIComponent(id)}`;
+const soundUrl = (id: string) => `/api/sounds/${encodeURIComponent(id)}`;
 const entryOf = (nb: StoredNotebook): NotebookIndexEntry => ({ id: nb.id, title: nb.title, updatedAt: nb.updatedAt });
 
 /** Ett streck utan punkter skulle stoppa hela appen när sidan ritas. */
@@ -92,6 +94,23 @@ export class CloudStorageAdapter implements StorageAdapter {
       this.removing.delete(id);
     }
     if (!this.waiting.size) this.report(null);
+  }
+
+  async loadSound(id: string): Promise<SoundFile | undefined> {
+    const res = await fetch(soundUrl(id));
+    if (res.status === 404) return undefined;
+    if (!res.ok) throw new Error(`Servern svarade ${res.status}`);
+    return (await res.json()) as SoundFile;
+  }
+
+  async saveSound(sound: SoundFile): Promise<void> {
+    const res = await fetch(soundUrl(sound.id), { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(sound) });
+    if (!res.ok) throw new Error(`Servern svarade ${res.status}`);
+  }
+
+  async removeSound(id: string): Promise<void> {
+    const res = await fetch(soundUrl(id), { method: "DELETE" });
+    if (!res.ok && res.status !== 404) throw new Error(`Servern svarade ${res.status}`);
   }
 
   /** Ett anrop i taget för varje block, så att ett äldre läge aldrig skrivs sist. */
