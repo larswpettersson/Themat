@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore } from "../store";
 import { PEN_COLORS } from "../penColors";
 import { zoomAt } from "../zoom";
+import { useGreyPress } from "./useGreyPress";
 
 // Snabbmeny i en cirkel. Öppnas med knappen Snabbmeny (håll fingret på den),
 // långt tryck med pennan eller ett finger, eller högerklick. Välj genom att dra
@@ -31,13 +32,24 @@ const DONE_MS = 700;
 
 interface Done {
   n: number;
-  x: number;
-  y: number;
+  /** Uppe eller nere vid skärmens kant, i skärmpixlar från den. */
+  edge: { top: number } | { bottom: number };
   label: string;
   content: ReactNode;
 }
 
+/**
+ * Kvittot ligger vid kanten, aldrig där man tryckte: då är platsen fri för nästa
+ * svajp, till exempel Ångra två gånger. Överst under verktygsraden, eller
+ * nederst om man tryckte där uppe.
+ */
+function doneEdge(y: number): Done["edge"] {
+  const top = Math.max(0, document.querySelector(".toolbar")?.getBoundingClientRect().bottom ?? 0) + 12;
+  return y > top + 180 ? { top } : { bottom: 24 };
+}
+
 export function PieMenu() {
+  useGreyPress();
   const pie = useStore((s) => s.pie);
   const [done, setDone] = useState<Done | null>(null);
   useEffect(() => {
@@ -57,7 +69,7 @@ export function PieMenu() {
   }
   // Kvitto: visar vad man svajpade på. Tar inte emot tryck, så man kan skriva direkt.
   return done ? (
-    <div key={done.n} className="pie-done no-print" role="status" data-testid="pie-done" style={{ left: done.x, top: done.y }}>
+    <div key={done.n} className="pie-done no-print" role="status" data-testid="pie-done" style={done.edge}>
       <span className="pie-done-icon">{done.content}</span>
       {done.label}
     </div>
@@ -142,7 +154,7 @@ function Pie({ x, y, holdBy, onChosen }: { x: number; y: number; holdBy?: number
       close();
       if (!it || it.disabled) return;
       it.run();
-      onChosen({ x: cx, y: cy, label: it.label, content: it.content });
+      onChosen({ edge: doneEdge(y), label: it.label, content: it.content });
     };
     /** Följ svajpen från förra punkten till den här, även när den är så snabb att den hoppar över ringen. */
     const track = (e: PointerEvent) => {

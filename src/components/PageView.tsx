@@ -25,6 +25,7 @@ import {
 import { dragHandle, findShape, frameCorners, handlesOf, HOLD_MS, shapePoints, type Handle } from "../shapes";
 import { RulerView } from "./RulerView";
 import { confirmDialog } from "../platform";
+import { LONG_PRESS_MS, LONG_PRESS_SLOP } from "../longPress";
 import { anchorAt, dragZoom, pagesEl, animateZoom, zoomAnchored, type Anchor } from "../zoom";
 import { CARET_H, inSelection, insideChosen, objectAt, strokeAt } from "../selection";
 import {
@@ -467,12 +468,8 @@ function rulerHit(r: Ruler, lx: number, ly: number, isPen: boolean): RulerDrag |
 
 const KNOB_BASE = (Math.atan2(RULER_UI.knob.y, RULER_UI.knob.x) * 180) / Math.PI;
 
-/** Långt tryck (penna eller finger) öppnar snabbmenyn. iPad skickar inget
- * contextmenu-event vid långt tryck, så appen mäter själv. */
-const LONG_PRESS_MS = 175;
 /** Delar av sidan som tas emot med klick, så beröring där lämnas åt webbläsaren. */
 const TAPPABLE = ".ruler-close, .hint.interactive, .image-delete";
-const LONG_PRESS_SLOP = 8;
 /** Dubbeltryck med fingret: andra trycket inom så här lång tid och nära det första. */
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_SLOP = 30;
