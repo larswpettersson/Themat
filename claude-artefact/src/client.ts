@@ -142,7 +142,7 @@ export async function askHandwriting(
   opts: { apiKey?: string; lasso: Lasso; instruction: string },
 ): Promise<Handwriting> {
   const sample = await cap("sample");
-  if (!sample) throw new TutorError("Skriv på sidan finns bara när Themat är öppen i Claude (appen eller claude.ai).");
+  if (!sample) throw new TutorError("Infoga text finns bara när Themat är öppen i Claude (appen eller claude.ai).");
   const limits = await sample.limits().catch(() => null);
   if (!limits?.images) throw new TutorError("Den här vyn kan inte skicka bilder till Claude. Öppna Themat i Claude-appen eller på claude.ai.");
   const { images, text, groups } = await writeRequest(page, opts.lasso, opts.instruction, BUDGET);

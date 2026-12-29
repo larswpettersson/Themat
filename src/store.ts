@@ -1154,7 +1154,10 @@ export const useStore = create<State>()((set, get) => ({
     if (!phrases || !page || !nb || nb.id !== before?.id || i < 0) return;
     // Det eleven själv har skrivit under tiden går före förslaget.
     if (retold(page, nb.pages[i], lasso.ids)) {
-      set({ notice: { kind: "info", message: "Din egen beskrivning är kvar." } });
+      const picked = new Set(lasso.ids);
+      const left = nb.pages[i].explain?.narration?.some((p) => p.ids.some((id) => picked.has(id)));
+      const message = left ? "Din egen beskrivning är kvar." : "Beskrivningen togs bort medan handledaren tänkte. Förslaget lades inte till.";
+      set({ notice: { kind: "info", message } });
       return;
     }
     get().setExplain(i, describe(nb.pages[i], lasso.ids, phrases));

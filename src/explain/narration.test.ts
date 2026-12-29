@@ -3,7 +3,7 @@ import type { Page, StrokeEl } from "../types";
 import { onlyStrokes } from "../tutor/snapshot";
 import { phrasesFromReply } from "./describePrompt";
 import { activePhrases, describe, partAt, retold, tell, withoutOrder } from "./narration";
-import { Narrator, SLOWEST, type Reading } from "./narrator";
+import { LONGEST_FRAME_MS, Narrator, SLOWEST, type Reading } from "./narrator";
 import { nextPace } from "./pace";
 import { cueAt, GAP_PHRASE_MS, GAP_STROKE_MS, hideSteps, phraseMs, resolve, schedule, showHidden, type Timeline } from "./order";
 
@@ -255,6 +255,49 @@ suite("rösten och pennan följs åt (K-EXPL-05, K-EXPL-12)", () => {
       }, () => 1);
       expect(await run(silent, false)).toBe(tl.total);
     })();
+  });
+
+  it("en lång bildruta efter att fliken varit i bakgrunden hoppar inte över några fraser (K-EXPL-19)", async () => {
+    const ids = ["a", "b", "c"];
+    const p = page({ elements: ids.map((id, i) => s(id, 100 + i * 100, i * 1000)) });
+    const tl = schedule(p, ids.map((id) => ({ ids: [id] })), ids.map((id) => ({ text: `Fras ${id}`, ids: [id] })));
+    const away = 30_000;
+    // Rösten blir klar under frånvaron, eller står still och fortsätter efteråt.
+    for (const stands of [false, true]) {
+      const said: string[] = [];
+      const cut: string[] = [];
+      let finish: ((ok: boolean) => void) | null = null;
+      let end = 0;
+      let now = 0;
+      const n = new Narrator((phrase) => {
+        if (finish) cut.push(said.at(-1)!);
+        said.push(phrase);
+        end = now + 800;
+        return { startedAt: now, heard: null, done: new Promise((r) => (finish = r)) };
+      }, () => 1);
+      let t = 0;
+      for (let i = 0; i < 1000 && t < tl.total; i++) {
+        const dt = i === 10 ? away : 16;
+        now += dt;
+        if (i === 10 && stands) end += away;
+        if (finish && now >= end) {
+          (finish as (ok: boolean) => void)(true);
+          finish = null;
+        }
+        await Promise.resolve();
+        await Promise.resolve();
+        t = n.step(tl, t, dt, { voice: true, rate: 1, now });
+      }
+      expect(said).toEqual(["Fras a", "Fras b", "Fras c"]);
+      expect(cut).toEqual([]);
+      expect(t).toBe(tl.total);
+    }
+    // Utan röst går tidslinjen också vidare där den var, i den valda hastigheten.
+    const mute = new Narrator(() => {
+      throw new Error("ska inte anropas");
+    }, () => 1);
+    const t = mute.step(tl, 0, 24, { voice: false, rate: 1.5, now: 16 });
+    expect(mute.step(tl, t, away * 1.5, { voice: false, rate: 1.5, now: 16 + away })).toBeCloseTo(24 + LONGEST_FRAME_MS * 1.5);
   });
 
   it("tempot lärs in stegvis och håller sig inom rimliga gränser", () => {

@@ -205,6 +205,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-LASSO-04 | Inringning väljer bara skriften. Den ritade formen är kvar och följer med, valda drag får en blå kant och bara de flyttas | e2e + enhet |
 | K-LASSO-05 | Ett tryck väljer en förklaringsruta eller bild (mus, penna, finger), med handpekare; en tom plats skapar inget | e2e + enhet |
 | K-LASSO-08 | En egen beskrivning som skrivs medan handledaren tänker skrivs inte över av förslaget | e2e, enhet |
+| K-LASSO-09 | Tas beskrivningen bort medan handledaren tänker står det inte att den är kvar | e2e |
 | K-LASSO-06 | Lägg till beskrivning sparar egen text ord för ord utan AI; tom ruta ger ett förslag | e2e |
 | K-LASSO-07 | En nästan rektangulär eller elliptisk inringning blir en rak ram eller jämn ellips, men bara om samma skrift är vald | e2e + enhet |
 | A-EXPL-02 | Föreslå ordning godtar små avvikelser i svaret, frågar en gång till om det inte går att läsa och säger varför ett önskemål inte går | artefakt e2e + enhet |
@@ -212,6 +213,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | A-HAND-03–07 | Dröjer svaret hamnar texten ändå där man pausade. Har man spelat vidare, skrivit, stängt eller bläddrat blir man inte avbruten | artefakt e2e, enhet |
 | A-HAND-08, A-HAND-09 | Fingret väljer plats och kan scrolla dit. Berätta och Ordningen avslutar valet | artefakt e2e |
 | K-EXPL-18 | Steg som är borttagna ur uppspelningen blir inte bleka när det är pausat | e2e |
+| K-EXPL-19 | Har fliken varit i bakgrunden fortsätter uppspelningen där den var, och ingen fras hoppas över | enhet |
 | A-HAND-01, A-HAND-02 | Infoga text skriver där man trycker och spelas upp där man pausade, även på en tom sida. Knappen finns bara i artefakten | artefakt e2e, e2e, utan Google, offline |
 | K-ROT-01 | Rotera vrider skärmen eller visar kortkommandot | e2e |
 | K-FS-01 | Helskärm-knappen slår på och av helskärm | e2e |
