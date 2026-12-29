@@ -429,7 +429,9 @@ function Caret({ at: [x, y], color }: { at: [number, number]; color: string }) {
 function PlaceGhost({ svg, toPage }: { svg: RefObject<SVGSVGElement | null>; toPage: (e: PointerEvent) => [number, number] }) {
   const [at, setAt] = useState<[number, number] | null>(null);
   const page = useRef(toPage);
-  page.current = toPage;
+  useEffect(() => {
+    page.current = toPage;
+  });
   useEffect(() => {
     const el = svg.current;
     if (!el) return;

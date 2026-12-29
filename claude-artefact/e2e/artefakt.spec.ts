@@ -588,13 +588,23 @@ test.describe("med Claude", () => {
 
     // Alla knappar får plats även med ljudknappen, när det är pausat.
     await expect(play).toBeVisible({ timeout: 15_000 });
-    for (const [width, height] of [[1180, 820], [820, 1180], [390, 844]] as const) {
+    for (const [width, height] of [[1180, 820], [820, 1180], [390, 844], [360, 740]] as const) {
       await page.setViewportSize({ width, height });
       const outside = await page.getByRole("region", { name: "Spela upp" }).locator("button, .sound-slot").evaluateAll((els, w) => els.filter((e) => {
         const r = e.getBoundingClientRect();
         return r.width === 0 || r.left < 0 || r.right > w || r.bottom > innerHeight || r.top < innerHeight - 160;
       }).length, width);
       expect(outside, `${width} px`).toBe(0);
+      if (width > 400) continue;
+      // På telefon blir raden inte högre av ljudknappen, och meddelandet vid Infoga text täcks inte.
+      const bar = page.getByRole("region", { name: "Spela upp" });
+      expect((await bar.boundingBox())!.height, `${width} px`).toBeLessThan(24 + 3 * 42);
+      await bar.getByRole("button", { name: "Infoga text" }).click();
+      const hint = page.getByTestId("explain-place");
+      const [h, b] = [(await hint.boundingBox())!, (await bar.boundingBox())!];
+      expect(h.y + h.height, `${width} px`).toBeLessThanOrEqual(b.y);
+      await hint.getByRole("button", { name: "Avbryt" }).click();
+      await expect(hint).toHaveCount(0);
     }
   });
 
