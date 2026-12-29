@@ -1172,6 +1172,12 @@ label.radio .hint-text {
   gap: 6px;
   font-weight: 600;
 }
+/* Smal telefon: Berätta är bara en ikon, så att alla knappar ryms på en rad. */
+@media (max-width: 400px) {
+  .explain-tell {
+    display: none;
+  }
+}
 .explain-bar button.explain-rec.active {
   color: #dc2626;
 }
@@ -1433,11 +1439,5 @@ button.icon.small {
   body:has(.explain-recorder) .pages {
     padding-top: 216px;
     padding-bottom: 60vh;
-  }
-}
-/* Smal telefon: Berätta är bara en ikon, så att alla knappar ryms på en rad. */
-@media (max-width: 400px) {
-  .explain-tell {
-    display: none;
   }
 }
