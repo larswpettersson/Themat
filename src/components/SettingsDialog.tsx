@@ -233,6 +233,15 @@ function VoicePicker({ value, onChange }: { value: string; onChange: (id: string
           )}
         </div>
       ))}
+      {!CLOUD && GOOGLE && (
+        <p className="hint-text">
+          Samma röst på alla enheter: en vuxen kan skapa färdigt ljud till ett explanogram.{" "}
+          <a href={ARTEFACT ? "https://larswpettersson.github.io/Themat/rost.html" : "rost.html"} target={ARTEFACT ? "_blank" : undefined} rel="noreferrer">
+            Skapa röst
+          </a>
+          {ARTEFACT && ". Öppna blockets fil från mappen Themat i Google Drive där."}
+        </p>
+      )}
       {!voices.length && <p className="hint-text">Enheten visar inga svenska röster för appen. Prova den automatiska.</p>}
     </fieldset>
   );

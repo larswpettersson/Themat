@@ -30,6 +30,8 @@ interface PlayerState {
   voice: boolean;
   /** Rösten kom inte igång. */
   voiceFailed: boolean;
+  /** Rösten i det sparade ljudet som spelas. null = en röst läser. */
+  sound: string | null;
   /** Räknas upp när samma fras ska läsas en gång till. */
   attempt: number;
   open(page: number): void;
@@ -68,6 +70,7 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
   part: 0,
   voice: true,
   voiceFailed: false,
+  sound: null,
   attempt: 0,
   open: (page) =>
     set({ page, t: 0, playing: true, showing: true, land: null, placing: false, panel: false, selected: null, speed: 1, voiceFailed: false, tl: EMPTY_TIMELINE }),

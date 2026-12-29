@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { menuItem } from "../e2e/helpers";
+import { listen, soundBlock, spySound } from "../e2e/soundBlock";
 
 const strokes = (page: Page) => page.locator('path[data-author="student"]');
 
@@ -115,4 +116,42 @@ test("C-MOLN-05: nekar servern blocket sägs det, och fliken varnar innan den st
   expect(dialog.type()).toBe("beforeunload");
   await dialog.dismiss();
   await expect(strokes(page)).toHaveCount(1);
+});
+
+test("C-MOLN-06: sparat ljud ligger på servern, spelas i en annan webbläsare och raderas med blocket", async ({ page, browser }) => {
+  const sound = page.waitForRequest((r) => r.method() === "PUT" && r.url().includes("/api/sounds/ljud-"));
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock());
+  const url = (await sound).url();
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  const other = await browser.newPage();
+  await spySound(other);
+  await other.goto("/");
+  await other.getByLabel("Välj block").selectOption({ label: "Block med ljud" });
+  await other.waitForTimeout(500);
+  await listen(other);
+  await other.close();
+  page.on("dialog", (d) => void d.accept());
+  await menuItem(page, "Radera block");
+  await expect.poll(async () => (await page.request.get(url)).status()).toBe(404);
+});
+
+test("C-MOLN-07: det som ritas medan ett block med ljud raderas skapar inte blocket igen", async ({ page, request }) => {
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock());
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(1000);
+  // Långsam server.
+  await page.route(/\/api\/(sounds|notebooks)\//, async (route) => {
+    if (route.request().method() === "DELETE") await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  page.on("dialog", (d) => void d.accept());
+  await menuItem(page, "Radera block");
+  for (const y of [200, 300, 400]) {
+    await draw(page, y);
+    await page.waitForTimeout(600);
+  }
+  await page.waitForTimeout(3000);
+  const { notebooks } = (await (await request.get("/api/notebooks")).json()) as { notebooks: { title: string }[] };
+  expect(notebooks.map((n) => n.title)).not.toContain("Block med ljud");
+  await expect(page.getByLabel("Välj block").locator("option", { hasText: "Block med ljud" })).toHaveCount(0);
 });

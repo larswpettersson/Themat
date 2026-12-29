@@ -1,7 +1,7 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { askRoutes, type AskFn } from "./ask";
-import { notebookRoutes, type NotebookStore } from "./notebooks";
+import { notebookRoutes, soundRoutes, type NotebookStore } from "./notebooks";
 
 export interface Deps {
   store: NotebookStore;
@@ -35,6 +35,7 @@ export function createApp({ store, ask, staticDir }: Deps) {
     }
   });
   app.route("/api/notebooks", notebookRoutes(store));
+  app.route("/api/sounds", soundRoutes(store));
   app.route("/api/ask", askRoutes(ask));
   app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 

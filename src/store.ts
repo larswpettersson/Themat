@@ -15,8 +15,9 @@ import type { DescribeOptions } from "./explain/describePrompt";
 import { usePlayer } from "./explain/player";
 import { addToStep, insertAfter, pausedAt, currentStep, hideSteps, resolve, schedule, showHidden } from "./explain/order";
 import { layoutNotes } from "./tutor/layout";
-import { speakInClick } from "./explain/speaker";
-import { paceOf } from "./explain/pace";
+import { chooseSound, readingPace, speakInClick } from "./explain/speaker";
+import type { NewSound } from "./explain/newSound";
+import { dropSounds } from "./explain/saved";
 import { preferVoice } from "./speech";
 import { hush, prepareVoice, say } from "./voice";
 import type { Effort } from "./tutor/prompt";
@@ -25,7 +26,7 @@ import { ARTEFACT, CLOUD } from "./platform";
 import { UnreadableError } from "./lib/ports/storage";
 import { storage } from "./lib/storage";
 import { isInView } from "./zoom";
-import { decodeNotebook, encodeNotebook } from "./notebookFormat";
+import { packNotebook, unpackNotebook, type SoundFile } from "./explain/soundFile";
 import type { Ruler } from "./ruler";
 import {
   type Phrase,
@@ -177,6 +178,10 @@ interface State {
   createNotebook(): void;
   renameNotebook(title: string): void;
   deleteNotebook(): Promise<void>;
+  /** Ett nytt ljud har godkänts i en annan flik. */
+  useNewSound(m: NewSound): void;
+  /** Hämta nya ljud från lagringen, när appen har legat vilande och inte kunnat höra om dem. */
+  readNewSounds(): Promise<void>;
 
   setTool(t: Tool): void;
   /** Snabbmenyns genväg: penna i en viss färg. */
@@ -458,21 +463,36 @@ export const useStore = create<State>()((set, get) => ({
     const nb = get().notebook;
     if (!nb) return;
     clearTimeout(saveTimer);
+    deleting.add(nb.id);
     try {
       await storage.remove(nb.id);
     } catch (e) {
+      deleting.delete(nb.id);
+      // Det som ritades under tiden är inte sparat än.
+      const cur = get().notebook;
+      if (cur?.id === nb.id && cur !== nb) set({ notebook: { ...cur } });
       set({ notice: { kind: "error", message: `Blocket kunde inte raderas: ${e instanceof Error ? e.message : String(e)}` } });
       return;
     }
-    // Det som ritades medan raderingen pågick ska inte skapa blocket igen.
-    clearTimeout(saveTimer);
+    // Blocket är raderat. Krånglar mappen eller listan ska det ändå försvinna ur appen.
     if (folderHandle) {
       const h = folderHandle;
-      await queueFolder(() => folder.removeBlock(h, nb.id));
+      await queueFolder(() => folder.removeBlock(h, nb.id)).catch((e) => {
+        folderFailed(e);
+        set({ notice: { kind: "error", message: `${nb.title} är raderat här, men mappen ${h.name} gick inte att nå. Ta bort blocket i mappen också, annars kommer det tillbaka.` } });
+      });
     }
-    const index = get().index.filter((e) => e.id !== nb.id);
-    await storage.saveList(index);
-    set({ index, notebook: null });
+    const left = get().index.filter((e) => e.id !== nb.id);
+    await storage.saveList(left).catch((e) => {
+      console.error(e);
+      set({ notice: { kind: "error", message: "Blocket är raderat, men listan över blocken kunde inte sparas." } });
+    });
+    // Det som ritades medan raderingen pågick ska inte skapa blocket igen.
+    clearTimeout(saveTimer);
+    set({ index: left, notebook: null });
+    deleting.delete(nb.id);
+    void dropSounds(nb);
+    const { index } = get();
     if (index.length) await get().openNotebook(index[0].id);
     if (!get().notebook) get().createNotebook();
     if (ARTEFACT) {
@@ -483,6 +503,25 @@ export const useStore = create<State>()((set, get) => ({
           link: { href: "https://drive.google.com/drive/trash", label: "Öppna papperskorgen" },
         },
       });
+    }
+  },
+
+  useNewSound({ blockId, pageId, audio }) {
+    const swap = (pages: Page[]) => pages.map((p) => (p.id === pageId && p.explain ? { ...p, explain: { ...p.explain, audio } } : p));
+    const { notebook: nb, history, future } = get();
+    if (nb?.id !== blockId) return;
+    // Även i historiken: Ångra ska inte ta tillbaka ett ljud som är borttaget.
+    set({ notebook: { ...nb, pages: swap(nb.pages), updatedAt: Date.now() }, history: history.map(swap), future: future.map(swap) });
+  },
+
+  async readNewSounds() {
+    const id = get().notebook?.id;
+    if (!id || CLOUD || ARTEFACT) return;
+    const saved = await storage.load(id).catch(() => undefined);
+    for (const p of saved?.pages ?? []) {
+      const audio = p.explain?.audio;
+      const mine = get().notebook?.pages.find((x) => x.id === p.id)?.explain;
+      if (audio && mine && mine.audio !== audio) get().useNewSound({ blockId: id, pageId: p.id, audio });
     }
   },
 
@@ -927,13 +966,17 @@ export const useStore = create<State>()((set, get) => ({
     usePlayer.getState().open(i);
     const page = nb.pages[i];
     const phrases = activePhrases(page);
-    if (phrases.length && usePlayer.getState().voice) speakInClick(schedule(page, resolve(page), phrases, paceOf()), 0);
+    chooseSound(page.explain, phrases.map((p) => p.text));
+    if (phrases.length && usePlayer.getState().voice) speakInClick(schedule(page, resolve(page), phrases, readingPace()), 0, page.explain);
   },
   editExplain: () => {
     const nb = get().notebook;
     if (!nb) return;
     set((st) => ({ pie: null, selection: null, selectedId: null, ...toolBack(st) }));
-    usePlayer.getState().openPaused(Math.min(get().activePage, nb.pages.length - 1));
+    const i = Math.min(get().activePage, nb.pages.length - 1);
+    const page = nb.pages[i];
+    chooseSound(page.explain, activePhrases(page).map((p) => p.text));
+    usePlayer.getState().openPaused(i);
   },
   closeExplain: () => usePlayer.getState().close(),
   setExplain(pageIndex, explain) {
@@ -1001,7 +1044,7 @@ export const useStore = create<State>()((set, get) => ({
         clientId: settings.googleClientId,
         name: title,
         docx,
-        json: JSON.stringify(encodeNotebook(saved)),
+        json: JSON.stringify(await packNotebook(saved, (id) => storage.loadSound(id))),
         previous: notebook.drive,
       });
       const cur = get().notebook;
@@ -1057,15 +1100,24 @@ export const useStore = create<State>()((set, get) => ({
 
   async importNotebook(json, source = "filen") {
     let nb: Notebook;
+    let sounds: SoundFile[];
     try {
       const raw = JSON.parse(json);
       if (!raw.id || !Array.isArray(raw.pages)) throw new Error();
-      nb = decodeNotebook(raw);
+      ({ nb, sounds } = unpackNotebook(raw));
     } catch {
       set({ notice: { kind: "error", message: "Filen är inte ett Themat-block." } });
       return;
     }
+    try {
+      for (const s of sounds) await storage.saveSound(s);
+    } catch (e) {
+      set({ notice: { kind: "error", message: `Ljudet i filen gick inte att spara. ${e instanceof Error ? e.message : String(e)}` } });
+      return;
+    }
+    const replaced = get().index.some((e) => e.id === nb.id) ? await storage.load(nb.id).catch(() => undefined) : undefined;
     await storage.save(nb);
+    if (replaced) await dropSounds(replaced, nb);
     set((s) => ({
       index: s.index.some((e) => e.id === nb.id)
         ? s.index.map((e) => (e.id === nb.id ? { id: nb.id, title: nb.title, updatedAt: nb.updatedAt } : e))
@@ -1364,7 +1416,9 @@ export const useStore = create<State>()((set, get) => ({
           const b = inFolder.get(e.id);
           if (!b && synced.has(e.id)) {
             // Fanns i mappen förut men är borttaget där: radera här också.
+            const gone = await storage.load(e.id);
             await storage.remove(e.id);
+            if (gone) await dropSounds(gone);
             await folder.forgetBlock(e.id);
             index = index.filter((x) => x.id !== e.id);
             continue;
@@ -1467,13 +1521,17 @@ storage.onTrouble?.((trouble) => {
 });
 
 // --- Automatisk sparning (fördröjd så att varje penndrag inte sparas för sig) ---
+/** Block som håller på att raderas: de sparas inte, och hamnar inte i listan eller mappen igen. */
+const deleting = new Set<string>();
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 useStore.subscribe((s, prev) => {
   if (!s.notebook || s.notebook === prev.notebook) return;
   clearTimeout(saveTimer);
   const nb = s.notebook;
   saveTimer = setTimeout(async () => {
+    if (deleting.has(nb.id)) return;
     await storage.save(nb);
+    if (deleting.has(nb.id)) return;
     const entry = { id: nb.id, title: nb.title, updatedAt: nb.updatedAt };
     const index = useStore.getState().index;
     const next = index.some((e) => e.id === nb.id) ? index.map((e) => (e.id === nb.id ? entry : e)) : [...index, entry];
