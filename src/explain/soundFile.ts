@@ -23,7 +23,8 @@ export type NotebookFile = StoredNotebook & { sounds?: SoundFile[] };
 
 export const newSoundId = (): string => `ljud-${crypto.randomUUID()}`;
 
-export const soundIds = (nb: Notebook): string[] => nb.pages.flatMap((p) => p.explain?.audio ?? []);
+/** Blockets ljudfiler. Två sidor kan dela ett ljud, om drag har flyttats mellan dem. */
+export const soundIds = (nb: Notebook): string[] => [...new Set(nb.pages.flatMap((p) => p.explain?.audio ?? []))];
 
 /** Blocket som fil. Ett ljud som inte finns längre utelämnas. */
 export async function packNotebook(nb: Notebook, load: (id: string) => Promise<SoundFile | undefined>): Promise<NotebookFile> {

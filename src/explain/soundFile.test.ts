@@ -24,4 +24,11 @@ describe("K-LJUD-04: ljudet i blockets fil", () => {
     expect(soundIds(back)).toEqual([sounds[0].id, "ljud-b"]);
     expect("sounds" in (await packNotebook(nb, async () => undefined))).toBe(false);
   });
+
+  it("ett ljud som två sidor delar ligger en gång i filen, och båda sidorna hittar det", async () => {
+    const file = await packNotebook({ ...nb, pages: [page("1", "ljud-a"), page("2", "ljud-a")] }, async (id) => sound(id));
+    expect(file.sounds).toHaveLength(1);
+    const { nb: back, sounds } = unpackNotebook(file);
+    expect(back.pages.map((p) => p.explain?.audio)).toEqual([sounds[0].id, sounds[0].id]);
+  });
 });

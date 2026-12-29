@@ -3117,6 +3117,26 @@ test("K-LJUD-05: en vuxen läser in explanogrammet, gör om en mening och tar bo
   expect(sent).toEqual([]);
 });
 
+test("K-LJUD-05: tas ljudet bort på en sida är det kvar på en annan sida som delar det", async ({ page }) => {
+  const nb = JSON.parse(soundBlockJson());
+  nb.pages.push({ ...nb.pages[0], id: "p2", elements: nb.pages[0].elements.map((e: object, i: number) => ({ ...e, id: `två-${i}` })), explain: { ...nb.pages[0].explain, steps: [{ ids: ["två-0"] }, { ids: ["två-1"] }], narration: nb.pages[0].explain.narration.map((n: object, i: number) => ({ ...n, ids: [`två-${i}`] })) } });
+  await page.getByTestId("notebook-input").setInputFiles({ name: "delat.themat.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(nb)) });
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(1000);
+  await page.goto("/rost.html");
+  page.on("dialog", (d) => void d.accept());
+  await page.getByLabel("Block i webbappen på den här enheten").selectOption({ label: "Block med ljud" });
+  const sounds = () => storedKeys(page).then((k) => k.filter((x) => x.startsWith("ljud-")));
+  const remove = (n: number) => page.getByRole("region", { name: `Sida ${n}` }).getByRole("button", { name: "Ta bort ljudet" });
+  await expect(remove(2)).toBeVisible();
+  await remove(1).click();
+  await expect(remove(1)).toHaveCount(0);
+  await expect(remove(2)).toBeVisible();
+  expect(await sounds()).toHaveLength(1);
+  await remove(2).click();
+  await expect.poll(sounds).toEqual([]);
+});
+
 test("K-LJUD-03: ljudet följer med blocket genom mappen till en annan enhet", async ({ page }) => {
   await page.addInitScript(() => {
     (window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker =

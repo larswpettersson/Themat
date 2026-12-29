@@ -100,13 +100,15 @@ export function Rost() {
     const nb = { ...now, updatedAt: Date.now(), pages: now.pages.map((p) => (p === page ? { ...p, explain } : p)) };
     const sounds = new Map(open.sounds);
     if (sound) sounds.set(sound.id, sound);
-    if (old) sounds.delete(old);
+    // Drag som har flyttats till en annan sida kan ha tagit med sig samma ljud dit.
+    const unused = old && !soundIds(nb).includes(old) ? old : null;
+    if (unused) sounds.delete(unused);
     if (open.onDevice) {
       if (sound) await storage.saveSound(sound);
       await storage.save(nb);
       const list = (await storage.list()) ?? [];
       await storage.saveList(list.map((e) => (e.id === nb.id ? { ...e, updatedAt: nb.updatedAt } : e)));
-      if (old) await storage.removeSound(old).catch((e) => console.warn("[ljud] det gamla ljudet låg kvar", e));
+      if (unused) await storage.removeSound(unused).catch((e) => console.warn("[ljud] det gamla ljudet låg kvar", e));
     }
     setOpen({ ...open, nb, sounds });
   };
