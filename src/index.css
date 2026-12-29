@@ -427,6 +427,30 @@ button.icon {
   border: 2px solid #fff;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
 }
+.shape-handle {
+  width: 36px;
+  height: 36px;
+  cursor: move;
+}
+.shape-handle::before {
+  width: 14px;
+  height: 14px;
+}
+.shape-handle.n,
+.shape-handle.s {
+  cursor: ns-resize;
+}
+.shape-handle.w,
+.shape-handle.e {
+  cursor: ew-resize;
+}
+.shape-handle.rotate {
+  cursor: grab;
+}
+.shape-handle.rotate::before {
+  background: #fff;
+  border-color: #2563eb;
+}
 .image-delete circle {
   fill: #b91c1c;
   cursor: pointer;
@@ -733,15 +757,16 @@ label.radio .hint-text {
   height: 22px;
   border-radius: 50%;
 }
-/* Kvittot på valet, där menyn nyss var. */
+/* Kvittot på valet, vid skärmens kant. */
 .pie-done {
   position: fixed;
   z-index: 50;
-  transform: translate(-50%, -50%);
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 14px 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
   border-radius: 16px;
   background: rgb(255 255 255 / 0.96);
   border: 2px solid #0f766e;
@@ -755,8 +780,7 @@ label.radio .hint-text {
 .pie-done-icon {
   display: grid;
   place-items: center;
-  min-height: 34px;
-  transform: scale(1.4);
+  min-height: 26px;
 }
 @keyframes pie-done-out {
   0%,

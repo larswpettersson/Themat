@@ -1,5 +1,6 @@
 import { unionBox } from "./geometry";
 import { clampHint } from "./hints/bubble";
+import { mapShape } from "./shapes";
 import { PAGE_H, PAGE_W, type Area, type Box, type El } from "./types";
 
 export type Corner = "nw" | "ne" | "sw" | "se";
@@ -49,7 +50,14 @@ export function scaleEl(e: El, from: Box, to: Box): El {
   const X = (x: number) => to.x + (x - from.x) * k;
   const Y = (y: number) => to.y + (y - from.y) * k;
   const box = (b: Box): Box => ({ x: X(b.x), y: Y(b.y), w: b.w * k, h: b.h * k });
-  if (e.type === "stroke") return { ...e, points: e.points.map(([x, y, p]) => [X(x), Y(y), p]), size: e.size * k, bbox: box(e.bbox) };
+  if (e.type === "stroke")
+    return {
+      ...e,
+      points: e.points.map(([x, y, p]) => [X(x), Y(y), p]),
+      size: e.size * k,
+      bbox: box(e.bbox),
+      ...(e.shape ? { shape: mapShape(e.shape, X(0), Y(0), k) } : {}),
+    };
   if (e.type === "image") return { ...e, box: box(e.box) };
   return { ...e, box: clampHint(e.box, X(e.box.x), Y(e.box.y)) };
 }

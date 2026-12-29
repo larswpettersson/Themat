@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore } from "../store";
 import { PEN_COLORS } from "../penColors";
 import { zoomAt } from "../zoom";
+import { useGreyPress } from "./useGreyPress";
 
 // Snabbmeny i en cirkel. Öppnas med knappen Snabbmeny (håll fingret på den),
 // långt tryck med pennan eller ett finger, eller högerklick. Välj genom att dra
@@ -16,6 +17,7 @@ const SLOTS = 8;
 const DEAD = 28; // inom den radien väljs inget
 const SWIPE = 6; // så långt måste pekdonet röra sig för att räknas som en svajp
 const OUTER = R + ITEM; // utanför: stäng utan val
+const EDGE = R + ITEM / 2 + 2; // så nära skärmens kant får mitten ligga: alla val syns
 
 interface Item {
   key: string;
@@ -31,13 +33,24 @@ const DONE_MS = 700;
 
 interface Done {
   n: number;
-  x: number;
-  y: number;
+  /** Uppe eller nere vid skärmens kant, i skärmpixlar från den. */
+  edge: { top: number } | { bottom: number };
   label: string;
   content: ReactNode;
 }
 
+/**
+ * Kvittot ligger vid kanten, aldrig där man tryckte: då är platsen fri för nästa
+ * svajp, till exempel Ångra två gånger. Överst under verktygsraden, eller
+ * nederst om man tryckte där uppe.
+ */
+function doneEdge(y: number): Done["edge"] {
+  const top = Math.max(0, document.querySelector(".toolbar")?.getBoundingClientRect().bottom ?? 0) + 12;
+  return y > top + 180 ? { top } : { bottom: 24 };
+}
+
 export function PieMenu() {
+  useGreyPress();
   const pie = useStore((s) => s.pie);
   const [done, setDone] = useState<Done | null>(null);
   useEffect(() => {
@@ -57,7 +70,7 @@ export function PieMenu() {
   }
   // Kvitto: visar vad man svajpade på. Tar inte emot tryck, så man kan skriva direkt.
   return done ? (
-    <div key={done.n} className="pie-done no-print" role="status" data-testid="pie-done" style={{ left: done.x, top: done.y }}>
+    <div key={done.n} className="pie-done no-print" role="status" data-testid="pie-done" style={done.edge}>
       <span className="pie-done-icon">{done.content}</span>
       {done.label}
     </div>
@@ -83,8 +96,10 @@ function Pie({ x, y, holdBy, onChosen }: { x: number; y: number; holdBy?: number
     };
   }, []);
   // Håll menyn på skärmen.
-  const cx = Math.min(Math.max(x, OUTER), window.innerWidth - OUTER);
-  const cy = Math.min(Math.max(y, OUTER), window.innerHeight - OUTER);
+  const cx = Math.min(Math.max(x, EDGE), window.innerWidth - EDGE);
+  const cy = Math.min(Math.max(y, EDGE), window.innerHeight - EDGE);
+  /** Nära skärmens kant ligger menyn en bit från fingret. */
+  const moved = Math.hypot(cx - x, cy - y) > DEAD / 2;
 
   const pen = (label: string): Item => {
     const p = PEN_COLORS.find((c) => c.label === label)!;
@@ -135,6 +150,20 @@ function Pie({ x, y, holdBy, onChosen }: { x: number; y: number; holdBy?: number
     return Math.round(a / ((Math.PI * 2) / n)) % n;
   };
 
+  /**
+   * Vad svajpen som öppnade menyn pekar på. Har menyn flyttats in från kanten
+   * ligger fingret redan över ett val: då räknas bara val som svajpen når fram
+   * till, och en liten rörelse väljer aldrig något.
+   */
+  const swipeAt = (px: number, py: number): number | null | "outside" | "between" => {
+    if (Math.hypot(px - x, py - y) < DEAD) return null;
+    if (!moved) return sectorAt(px, py);
+    const d = Math.hypot(px - cx, py - cy);
+    if (d < DEAD) return null;
+    const i = items.findIndex((_, k) => Math.hypot(px - cx - Math.sin(angleOf(k)) * R, py - cy + Math.cos(angleOf(k)) * R) <= ITEM / 2 + 6);
+    return i >= 0 ? i : d > OUTER + 20 ? "outside" : "between";
+  };
+
   useEffect(() => {
     const close = useStore.getState().closePie;
     const choose = (i: number) => {
@@ -142,16 +171,17 @@ function Pie({ x, y, holdBy, onChosen }: { x: number; y: number; holdBy?: number
       close();
       if (!it || it.disabled) return;
       it.run();
-      onChosen({ x: cx, y: cy, label: it.label, content: it.content });
+      onChosen({ edge: doneEdge(y), label: it.label, content: it.content });
     };
     /** Följ svajpen från förra punkten till den här, även när den är så snabb att den hoppar över ringen. */
     const track = (e: PointerEvent) => {
       const w = swipes.current.get(e.pointerId) ?? { x, y, down: false, far: false, passed: null };
       const d = Math.hypot(e.clientX - w.x, e.clientY - w.y);
       const n = Math.max(1, Math.ceil(d / 6));
+      const at = w.down ? sectorAt : swipeAt;
       if (d > SWIPE || w.far) {
         for (let i = 1; i <= n; i++) {
-          const sec = sectorAt(w.x + ((e.clientX - w.x) * i) / n, w.y + ((e.clientY - w.y) * i) / n);
+          const sec = at(w.x + ((e.clientX - w.x) * i) / n, w.y + ((e.clientY - w.y) * i) / n);
           if (typeof sec === "number") w.passed = sec;
           else if (sec === null) w.passed = null;
         }
@@ -165,8 +195,8 @@ function Pie({ x, y, holdBy, onChosen }: { x: number; y: number; holdBy?: number
     const onMove = (e: PointerEvent) => {
       if (e.pointerId === holdBy) return;
       const w = e.buttons ? track(e) : null;
-      const sec = sectorAt(e.clientX, e.clientY);
-      setHot(typeof sec === "number" ? sec : sec === "outside" ? (w?.passed ?? null) : null);
+      const sec = (w && !w.down ? swipeAt : sectorAt)(e.clientX, e.clientY);
+      setHot(typeof sec === "number" ? sec : sec === null ? null : (w?.passed ?? null));
     };
     const onUp = (e: PointerEvent) => {
       // Fingret på knappen Snabbmeny sköts av knappen själv.
@@ -175,10 +205,10 @@ function Pie({ x, y, holdBy, onChosen }: { x: number; y: number; holdBy?: number
       swipes.current.delete(e.pointerId);
       // Trycket som öppnade menyn släpps utan att ha rört sig: menyn står kvar.
       if (!w.far && !w.down) return;
-      const sec = sectorAt(e.clientX, e.clientY);
-      if (sec === "outside") {
+      const sec = (w.down ? sectorAt : swipeAt)(e.clientX, e.clientY);
+      if (sec === "outside" || sec === "between") {
         if (w.passed !== null) choose(w.passed);
-        else close();
+        else if (sec === "outside") close();
       } else if (sec !== null) choose(sec);
       // I mitten (t.ex. när pennan lyfts efter det långa trycket): menyn står kvar.
     };

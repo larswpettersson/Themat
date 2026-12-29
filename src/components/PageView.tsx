@@ -22,8 +22,10 @@ import {
   RULER_UI,
   type Ruler,
 } from "../ruler";
+import { beforeHold, dragHandle, findShape, frameCorners, handlesOf, HOLD_MS, shapePoints, type Handle } from "../shapes";
 import { RulerView } from "./RulerView";
 import { confirmDialog } from "../platform";
+import { LONG_PRESS_MS, LONG_PRESS_SLOP } from "../longPress";
 import { anchorAt, dragZoom, pagesEl, animateZoom, zoomAnchored, type Anchor } from "../zoom";
 import { CARET_H, inSelection, insideChosen, objectAt, strokeAt } from "../selection";
 import {
@@ -42,6 +44,7 @@ import {
   type HintEl,
   type ImageEl,
   type Pt,
+  type Shape,
   type StrokeEl,
 } from "../types";
 
@@ -333,19 +336,76 @@ function ImageHandles({
   });
 }
 
+const HANDLE_NAMES: Record<Handle, string> = {
+  start: "Dra för att ändra linjens längd och riktning",
+  end: "Dra för att ändra linjens längd och riktning",
+  rotate: "Dra för att vrida",
+  nw: "Dra för att ändra storlek",
+  ne: "Dra för att ändra storlek",
+  sw: "Dra för att ändra storlek",
+  se: "Dra för att ändra storlek",
+  n: "Dra för att ändra höjden",
+  s: "Dra för att ändra höjden",
+  w: "Dra för att ändra bredden",
+  e: "Dra för att ändra bredden",
+};
+
+/** Handtagen på en rättad figur, när den är ensam vald. */
+function ShapeHandles({ index, id, shape, toPage }: { index: number; id: string; shape: Shape; toPage: (e: React.PointerEvent) => [number, number] }) {
+  /** Allt räknas från läget när man började dra, så att inget glider iväg. */
+  const drag = useRef<{ pointer: number; handle: Handle; from: [number, number]; orig: Shape; moved: boolean } | null>(null);
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (d?.pointer !== e.pointerId) return;
+    const [x, y] = toPage(e);
+    const to: [number, number] = [Math.max(0, Math.min(x, PAGE_W)), Math.max(0, Math.min(y, PAGE_H))];
+    const s = useStore.getState();
+    if (!d.moved) {
+      if (Math.hypot(to[0] - d.from[0], to[1] - d.from[1]) < 2) return;
+      d.moved = true;
+      s.checkpoint();
+    }
+    s.setShape(index, id, dragHandle(d.orig, d.handle, d.from, to));
+  };
+  const end = (e: React.PointerEvent) => {
+    if (drag.current?.pointer === e.pointerId) drag.current = null;
+  };
+  return handlesOf(shape).map(({ id: h, at: [x, y] }) => (
+    <div
+      key={h}
+      className={`image-handle shape-handle ${h} no-print`}
+      data-testid={`shape-handle-${h}`}
+      title={HANDLE_NAMES[h]}
+      style={{ left: `${(x / PAGE_W) * 100}%`, top: `${(y / PAGE_H) * 100}%` }}
+      onContextMenu={(e) => e.preventDefault()}
+      onPointerDown={(e) => {
+        if (drag.current || (e.pointerType === "mouse" && e.button !== 0)) return;
+        e.stopPropagation();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { pointer: e.pointerId, handle: h, from: toPage(e), orig: shape, moved: false };
+      }}
+      onPointerMove={move}
+      onPointerUp={end}
+      onPointerCancel={end}
+    />
+  ));
+}
+
 /** Pågående penndrag: egen komponent så att bara den ritas om under ritandet. */
 function LiveStroke({
   points,
   color,
   size,
   pressure,
+  done = false,
 }: {
   points: Pt[];
   color: string;
   size: number;
   pressure: boolean;
+  done?: boolean;
 }) {
-  return <path d={strokePath(points, size, pressure, false)} fill={color} />;
+  return <path d={strokePath(points, size, pressure, done)} fill={color} data-testid={done ? "live-shape" : undefined} />;
 }
 
 /** Markören där text ska infogas. */
@@ -408,12 +468,8 @@ function rulerHit(r: Ruler, lx: number, ly: number, isPen: boolean): RulerDrag |
 
 const KNOB_BASE = (Math.atan2(RULER_UI.knob.y, RULER_UI.knob.x) * 180) / Math.PI;
 
-/** Långt tryck (penna eller finger) öppnar snabbmenyn. iPad skickar inget
- * contextmenu-event vid långt tryck, så appen mäter själv. */
-const LONG_PRESS_MS = 175;
 /** Delar av sidan som tas emot med klick, så beröring där lämnas åt webbläsaren. */
 const TAPPABLE = ".ruler-close, .hint.interactive, .image-delete";
-const LONG_PRESS_SLOP = 8;
 /** Dubbeltryck med fingret: andra trycket inom så här lång tid och nära det första. */
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_SLOP = 30;
@@ -434,6 +490,11 @@ function trackPen(e: React.PointerEvent, down: boolean) {
   penAt = performance.now();
 }
 const isPalm = (pointer: string) => pointer === "touch" && (penDown || performance.now() - penAt < PALM_MS);
+
+/** Pennan darrar när den hålls still. Så här långt får den röra sig, i skärmpixlar. */
+const HOLD_SLOP = 5;
+/** Ritar man vidare så här långt från en rättad figur var det bara en paus: då är strecket kvar som det ritas. */
+const HOLD_LEAVE = 24;
 
 /** Minsta storlek på en inringning, i sidpixlar. */
 const MIN_LASSO = 20;
@@ -472,7 +533,9 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   /** En pratbubbla som flyttas med fingret (eller musen i Markera). */
   const hintDrag = useRef<{ pointer: number; id: string; x: number; y: number; box: Box; moved: boolean } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const [live, setLive] = useState<{ points: Pt[]; pressure: boolean } | null>(null);
+  const [live, setLive] = useState<{ points: Pt[]; pressure: boolean; done?: boolean } | null>(null);
+  /** Platsen där pennan hålls still, tidtagningen för den, och figuren när strecket har rättats. */
+  const hold = useRef<{ x: number; y: number; n: number; at: number; timer: number; shape: Shape | null } | null>(null);
   const activePointer = useRef<number | null>(null);
   const livePoints = useRef<Pt[]>([]);
   /** Händelsernas tid (event.timeStamp) för varje punkt i livePoints. */
@@ -496,6 +559,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   useEffect(
     () => () => {
       cancelAnimationFrame(raf.current);
+      if (hold.current) clearTimeout(hold.current.timer);
       if (longPress.current) clearTimeout(longPress.current.timer);
     },
     [],
@@ -544,6 +608,38 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     };
   }, [tool]);
 
+  /** Pennan har rört sig till (x, y) på skärmen. Hålls den still där en stund rättas figuren. true = den är rättad. */
+  const holdAt = (x: number, y: number, at: number): boolean => {
+    const h = hold.current;
+    if (h && Math.hypot(x - h.x, y - h.y) <= (h.shape ? HOLD_LEAVE : HOLD_SLOP)) return !!h.shape;
+    if (h) clearTimeout(h.timer);
+    const n = livePoints.current.length;
+    hold.current = {
+      x,
+      y,
+      n,
+      at,
+      shape: null,
+      timer: window.setTimeout(() => {
+        const shape = findShape(beforeHold(livePoints.current, n));
+        if (!shape || !hold.current) return;
+        hold.current.shape = shape;
+        cancelAnimationFrame(raf.current);
+        raf.current = 0;
+        setLive({ points: shapePoints(shape), pressure: true, done: true });
+      }, HOLD_MS),
+    };
+    return false;
+  };
+
+  /** Sluta mäta, och ge tillbaka figuren om strecket rättades, och när pennan började hållas still. */
+  const endHold = (): { shape: Shape; at: number } | null => {
+    if (hold.current) clearTimeout(hold.current.timer);
+    const h = hold.current;
+    hold.current = null;
+    return h?.shape ? { shape: h.shape, at: h.at } : null;
+  };
+
   /** Avbryt det som pågår (drag, lasso, flytt) utan att spara något. */
   const abortGesture = () => {
     activePointer.current = null;
@@ -557,6 +653,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     hintDrag.current = null;
     placeDown.current = null;
     edgeLine.current = null;
+    endHold();
     cancelAnimationFrame(raf.current);
     raf.current = 0;
     setLive(null);
@@ -730,6 +827,13 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
 
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     trackPen(e, true);
+    // En hand som landar medan pennan skriver gör ingenting: strecket får inte kapas.
+    if (e.pointerType === "touch" && penDown) return;
+    if (e.pointerType === "pen") {
+      // Handen låg redan där när pennan kom.
+      cancelLongPress();
+      fingerScroll.current = null;
+    }
     const s = useStore.getState();
     if (placing) return placeStart(e);
     if (rulerDown(e)) return;
@@ -820,6 +924,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   };
 
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    // Lyftet kan ha gått förlorat, om sidan byttes under pennan.
+    if (e.pointerType === "pen" && !e.buttons) penDown = false;
     const lp = longPress.current;
     if (lp && lp.id === e.pointerId && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > LONG_PRESS_SLOP) cancelLongPress();
     if (placeMove(e)) return;
@@ -886,8 +992,9 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         livePoints.current.push([x, y, livePressure.current ? ev.pressure : 0.5]);
         liveTimes.current.push(ev.timeStamp);
       }
+      const straight = holdAt(e.clientX, e.clientY, e.timeStamp);
       // Rita om högst en gång per bildruta.
-      if (!raf.current) {
+      if (!raf.current && !straight) {
         raf.current = requestAnimationFrame(() => {
           raf.current = 0;
           setLive({ points: livePoints.current.slice(), pressure: livePressure.current });
@@ -962,6 +1069,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     activePointer.current = null;
     if (e.type === "pointerup") startErasing();
     eraseFrom.current = null;
+    const straight = endHold();
     const edge = edgeLine.current;
     edgeLine.current = null;
     if (tool === "pen" && edge) {
@@ -974,6 +1082,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
           ? { t0: Math.round(performance.timeOrigin + ts[0]), times: ts.map((t) => Math.max(0, Math.round(t - ts[0]))) }
           : undefined;
       const id = useStore.getState().addStroke(index, pts, livePressure.current, time);
+      // Det handritade läggs in först, så att Ångra ger tillbaka det.
+      if (id && straight) useStore.getState().straighten(index, id, straight.shape, straight.at - ts[0]);
       const xs = pts.map((p) => p[0]);
       const ys = pts.map((p) => p[1]);
       const small = Math.max(...xs) - Math.min(...xs) < 10 && Math.max(...ys) - Math.min(...ys) < 10;
@@ -1012,6 +1122,12 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     e.preventDefault();
     // Långt tryck med fingret på linjalen ska inte öppna menyn.
     if (rulerDrag.current) return;
+    // Handens långa tryck medan pennan skriver (Chromebook), eller ett streck som redan är på väg.
+    const xs = livePoints.current.map((p) => p[0]);
+    const ys = livePoints.current.map((p) => p[1]);
+    const drawn = Math.max(...xs) - Math.min(...xs) > 10 || Math.max(...ys) - Math.min(...ys) > 10;
+    const hand = penDown && (e.nativeEvent as PointerEvent).pointerType === "touch";
+    if (hand || (activePointer.current !== null && tool === "pen" && drawn)) return;
     // På Chromebook kommer menyn ibland först när pennan lyfts: då har trycket
     // redan blivit en prick. Ta bort den.
     const dot = lastDot.current;
@@ -1034,6 +1150,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       : tool === "lassoSelect" && selection
         ? elements.filter((e) => selection.ids.includes(e.id))
         : [];
+  // En rättad figur som är ensam vald går att ändra. Vanlig skrift får aldrig handtag.
+  const only = tool === "lassoSelect" && chosen.length === 1 && chosen[0].type === "stroke" ? chosen[0] : null;
   const sizing = chosen.some((e) => e.type === "image") ? scalableBox(chosen) : null;
 
   return (
@@ -1077,7 +1195,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         {hints.map((h) => (
           <HintView key={h.id} hint={h} dimAll={hintsDimmed} loose={isLoose(h, elements)} interactive={tool === "select" && !placing} />
         ))}
-        {selAreas.length > 0 && (
+        {/* En rättad figur visar handtagen i stället för linjen runt om. */}
+        {selAreas.length > 0 && !only?.shape && (
           <g className="no-print" data-testid="selection">
             {selAreas.map((a, i) => (
               <path
@@ -1093,6 +1212,17 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
             ))}
           </g>
         )}
+        {only?.shape?.kind === "ellipse" && (
+          <polygon
+            className="no-print"
+            points={frameCorners(only.shape).map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" ")}
+            fill="none"
+            stroke="#2563eb"
+            strokeOpacity={0.5}
+            strokeDasharray="2 4"
+            pointerEvents="none"
+          />
+        )}
         {selection?.point && !showing && <Caret at={selection.point} color="#2563eb" />}
         {pendingLasso?.point ? (
           <Caret at={pendingLasso.point} color={LASSO_COLOR} />
@@ -1103,11 +1233,12 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
           <LassoPath points={liveLasso} closed={false} color="#2563eb" />
         )}
         {ruler && <RulerView ruler={ruler} />}
-        {live && <LiveStroke points={live.points} color={penColor} size={penSize} pressure={live.pressure} />}
+        {live && <LiveStroke points={live.points} color={penColor} size={penSize} pressure={live.pressure} done={live.done} />}
       </svg>
       {sizing && !placing && (
         <ImageHandles index={index} els={chosen} box={sizing} areas={tool === "lassoSelect" ? (selection?.areas ?? null) : null} toPage={toPage} />
       )}
+      {only?.shape && !placing && <ShapeHandles index={index} id={only.id} shape={only.shape} toPage={toPage} />}
       {hints.map((hint) => {
         const b = bubbleBox(hint.box);
         return (

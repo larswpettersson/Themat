@@ -62,7 +62,7 @@ export const TOOLS = {
     tip: "Håll fingret här: snabbmenyn där pennan är",
     help: "Håll fingret på knappen, så syns snabbmenyn där pennan är eller senast var. Välj med pennan; släpper du fingret försvinner menyn. Ett kort tryck låter menyn stå kvar.",
   },
-  pen: { label: "Penna", icon: Pen, tip: "Penna", help: "Skriv och rita med vald färg och tjocklek." },
+  pen: { label: "Penna", icon: Pen, tip: "Penna", help: "Skriv och rita med vald färg och tjocklek. Håll pennan still en stund innan du lyfter, så blir en linje, fyrkant eller ring rak och jämn." },
   color: {
     label: "Färg",
     icon: Palette,
@@ -195,10 +195,11 @@ export const MORE = {
 
 export const GESTURES: { what: string; how: string }[] = [
   { what: "Zooma", how: "Ring in med lassot och välj Zooma. Eller tryck två gånger med fingret, håll kvar och dra nedåt (in) eller uppåt (ut). Ctrl + hjul fungerar också. Zoom 100 % finns i snabbmenyn och verktygsraden." },
-  { what: "Snabbmeny", how: "Håll fingret på knappen längst till vänster i verktygsraden: menyn syns där pennan är, och försvinner när du släpper. Långt tryck med pennan, ett finger som hålls still på sidan eller högerklick ger en meny som står kvar. Svep åt ett håll för att välja direkt; det du valde visas en kort stund. Pennorna ligger upptill, Ångra till vänster, Gör om till höger, Sudd nedåt, Lasso snett nedåt vänster och Zoom 100 % snett nedåt höger." },
+  { what: "Snabbmeny", how: "Håll fingret på knappen längst till vänster i verktygsraden: menyn syns där pennan är, och försvinner när du släpper. Långt tryck med pennan, ett finger som hålls still på eller bredvid papperet, eller högerklick, ger en meny som står kvar. Svep åt ett håll för att välja direkt; det du valde visas en kort stund. Pennorna ligger upptill, Ångra till vänster, Gör om till höger, Sudd nedåt, Lasso snett nedåt vänster och Zoom 100 % snett nedåt höger." },
   { what: "Flytta ett tips", how: "Dra pratbubblan med fingret, eller med musen i Markera. En linje visar vad tipset handlar om, och följer med om du flyttar det." },
   { what: "Ta bort ett tips", how: "Tryck på krysset i bubblans hörn. Du kan också sudda över texten, eller trycka på bubblan med lassot och välja Radera. Ångra tar tillbaka tipset." },
   { what: "Ändra storlek på en bild", how: "Välj lassot, tryck på bilden med pennan eller fingret och dra i ett hörn. Ska skriften på bilden skalas med ringar du in den först och trycker sedan på bilden. Dra mitt på för att flytta." },
+  { what: "Raka figurer", how: "Rita ett streck, en fyrkant eller en ring och håll kvar pennan en halv sekund innan du lyfter. Ångra ger tillbaka det du ritade. Tryck på figuren med lassot för att ändra den: dra i linjens ändar, i hörnen eller i sidorna. Det vita handtaget vrider." },
   { what: "Linjalen", how: "Flytta med ett finger, vrid med två. Med musen: hjulet vrider." },
   { what: "Scrolla", how: "När du har skrivit med pennan scrollar fingret sidan. Pennan skriver alltid." },
 ];
