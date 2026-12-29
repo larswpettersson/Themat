@@ -460,23 +460,128 @@ test("K-PIE-07: ett stilla finger öppnar snabbmenyn med suddet valt, utan att s
   await expect(strokes).toHaveCount(0);
 });
 
-test("K-PIE-08: det valda visas kort efter svajpen, och man kan skriva direkt", async ({ page }) => {
+test("K-PIE-08: det valda visas vid kanten, så att Ångra går att svajpa två gånger i rad", async ({ page }) => {
+  await draw(page, [100, 100], [300, 140]);
+  await draw(page, [100, 200], [300, 240]);
+  await draw(page, [100, 300], [300, 340]);
+  const strokes = page.locator('path[data-author="student"]');
+  await expect(strokes).toHaveCount(3);
   const box = await boxOf(page.getByTestId("page").first());
-  const [cx, cy] = [box.x + 400, box.y + 400];
+  const menu = page.getByRole("menu", { name: "Snabbmeny" });
   const done = page.getByTestId("pie-done");
-  await page.mouse.move(cx, cy);
-  await page.mouse.down({ button: "right" });
-  await expect(page.getByRole("menu", { name: "Snabbmeny" })).toBeVisible();
-  await page.mouse.move(cx, cy - 300);
-  await page.mouse.up({ button: "right" });
+  const flick = async (x: number, y: number, dx: number, dy: number) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button: "right" });
+    await expect(menu).toBeVisible();
+    await page.mouse.move(x + dx, y + dy);
+    await page.mouse.up({ button: "right" });
+  };
+  for (const y of [box.y + 420, box.y + 60]) {
+    const x = box.x + 400;
+    await flick(x, y, -200, 0);
+    await expect(done).toHaveText("Ångra");
+    const d = await boxOf(done);
+    expect(d.y > y + 60 || d.y + d.height < y - 60, "kvittot ligger inte där man tryckte").toBe(true);
+    if (y > box.y + 100) {
+      // Direkt igen på samma ställe, medan kvittot syns.
+      await flick(x, y, -200, 0);
+      await expect(strokes).toHaveCount(1);
+    }
+  }
+  await expect(strokes).toHaveCount(0);
+  // Man kan skriva rakt genom kvittot.
+  await flick(box.x + 400, box.y + 420, 0, -300);
   await expect(done).toHaveText("Penna Svart");
-  // Rakt över kvittot.
-  await page.mouse.move(cx - 60, cy);
-  await page.mouse.down();
-  await page.mouse.move(cx + 60, cy, { steps: 6 });
-  await page.mouse.up();
-  await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
+  const d = await boxOf(done);
+  await page.mouse.move(d.x + 5, d.y + d.height / 2);
+  expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".pie-done"), [d.x + 9, d.y + d.height / 2])).toBe(false);
   await expect(done).toHaveCount(0);
+});
+
+test("K-PIE-09: snabbmenyn öppnas även på den grå ytan bredvid papperet", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await draw(page, [100, 100], [300, 140]);
+  const strokes = page.locator('path[data-author="student"]');
+  const box = await boxOf(page.getByTestId("page").first());
+  const [x, y] = [box.x + box.width + 100, 420];
+  const menu = page.getByRole("menu", { name: "Snabbmeny" });
+
+  await page.mouse.click(x, y, { button: "right" });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+
+  // iPad skickar inget contextmenu: bara appens egen mätning.
+  await page.evaluate(() => window.addEventListener("contextmenu", (e) => e.stopImmediatePropagation(), true));
+  const touch = await fingers(page);
+  // Håll stilla och lyft: menyn står kvar.
+  await touch("touchStart", x, y);
+  await expect(menu).toBeVisible();
+  await touch("touchEnd");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Håll stilla och svajp åt vänster i samma gest: Ångra.
+  await touch("touchStart", x, y);
+  await expect(menu).toBeVisible();
+  for (const dx of [20, 60, 100]) await touch("touchMove", x - dx, y);
+  await touch("touchEnd");
+  await expect(menu).toHaveCount(0);
+  await expect(strokes).toHaveCount(0);
+
+  // En snabb scrollning öppnar inget.
+  await touch("touchStart", x, y);
+  for (const dy of [20, 60, 100]) await touch("touchMove", x, y - dy);
+  await page.waitForTimeout(300);
+  await expect(menu).toHaveCount(0);
+  await touch("touchEnd");
+
+  // Handen vilar bredvid papperet medan pennan skriver.
+  const cdp = await page.context().newCDPSession(page);
+  const pen = (type: "mousePressed" | "mouseMoved" | "mouseReleased", px: number) =>
+    cdp.send("Input.dispatchMouseEvent", { type, x: px, y: 300, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, pointerType: "pen", force: 0.5 });
+  await pen("mousePressed", box.x + 200);
+  await pen("mouseMoved", box.x + 260);
+  await touch("touchStart", x, y);
+  await page.waitForTimeout(300);
+  await expect(menu).toHaveCount(0);
+  await touch("touchEnd");
+  await pen("mouseReleased", box.x + 260);
+  await expect(strokes).toHaveCount(1);
+});
+
+test("K-PIE-10: nära skärmens kant väljer en liten rörelse ingenting, men en svajp till ett val fungerar", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await draw(page, [100, 100], [300, 140]);
+  const strokes = page.locator('path[data-author="student"]');
+  const menu = page.getByRole("menu", { name: "Snabbmeny" });
+  const press = async (x: number, y: number, ...to: [number, number][]) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button: "right" });
+    await expect(menu).toBeVisible();
+    for (const [dx, dy] of to) await page.mouse.move(x + dx, y + dy, { steps: 4 });
+    await page.mouse.up({ button: "right" });
+  };
+  for (const [x, dx] of [[20, 10], [20, -10], [1280, -10], [1280, 10]]) {
+    await press(x, 400, [dx, 4]);
+    await expect(menu).toBeVisible();
+    await expect(strokes).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+  }
+  // Bort från Ångra och tillbaka till det.
+  await press(20, 400, [80, 0], [8, 0], [80, 0], [8, 0]);
+  await expect(strokes).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await press(1280, 400, [-200, 0]);
+  await expect(menu).toHaveCount(0);
+  await expect(strokes).toHaveCount(0);
+  // Den grå ytan på en iPad på bredden: en blind svajp åt vänster, höger och nedåt väljer rätt.
+  await press(96, 400, [130, 0]);
+  await expect(strokes).toHaveCount(1);
+  await press(96, 400, [-80, 0]);
+  await expect(strokes).toHaveCount(0);
+  await press(96, 400, [0, 140]);
+  await expect(page.getByRole("button", { name: "Sudd", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 /** Ring in med lassot (musen), i sidpixlar. */
@@ -957,6 +1062,8 @@ test("K-LASSO-11: en kopia som görs i ett pausat explanogram hamnar där man pa
   await page.getByRole("button", { name: "Spela upp" }).click();
   const player = page.getByRole("region", { name: "Spela upp" });
   const time = player.getByRole("slider", { name: "Tidslinje" });
+  // Pausa först: står tiden redan på 20 blir dragningen ingen ändring.
+  await player.getByRole("button", { name: "Pausa" }).click();
   await time.fill("20");
   await expect(page.locator("path.unplayed")).toHaveCount(2);
   await page.getByRole("button", { name: "Lasso", exact: true }).click();
