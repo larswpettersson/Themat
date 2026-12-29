@@ -57,7 +57,7 @@ Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DE
 | Helskärm (under Mer) | Helskärm av/på. Behövs i surfplattläge, där tangentbordet är avstängt. Med tangentbord: tangenten med en ruta med hörn (ovanför 5) eller F11. |
 | Rotera (under Mer) | Vrider skärmen om enheten tillåter det, annars visas kortkommandot **Ctrl + Shift + ⟳** (uppdatera-tangenten). |
 
-Allt sparas automatiskt i webbläsaren (IndexedDB). Du kan ha flera block. *Radera block* under Mer raderar blocket, och × i sidans hörn raderar sidan (det går att ångra). Penndragen är lika tunna som handledarens text. På stående skärm får verktygsraden radbryta.
+Allt sparas automatiskt i webbläsaren (IndexedDB). Du kan ha flera block. *Radera block* under Mer raderar blocket, och × i sidans hörn raderar sidan (det går att ångra). Penndragen är lika tunna som handledarens text. Verktygsraden är alltid en rad: på iPad krymper den, och på telefon scrollar den i sidled.
 
 ### Mapp för blocken
 
@@ -168,7 +168,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-PIE-04 | Snabbmenyn har exakt 8 val på fasta väderstreck (designprincip 6) | e2e |
 | K-EDIT-03 | Avbryter systemet ett penndrag (pointercancel) finns det som hann skrivas kvar, och nästa drag fungerar direkt | e2e |
 | K-HINT-05 | Sudda över ett tips tar bort det (Ångra tar tillbaka), ett tryck med lassot + Radera tar bort tips | e2e |
-| K-TOOLBAR-02 | När raden radbryter ligger menyerna (Mer, Färg, Tjocklek) helt inne på skärmen | e2e |
+| K-TOOLBAR-02 | På smal skärm ligger menyerna (Mer, Färg, Tjocklek) helt inne på skärmen | e2e |
 | K-PIE-05 | Fingret på knappen Snabbmeny visar menyn där pennan senast var; pennan väljer; släpps fingret försvinner menyn; ett kort tryck låter den stå kvar | e2e |
 | K-PIE-06 | En svajp som passerar ett val och släpps utanför menyn väljer det; ett tryck utanför stänger | e2e |
 | K-PIE-07 | Ett stilla finger öppnar snabbmenyn även med suddet, utan att något suddas | e2e |
@@ -177,6 +177,8 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-PIE-09 | Snabbmenyn öppnas även på den grå ytan: högerklick, ett stilla finger och en svajp i samma gest. Scrollning och en hand som vilar där medan man skriver öppnar den inte | e2e |
 | K-PIE-03 | På iPad öppnar ett stilla finger snabbmenyn; en penna som står still mitt i skrivandet gör det inte | e2e |
 | K-TOUCH-01 | Sidan tar själv emot beröring så att iOS gester (Scribble, långt tryck) inte tappar snabba streck; knappar i sidan och Bläddra fungerar | e2e |
+| K-TOOLBAR-03 | Verktygsraden är en rad på alla bredder och täcker inte felmeddelanden, allt ryms på iPad, och på telefon syns alltid Mer (webbappen och artefakten) | e2e |
+| K-TOOLBAR-04 | Menyn i raden vid lassot ligger inne på skärmen även längst ned | e2e |
 | K-TOOLBAR-01 | Verktygsraden ryms på en rad i 1366×768, samma knappar syns med alla verktyg och inget flyttas när en meny fälls ut (alla fyra versionerna) | e2e |
 | K-PEN-01 | Färg och tjocklek har egna knappar som visar valet och inte byter verktyg; snabbmenyns färger väljer pennan | e2e |
 | K-ZOOM-02 | Dubbeltryck med fingret zoomar mjukt till 200 % runt platsen, som står still under fingret | e2e |
