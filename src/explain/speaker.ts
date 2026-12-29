@@ -27,7 +27,7 @@ let sound: ReturnType<typeof soundFor> = null;
 
 export function chooseSound(explain: Explain | undefined, texts: string[]): void {
   sound = soundFor(explain, texts);
-  usePlayer.setState({ sound: sound?.voice ?? null });
+  usePlayer.setState({ sound: sound && { voice: sound.voice, ai: sound.ai } });
 }
 
 export const canRead = (): boolean => sound !== null || canNarrate();

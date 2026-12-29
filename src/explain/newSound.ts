@@ -5,7 +5,8 @@
 export interface NewSound {
   blockId: string;
   pageId: string;
-  audio: string;
+  /** undefined = ljudet är borttaget. */
+  audio: string | undefined;
 }
 
 const NAME = "themat-ljud";

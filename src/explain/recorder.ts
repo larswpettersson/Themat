@@ -107,7 +107,7 @@ export const useRecorder = create<RecorderState>()((set, get) => {
     if (s.stopping?.listen && after) {
       const tl = schedule(after, resolve(after), activePhrases(after));
       usePlayer.setState({ tl });
-      if (usePlayer.getState().voice) speakInClick(tl, 0);
+      if (usePlayer.getState().voice) speakInClick(tl, 0, after.explain);
       usePlayer.getState().play(0);
     } else {
       usePlayer.getState().edit();

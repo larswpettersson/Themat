@@ -31,7 +31,7 @@ interface PlayerState {
   /** Rösten kom inte igång. */
   voiceFailed: boolean;
   /** Rösten i det sparade ljudet som spelas. null = en röst läser. */
-  sound: string | null;
+  sound: { voice: string; ai: boolean } | null;
   /** Räknas upp när samma fras ska läsas en gång till. */
   attempt: number;
   open(page: number): void;

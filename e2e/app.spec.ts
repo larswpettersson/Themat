@@ -3023,6 +3023,230 @@ test("K-LJUD-02: en vuxen skapar, lyssnar på och godkänner ljudet på en egen 
   expect(await deviceVoice(page)).toEqual([]);
 });
 
+test("K-LJUD-08: en vuxen läser in explanogrammet, gör om en mening och tar bort ljudet, och egen röst märks inte som AI", async ({ page, context }) => {
+  test.slow(); // Ljudet spelas in och spelas upp i verklig tid.
+  await context.grantPermissions(["microphone"]);
+  await spySound(page);
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().startsWith("http") && new URL(r.url()).hostname !== "localhost") sent.push(r.url());
+  });
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock(false));
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  // Listan över blocken sparas en stund efter att blocket öppnats.
+  await page.waitForTimeout(1000);
+  await menuItem(page, "Inställningar");
+  await page.getByRole("link", { name: "Skapa röst" }).click();
+  await page.getByLabel("Block i webbappen på den här enheten").selectOption({ label: "Block med ljud" });
+  const section = page.getByRole("region", { name: "Sida 1" });
+  await section.getByRole("radio", { name: "Min egen röst" }).check();
+  const rows = section.getByRole("listitem");
+  const rec = (i: number) => rows.nth(i).getByRole("button", { name: /^Spela in/ });
+  const read = async (i: number) => {
+    await rec(i).click();
+    await expect(rows.nth(i)).toContainText("Läs nu.");
+    // Knappen byter aldrig text, och bara en mening i taget läses in.
+    await expect(rec(i)).toHaveText("Spela in");
+    await expect(rec(i)).toHaveAttribute("aria-pressed", "true");
+    await expect(rec(1 - i)).toBeDisabled();
+    await page.waitForTimeout(1500);
+    await rec(i).click();
+    await expect(rows.nth(i)).toContainText("Inspelad,");
+  };
+  await read(0);
+  await expect(section).toContainText("1 av 2 meningar inspelade");
+  await expect(section.getByRole("button", { name: "Godkänn och spara" })).toHaveCount(0);
+  await read(1);
+  await read(0); // gör om
+  await rows.nth(0).getByRole("button", { name: /^Lyssna/ }).click();
+  await expect.poll(() => played(page).then((p) => p.length)).toBe(1);
+
+  // Avbryts inspelningen är den gamla kvar.
+  await rec(1).click();
+  await expect(rows.nth(1)).toContainText("Läs nu.");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    Object.defineProperty(document, "hidden", { configurable: true, value: false });
+  });
+  await expect(section.getByRole("alert")).toContainText("Inspelningen avbröts");
+  await expect(rows.nth(1)).toContainText("Inspelad,");
+
+  const sounds = () => storedKeys(page).then((k) => k.filter((x) => x.startsWith("ljud-")));
+  expect(await sounds()).toEqual([]);
+  await section.getByRole("button", { name: "Godkänn och spara" }).click();
+  await expect(section.getByRole("status")).toHaveText("Ljudet är godkänt och sparat.");
+  expect(await sounds()).toHaveLength(1);
+  // Det sparade ljudet hörs: låtsasmikrofonens pip finns i varje mening.
+  const peaks = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const open = indexedDB.open("keyval-store");
+      open.onsuccess = () => resolve(open.result);
+    });
+    const file = await new Promise<{ parts: { mp3: string }[] }>((resolve) => {
+      const get = db.transaction("keyval").objectStore("keyval").getAll(IDBKeyRange.bound("ljud-", "ljud-\uffff"));
+      get.onsuccess = () => resolve(get.result[0]);
+    });
+    db.close();
+    return Promise.all(
+      file.parts.map(async (p) => {
+        const audio = await new OfflineAudioContext(1, 1, 24_000).decodeAudioData(Uint8Array.from(atob(p.mp3), (c) => c.charCodeAt(0)).buffer);
+        return audio.getChannelData(0).reduce((m, s) => Math.max(m, Math.abs(s)), 0);
+      }),
+    );
+  });
+  expect(peaks).toHaveLength(2);
+  for (const peak of peaks) expect(peak).toBeGreaterThan(0.5);
+
+  await page.getByRole("link", { name: "Till Themat" }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  await expect(page.getByTestId("explain-subtitle")).toBeVisible();
+  await expect.poll(() => played(page).then((p) => p.length), { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect(page.getByTestId("explain-subtitle")).not.toContainText("AI-genererad");
+  expect(await deviceVoice(page)).toEqual([]);
+
+  // Ta bort ljudet: texten är kvar.
+  await page.goto("/rost.html");
+  page.on("dialog", (d) => void d.accept());
+  await page.getByLabel("Block i webbappen på den här enheten").selectOption({ label: "Block med ljud" });
+  await expect(section.getByRole("radio", { name: "Min egen röst" })).toBeChecked();
+  await section.getByRole("button", { name: "Ta bort ljudet" }).click();
+  await expect(section).toContainText("0 av 2 meningar inspelade");
+  await expect.poll(sounds).toEqual([]);
+  expect(sent).toEqual([]);
+});
+
+test("K-LJUD-08: en inspelning som ångras eller fastnar medan mikrofonen startar stänger mikrofonen", async ({ page, context }) => {
+  await context.grantPermissions(["microphone"]);
+  // Mikrofonen svarar först när testet säger till, och alla spår sparas.
+  await page.addInitScript(() => {
+    const w = window as unknown as { tracks: MediaStreamTrack[]; answer: () => void };
+    w.tracks = [];
+    const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (c) => {
+      await new Promise<void>((resolve) => (w.answer = resolve));
+      const stream = await get(c);
+      w.tracks.push(...stream.getTracks());
+      return stream;
+    };
+  });
+  const answer = () => page.evaluate(() => (window as unknown as { answer: () => void }).answer());
+  const tracks = () => page.evaluate(() => (window as unknown as { tracks: MediaStreamTrack[] }).tracks.map((t) => t.readyState));
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock());
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(1000);
+  await page.goto("/rost.html");
+  await page.getByLabel("Block i webbappen på den här enheten").selectOption({ label: "Block med ljud" });
+  const section = page.getByRole("region", { name: "Sida 1" });
+  await section.getByRole("radio", { name: "Min egen röst" }).check();
+  const rows = section.getByRole("listitem");
+  const rec = (i: number) => rows.nth(i).getByRole("button", { name: /^Spela in/ });
+
+  await rec(0).click();
+  await expect(rows.nth(0)).toContainText("Startar mikrofonen");
+  await rec(0).click();
+  await expect(rows.nth(0)).toContainText("Inte inspelad");
+  await answer();
+  await expect.poll(tracks).toEqual(["ended"]);
+  await expect(rows.nth(0)).toContainText("Inte inspelad");
+
+  // Webbläsaren säger aldrig att inspelningen har börjat.
+  await page.evaluate(() => (MediaRecorder.prototype.start = () => {}));
+  await rec(0).click();
+  await answer();
+  await expect(section.getByRole("alert")).toContainText("Mikrofonen gick inte att starta", { timeout: 8000 });
+  expect(await tracks()).toEqual(["ended", "ended"]);
+});
+
+test("K-LJUD-08: osparade inspelningar är kvar när det sparade ljudet med Kore tas bort", async ({ page, context }) => {
+  await context.grantPermissions(["microphone"]);
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock());
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(1000);
+  await page.goto("/rost.html");
+  page.on("dialog", (d) => void d.accept());
+  await page.getByLabel("Block i webbappen på den här enheten").selectOption({ label: "Block med ljud" });
+  const section = page.getByRole("region", { name: "Sida 1" });
+  await section.getByRole("radio", { name: "Min egen röst" }).check();
+  const row = section.getByRole("listitem").nth(0);
+  await row.getByRole("button", { name: /^Spela in/ }).click();
+  await expect(row).toContainText("Läs nu.");
+  await page.waitForTimeout(1500);
+  await row.getByRole("button", { name: /^Spela in/ }).click();
+  await expect(row).toContainText("Inspelad,");
+  await section.getByRole("button", { name: "Ta bort ljudet" }).click();
+  await expect(section.getByRole("button", { name: "Ta bort ljudet" })).toHaveCount(0);
+  await expect(row).toContainText("Inspelad,");
+  await section.getByRole("radio", { name: "Google Kore" }).check();
+  await expect(section.getByRole("button", { name: /^Lyssna/ })).toHaveCount(0);
+});
+
+/** Två sidor som delar ett ljud. */
+function twoPages() {
+  const nb = JSON.parse(soundBlockJson());
+  nb.pages.push({ ...nb.pages[0], id: "p2", elements: nb.pages[0].elements.map((e: object, i: number) => ({ ...e, id: `två-${i}` })), explain: { ...nb.pages[0].explain, steps: [{ ids: ["två-0"] }, { ids: ["två-1"] }], narration: nb.pages[0].explain.narration.map((n: object, i: number) => ({ ...n, ids: [`två-${i}`] })) } });
+  return { name: "delat.themat.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(nb)) };
+}
+
+test("K-LJUD-08: bara en mikrofon är öppen åt gången, även med flera sidor och efter en ångrad start", async ({ page, context }) => {
+  await context.grantPermissions(["microphone"]);
+  await page.addInitScript(() => {
+    const w = window as unknown as { most: number; slow: boolean };
+    w.most = 0;
+    w.slow = false;
+    const all: MediaStreamTrack[] = [];
+    const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (c) => {
+      const stream = await get(c);
+      all.push(...stream.getTracks());
+      w.most = Math.max(w.most, all.filter((t) => t.readyState === "live").length);
+      if (w.slow) await new Promise((r) => setTimeout(r, 500));
+      return stream;
+    };
+  });
+  await page.getByTestId("notebook-input").setInputFiles(twoPages());
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(1000);
+  await page.goto("/rost.html");
+  await page.getByLabel("Block i webbappen på den här enheten").selectOption({ label: "Block med ljud" });
+  const section = (n: number) => page.getByRole("region", { name: `Sida ${n}` });
+  const row = (n: number) => section(n).getByRole("listitem").nth(0);
+  const rec = (n: number) => row(n).getByRole("button", { name: /^Spela in/ });
+  for (const n of [1, 2]) await section(n).getByRole("radio", { name: "Min egen röst" }).check();
+  await rec(1).click();
+  await expect(row(1)).toContainText("Läs nu.");
+  await expect(rec(2)).toBeDisabled();
+  await rec(1).click();
+  await expect(rec(2)).toBeEnabled();
+
+  // Ångra medan mikrofonen startar, och börja direkt på den andra sidan.
+  await page.evaluate(() => ((window as unknown as { slow: boolean }).slow = true));
+  await rec(1).click();
+  await rec(1).click();
+  await rec(2).click();
+  await expect(row(2)).toContainText("Läs nu.");
+  expect(await page.evaluate(() => (window as unknown as { most: number }).most)).toBe(1);
+});
+
+test("K-LJUD-08: tas ljudet bort på en sida är det kvar på en annan sida som delar det", async ({ page }) => {
+  await page.getByTestId("notebook-input").setInputFiles(twoPages());
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(1000);
+  await page.goto("/rost.html");
+  page.on("dialog", (d) => void d.accept());
+  await page.getByLabel("Block i webbappen på den här enheten").selectOption({ label: "Block med ljud" });
+  const sounds = () => storedKeys(page).then((k) => k.filter((x) => x.startsWith("ljud-")));
+  const remove = (n: number) => page.getByRole("region", { name: `Sida ${n}` }).getByRole("button", { name: "Ta bort ljudet" });
+  await expect(remove(2)).toBeVisible();
+  await remove(1).click();
+  await expect(remove(1)).toHaveCount(0);
+  await expect(remove(2)).toBeVisible();
+  expect(await sounds()).toHaveLength(1);
+  await remove(2).click();
+  await expect.poll(sounds).toEqual([]);
+});
+
 test("K-LJUD-03: ljudet följer med blocket genom mappen till en annan enhet", async ({ page }) => {
   await page.addInitScript(() => {
     (window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker =
@@ -3079,16 +3303,18 @@ test("K-LJUD-05: ljud som godkänns medan blocket är öppet i en annan flik skr
   const section = tool.getByRole("region", { name: "Sida 1" });
   const [before] = (await storedKeys(page)).filter((k) => k.startsWith("ljud-"));
   await section.getByRole("button", { name: /^Gör om/ }).first().click();
+  await page.bringToFront(); // En flik som ligger bakom ritar långsamt.
   await draw(page, [100, 600], [300, 610]);
   await section.getByRole("button", { name: "Godkänn och spara" }).click();
   await expect(section.getByRole("status")).toHaveText("Ljudet är godkänt och sparat.");
+  await page.bringToFront();
   await draw(page, [100, 700], [300, 710]);
   await page.getByRole("button", { name: "Ångra", exact: true }).click();
   await page.waitForTimeout(1000);
   const sounds = (await storedKeys(page)).filter((k) => k.startsWith("ljud-"));
   expect(sounds).toHaveLength(1);
   expect(sounds[0]).not.toBe(before);
-  const saved = await page.evaluate(
+  const stored = () => page.evaluate(
     () =>
       new Promise<{ pages: { elements: unknown[]; explain: { audio: string } }[] }>((resolve) => {
         const open = indexedDB.open("keyval-store");
@@ -3098,49 +3324,62 @@ test("K-LJUD-05: ljud som godkänns medan blocket är öppet i en annan flik skr
         };
       }),
   );
+  const saved = await stored();
   expect(saved.pages[0].explain.audio).toBe(sounds[0]);
   expect(saved.pages[0].elements).toHaveLength(4);
+
+  // Tas ljudet bort i verktyget kommer det inte tillbaka när appen sparar.
+  tool.on("dialog", (d) => void d.accept());
+  await section.getByRole("button", { name: "Ta bort ljudet" }).click();
+  await expect(section.getByRole("button", { name: "Ta bort ljudet" })).toHaveCount(0);
+  await page.bringToFront();
+  await draw(page, [100, 400], [300, 410]);
+  await expect.poll(async () => (await stored()).pages[0].elements.length).toBe(5);
+  expect((await stored()).pages[0].explain.audio).toBeUndefined();
+  expect((await storedKeys(page)).filter((k) => k.startsWith("ljud-"))).toEqual([]);
 });
 
-test("K-LJUD-06: kommer man tillbaka till en vilande sida hämtas det nya ljudet, och det nyss ritade är kvar", async ({ page }) => {
-  await page.getByTestId("notebook-input").setInputFiles(soundBlock());
-  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
-  await page.waitForTimeout(1000);
-  // Ett nytt ljud sparas utan att appen får veta det.
-  await page.evaluate(
-    () =>
-      new Promise<void>((done) => {
-        const open = indexedDB.open("keyval-store");
-        open.onsuccess = () => {
-          const tx = open.result.transaction("keyval", "readwrite");
-          const all = tx.objectStore("keyval");
-          const r = all.get("nb:ljudblock");
-          r.onsuccess = () => {
-            r.result.pages[0].explain.audio = "ljud-nytt";
-            all.put(r.result, "nb:ljudblock");
+for (const audio of ["ljud-nytt", undefined])
+  test(`K-LJUD-06: kommer man tillbaka till en vilande sida ${audio ? "hämtas det nya ljudet" : "är det borttagna ljudet borta"}, och det nyss ritade är kvar`, async ({ page }) => {
+    await page.getByTestId("notebook-input").setInputFiles(soundBlock());
+    await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+    await page.waitForTimeout(1000);
+    // Ljudet byts eller tas bort utan att appen får veta det.
+    await page.evaluate(
+      (audio) =>
+        new Promise<void>((done) => {
+          const open = indexedDB.open("keyval-store");
+          open.onsuccess = () => {
+            const tx = open.result.transaction("keyval", "readwrite");
+            const all = tx.objectStore("keyval");
+            const r = all.get("nb:ljudblock");
+            r.onsuccess = () => {
+              r.result.pages[0].explain.audio = audio;
+              all.put(r.result, "nb:ljudblock");
+            };
+            tx.oncomplete = () => (open.result.close(), done());
           };
-          tx.oncomplete = () => (open.result.close(), done());
-        };
-      }),
-  );
-  await draw(page, [100, 500], [300, 510]);
-  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
-  await draw(page, [100, 600], [300, 610]);
-  await expect(page.locator('path[data-author="student"]')).toHaveCount(4);
-  await page.waitForTimeout(1000);
-  const saved = await page.evaluate(
-    () =>
-      new Promise<{ pages: { elements: unknown[]; explain: { audio: string } }[] }>((resolve) => {
-        const open = indexedDB.open("keyval-store");
-        open.onsuccess = () => {
-          const r = open.result.transaction("keyval").objectStore("keyval").get("nb:ljudblock");
-          r.onsuccess = () => (open.result.close(), resolve(r.result));
-        };
-      }),
-  );
-  expect(saved.pages[0].explain.audio).toBe("ljud-nytt");
-  expect(saved.pages[0].elements).toHaveLength(4);
-});
+        }),
+      audio,
+    );
+    await draw(page, [100, 500], [300, 510]);
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await draw(page, [100, 600], [300, 610]);
+    await expect(page.locator('path[data-author="student"]')).toHaveCount(4);
+    await page.waitForTimeout(1000);
+    const saved = await page.evaluate(
+      () =>
+        new Promise<{ pages: { elements: unknown[]; explain: { audio: string } }[] }>((resolve) => {
+          const open = indexedDB.open("keyval-store");
+          open.onsuccess = () => {
+            const r = open.result.transaction("keyval").objectStore("keyval").get("nb:ljudblock");
+            r.onsuccess = () => (open.result.close(), resolve(r.result));
+          };
+        }),
+    );
+    expect(saved.pages[0].explain.audio).toBe(audio);
+    expect(saved.pages[0].elements).toHaveLength(4);
+  });
 
 test("K-LJUD-07: går mappen inte att nå försvinner blocket ändå ur appen när det raderas", async ({ page }) => {
   await page.addInitScript(() => {
