@@ -1,4 +1,4 @@
-// Artefaktversionen av Google Drive: går via elevens egen Google Drive-koppling
+// Artefaktversionen av Google Drive: går via den vuxna handledarens egen Google Drive-koppling
 // i Claude (förmågan mcp), med elevens inloggning. Ingen klient-ID och ingen
 // inloggning från sidan behövs, och skolans spärr mot okända Google-appar
 // gäller inte på samma sätt (det är Claudes koppling som är godkänd, om skolan
