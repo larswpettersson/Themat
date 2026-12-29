@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { boundsOf } from "./geometry";
 import { decodeNotebook, encodeNotebook } from "./notebookFormat";
 import { scaleEl } from "./resize";
-import { asShape, dragHandle, findShape, handlesOf, moveStroke, shapePoints, type Frame } from "./shapes";
+import { asShape, beforeHold, dragHandle, findShape, handlesOf, moveStroke, shapePoints, type Frame } from "./shapes";
 import type { Pt, Shape, StrokeEl } from "./types";
 
 type P = [number, number];
@@ -52,6 +52,20 @@ describe("rättade figurer (K-FIG-01)", () => {
     const t = findShape(hand(turn(oval(140, 60), 40))) as Frame;
     expect(t.kind).toBe("ellipse");
     expect(Math.abs(t.angle - 40)).toBeLessThan(8);
+  });
+  it("darret medan pennan hålls still räknas inte, inte heller på korta linjer", () => {
+    for (const len of [40, 80, 120, 200, 300]) {
+      const line = hand(path([[100, 100], [100 + len, 100]]), 0.8);
+      const still = Array.from({ length: 60 }, (_, i): Pt => [100 + len + 4 * Math.sin(i * 1.7), 100 + 4 * Math.cos(i * 2.3), 0.5]);
+      expect(findShape([...line, ...still]), `${len} px`)[len < 200 ? "toBeNull" : "toBeDefined"]();
+      const shape = findShape(beforeHold([...line, ...still], line.length)) as Extract<Shape, { kind: "line" }>;
+      expect(shape, `${len} px`).toMatchObject({ kind: "line" });
+      expect(Math.abs(shape.x2 - 100 - len)).toBeLessThan(2);
+    }
+  });
+  it("en ring med glipa blir en cirkel, men inte ett C", () => {
+    expect(findShape(hand(oval(80, 80, 0.89)))).toMatchObject({ kind: "ellipse" });
+    expect(findShape(hand(oval(80, 80, 0.75)))).toBeNull();
   });
   it("skrift, klotter och andra former lämnas ifred", () => {
     const wave: P[] = Array.from({ length: 60 }, (_, i) => [100 + i * 4, 300 + 25 * Math.sin(i / 5)]);

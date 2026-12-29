@@ -21,6 +21,8 @@ const MIN_SIDE = 12;
 /** Så mycket får det ritade avvika från figuren, som andel av dess storlek. */
 const OFF_LINE = 0.05;
 const OFF_FRAME = 0.045;
+/** Så stor glipa får en ring eller fyrkant ha, som andel av dess storlek. */
+const GAP = 0.4;
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 const turn = (x: number, y: number, deg: number): XY => {
@@ -109,7 +111,7 @@ function findFrame(points: Pt[], length: number): Shape | null {
   const b = boundsOf(points);
   const size = Math.max(b.w, b.h);
   const [a, z] = [points[0], points[points.length - 1]];
-  if (size < MIN_LEN || Math.hypot(a[0] - z[0], a[1] - z[1]) > size / 4) return null;
+  if (size < MIN_LEN || Math.hypot(a[0] - z[0], a[1] - z[1]) > size * GAP) return null;
   const pts = evenly(points, true);
   let best: (Frame & { fit: number }) | null = null;
   for (let angle = 0; angle < 90; angle += 2) {
@@ -134,6 +136,15 @@ function findFrame(points: Pt[], length: number): Shape | null {
     if (kind === "ellipse") angle = 0;
   }
   return { kind, cx, cy, w, h, angle };
+}
+
+/**
+ * Det ritade utan darret medan pennan hölls still: de första n punkterna, och
+ * mitten av resten som slutpunkt.
+ */
+export function beforeHold(points: Pt[], n: number): Pt[] {
+  const rest = points.slice(n);
+  return rest.length ? [...points.slice(0, n), [mean(rest.map((p) => p[0])), mean(rest.map((p) => p[1])), rest[0][2]]] : points;
 }
 
 /** Figuren som det ritade liknar, eller null: då är strecket kvar som det är. */

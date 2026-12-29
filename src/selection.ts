@@ -24,6 +24,16 @@ export function selectionBounds(elements: El[], sel: Sel): Box | null {
   return boxes.length ? boxes.reduce(unionBox) : null;
 }
 
+/** Så mycket av det valda ska alltid gå att se och ta tag i. */
+const KEEP = 24;
+
+/** Flytten (dx, dy), men aldrig så långt att det valda hamnar helt utanför sidan. */
+export function keepOnPage(box: Box | null, dx: number, dy: number): [number, number] {
+  if (!box) return [dx, dy];
+  const along = (at: number, size: number, d: number, max: number) => Math.max(Math.min(0, KEEP - at - size), Math.min(d, Math.max(0, max - KEEP - at)));
+  return [along(box.x, box.w, dx, PAGE_W), along(box.y, box.h, dy, PAGE_H)];
+}
+
 /**
  * Var raden under markeringen ska ligga (skärmkoordinater): under rutan och
  * centrerad, men alltid inne i det synliga området. Får den inte plats under

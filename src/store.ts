@@ -7,10 +7,10 @@ import { composeText } from "./handwriting/compose";
 import { bubbleBox, clampHint } from "./hints/bubble";
 import { followTargets } from "./hints/link";
 import { scaleArea, scaleEl } from "./resize";
-import { asShape, HOLD_MS, moveStroke } from "./shapes";
+import { asShape, moveStroke } from "./shapes";
 import { placeHint } from "./hints/placement";
 import { studentRegions } from "./tutor/context";
-import { areaAround, areaOf, boxArea, CARET_H, placeCopy, frameOf, strokesIn, tidyArea, without } from "./selection";
+import { areaAround, areaOf, boxArea, CARET_H, placeCopy, frameOf, strokesIn, tidyArea, without, keepOnPage, selectionBounds } from "./selection";
 import { activePhrases, describe, retold, sentences } from "./explain/narration";
 import type { DescribeOptions } from "./explain/describePrompt";
 import { usePlayer } from "./explain/player";
@@ -230,8 +230,8 @@ interface State {
   /** Lägger till ett drag och returnerar dess id. */
   /** time: när draget började (ms sedan 1970) och tiden för varje punkt i ms sedan dess. */
   addStroke(pageIndex: number, points: Pt[], pressure: boolean, time?: { t0: number; times?: number[] }): string | null;
-  /** Byt strecket som just ritades mot en rättad figur. Ångra ger tillbaka det handritade. */
-  straighten(pageIndex: number, id: string, shape: Shape): void;
+  /** Byt strecket som just ritades mot en rättad figur. ms: hur länge det ritades, utan tiden då pennan hölls still. Ångra ger tillbaka det handritade. */
+  straighten(pageIndex: number, id: string, shape: Shape, ms: number): void;
   /** Ändra en figur (när man drar i ett handtag). */
   setShape(pageIndex: number, id: string, shape: Shape): void;
   /** Ta bort ett drag som just lades till, utan spår i ångra-historiken (t.ex. pricken från ett långt tryck). */
@@ -623,6 +623,7 @@ export const useStore = create<State>()((set, get) => ({
     const { notebook, selection } = get();
     if (!notebook || !selection || !selection.ids.length) return;
     const ids = new Set(selection.ids);
+    [dx, dy] = keepOnPage(selectionBounds(notebook.pages[selection.pageIndex].elements, { ids: selection.ids, areas: [] }), dx, dy);
     // En förklaringsruta som flyttas ensam får en linje till det den handlar om.
     const page = notebook.pages[selection.pageIndex];
     const alone = page.elements.every((e) => !ids.has(e.id) || e.type === "hint");
@@ -753,14 +754,13 @@ export const useStore = create<State>()((set, get) => ({
     return stroke.id;
   },
 
-  straighten(pageIndex, id, shape) {
+  straighten(pageIndex, id, shape, ms) {
     const { notebook } = get();
     if (!notebook) return;
     get().checkpoint();
     set({
       notebook: mapPage(notebook, pageIndex, (els) =>
-        // Tiden då pennan hölls still hör inte till figuren.
-        els.map((e) => (e.id === id && e.type === "stroke" ? asShape(e, shape, Math.max(200, (e.times?.at(-1) ?? 700) - HOLD_MS)) : e)),
+        els.map((e) => (e.id === id && e.type === "stroke" ? asShape(e, shape, Math.max(200, Math.round(ms))) : e)),
       ),
     });
   },
