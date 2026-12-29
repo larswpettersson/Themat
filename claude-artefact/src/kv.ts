@@ -1,4 +1,4 @@
-// Artefaktversionen: ersätter idb-keyval. All lagring sker i elevens Google
+// Artefaktversionen: ersätter idb-keyval. All lagring sker i den vuxna handledarens Google
 // Drive via Google Drive-kopplingen i Claude. Varje block är en fil,
 // "<namn>.themat.json", i mappen "Themat" under Min enhet (skapas vid behov).
 // Block som ligger någon annanstans i Drive syns också och flyttar in i mappen
