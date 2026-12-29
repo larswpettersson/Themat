@@ -419,6 +419,17 @@ button.icon {
 .page-slot.active .page {
   box-shadow: 0 0 0 2px rgb(15 118 110 / 0.35), 0 1px 3px rgb(0 0 0 / 0.15);
 }
+/* Det som dras syns ovanpå de andra sidorna, även utanför sin egen. */
+.page-wrap.carrying {
+  z-index: 5;
+}
+.page-wrap.carrying .page {
+  overflow: visible;
+}
+.page-slot.receiving .page,
+.add-page.receiving {
+  box-shadow: 0 0 0 4px var(--accent);
+}
 .page.tool-pen,
 .page.tool-lasso {
   cursor: crosshair;

@@ -26,7 +26,8 @@ import { beforeHold, dragHandle, findShape, frameCorners, handlesOf, HOLD_MS, re
 import { RulerView } from "./RulerView";
 import { confirmDialog } from "../platform";
 import { LONG_PRESS_MS, LONG_PRESS_SLOP } from "../longPress";
-import { anchorAt, dragZoom, pagesEl, animateZoom, zoomAnchored, type Anchor } from "../zoom";
+import { anchorAt, dragZoom, pageAtHeight, pagesEl, animateZoom, showBox, viewRect, zoomAnchored, type Anchor } from "../zoom";
+import { boundsOfIds } from "../carry";
 import { CARET_H, textSpot, inSelection, insideChosen, objectAt, strokeAt } from "../selection";
 import {
   GRID,
@@ -530,6 +531,12 @@ const isPalm = (pointer: string) => pointer === "touch" && (penDown || performan
 /** Ritar man vidare så här långt från en rättad figur var det bara en paus: då är strecket kvar som det ritas. */
 const HOLD_LEAVE = 24;
 
+/** Så nära skärmens kant scrollar sidan när man drar något dit, i skärmpixlar, och så fort som mest, i pixlar per sekund. */
+const SCROLL_ZONE = 56;
+const SCROLL_SPEED = 900;
+/** Mellanrummet mellan sidorna, i skärmpixlar (.pages i index.css). */
+const PAGE_GAP = 24;
+
 /** Minsta storlek på en inringning, i sidpixlar. */
 const MIN_LASSO = 20;
 
@@ -560,12 +567,15 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   // Delen man berättar om, även när hela sidan visas för att rita.
   const telling = usePlayer((s) => (s.page === index ? s.parts?.[s.part]?.ids : undefined));
   const moveDrag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  /** Det valda dras. from: platsen på sidan där man tog tag. x, y: pekaren på skärmen, och y0 där draget började. mid: mitten av det valda, i höjdled. */
+  const carry = useRef<{ from: [number, number]; x: number; y: number; y0: number; mid: number; raf: number } | null>(null);
+  const carrying = useStore((s) => s.carry?.pageIndex === index);
   /** Trycket som väljer var text ska infogas. */
   const placeDown = useRef<{ id: number; touch: boolean; x: number; y: number; x0: number; y0: number; moved: boolean } | null>(null);
   /** Suddet väntar tills fingret rör sig eller lyfts, så att ett långt tryck kan öppna snabbmenyn. */
   const eraseFrom = useRef<{ x: number; y: number; clientX: number; clientY: number } | null>(null);
   /** En pratbubbla som flyttas med fingret (eller musen i Markera). */
-  const hintDrag = useRef<{ pointer: number; id: string; x: number; y: number; box: Box; moved: boolean } | null>(null);
+  const hintDrag = useRef<{ pointer: number; id: string; x: number; y: number; box: Box; moved: boolean; carried?: boolean } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [live, setLive] = useState<{ points: Pt[]; pressure: boolean; done?: boolean } | null>(null);
   /** Var pennan nyss var (n: antal punkter dittills), tidtagningen, och figuren när strecket har rättats. */
@@ -595,6 +605,11 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       cancelAnimationFrame(raf.current);
       if (hold.current) clearTimeout(hold.current.timer);
       if (longPress.current) clearTimeout(longPress.current.timer);
+      if (carry.current) {
+        cancelAnimationFrame(carry.current.raf);
+        carry.current = null;
+        useStore.getState().cancelCarry();
+      }
     },
     [],
   );
@@ -677,6 +692,77 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     return h?.shape ? { shape: h.shape, at: h.trail[0].at } : null;
   };
 
+  /** Flytta det valda dit pekaren är, och se vilken sida det är på väg till. */
+  const carryOn = () => {
+    const c = carry.current;
+    const svg = svgRef.current;
+    if (!c || !svg) return;
+    const [x, y] = toPage({ clientX: c.x, clientY: c.y });
+    const [dx, dy] = [x - c.from[0], y - c.from[1]];
+    const r = svg.getBoundingClientRect();
+    // Pekaren bestämmer. Är den kvar på sidan räcker det att mer än hälften av det valda har lämnat den.
+    const under = pageAtHeight(c.y);
+    const to = under === index ? pageAtHeight(r.top + ((c.mid + dy) * r.height) / PAGE_H) : under;
+    useStore.getState().carryTo(dx, dy, to);
+  };
+
+  /** Nära skärmens över- och underkant scrollar det, även när pennan är still. */
+  const carryScroll = (last: number) => {
+    const c = carry.current;
+    if (!c) return;
+    c.raf = requestAnimationFrame((now) => {
+      // Esc kan ha avbrutit draget.
+      if (!useStore.getState().carry) return;
+      const v = viewRect();
+      const down = c.y > c.y0 ? c.y - (v.bottom - SCROLL_ZONE) : 0;
+      const up = c.y < c.y0 ? v.top + SCROLL_ZONE - c.y : 0;
+      const depth = Math.min(1, Math.max(down, up, 0) / SCROLL_ZONE);
+      if (depth > 0) {
+        const at = window.scrollY;
+        window.scrollBy(0, (Math.sign(down - up) * depth * SCROLL_SPEED * Math.min(50, now - last)) / 1000);
+        if (window.scrollY !== at) carryOn();
+      }
+      carryScroll(now);
+    });
+  };
+
+  const startCarry = (from: [number, number], e: React.PointerEvent) => {
+    const s = useStore.getState();
+    const box = boundsOfIds(elements, new Set(s.selection?.ids));
+    if (!box) return;
+    s.beginCarry();
+    carry.current = { from, x: e.clientX, y: e.clientY, y0: e.clientY, mid: box.y + box.h / 2, raf: 0 };
+    carryScroll(performance.now());
+  };
+
+  const moveCarry = (e: React.PointerEvent) => {
+    if (!carry.current) return;
+    carry.current.x = e.clientX;
+    carry.current.y = e.clientY;
+    carryOn();
+  };
+
+  /** Släpp det valda på sidan det är på väg till. */
+  const endCarry = () => {
+    if (!carry.current) return;
+    cancelAnimationFrame(carry.current.raf);
+    carry.current = null;
+    const s = useStore.getState();
+    // Esc kan ha avbrutit draget.
+    if (!s.carry) return;
+    const { to } = s.carry;
+    const pages = document.querySelectorAll("svg.page");
+    const r = pages[Math.min(to, pages.length - 1)].getBoundingClientRect();
+    s.dropCarry(toPage({ clientX: r.left, clientY: to < pages.length ? r.top : r.bottom + PAGE_GAP }));
+    if (to === index) return;
+    // Snäppte det in utanför skärmen scrollar det dit, när sidan har ritats.
+    requestAnimationFrame(() => {
+      const { notebook, selection: sel } = useStore.getState();
+      const box = sel?.pageIndex === to && boundsOfIds(notebook?.pages[to]?.elements ?? [], new Set(sel.ids));
+      if (box) showBox(to, box);
+    });
+  };
+
   /** Avbryt det som pågår (drag, lasso, flytt) utan att spara något. */
   const abortGesture = () => {
     activePointer.current = null;
@@ -686,6 +772,11 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     liveTimes.current = [];
     lassoPoints.current = [];
     moveDrag.current = null;
+    if (carry.current) {
+      cancelAnimationFrame(carry.current.raf);
+      carry.current = null;
+      useStore.getState().cancelCarry();
+    }
     eraseFrom.current = null;
     hintDrag.current = null;
     placeDown.current = null;
@@ -817,14 +908,14 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       d.moved = true;
       // Först nu: ett tryck utan rörelse ska fortfarande bli ett klick på tipset.
       svgRef.current!.setPointerCapture(e.pointerId);
-      useStore.getState().checkpoint();
-    }
-    if (tool === "lassoSelect" && selection?.ids.includes(d.id)) {
       // Det valda, med sin ram, följer med.
-      useStore.getState().moveSelection(x - d.x, y - d.y);
-      d.x = x;
-      d.y = y;
-    } else useStore.getState().moveHint(d.id, d.box.x + x - d.x, d.box.y + y - d.y);
+      if (tool === "lassoSelect" && selection?.ids.includes(d.id)) {
+        d.carried = true;
+        startCarry([d.x, d.y], e);
+      } else useStore.getState().checkpoint();
+    }
+    if (d.carried) moveCarry(e);
+    else useStore.getState().moveHint(d.id, d.box.x + x - d.x, d.box.y + y - d.y);
     return true;
   };
 
@@ -872,6 +963,13 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       fingerScroll.current = null;
     }
     const s = useStore.getState();
+    if (s.carry) {
+      // Ett andra finger medan något dras gör ingenting.
+      if (!e.isPrimary) return;
+      // En ny första pekare: den förra lyftes utan att det märktes. Det som drogs läggs tillbaka, så att blocket sparas igen.
+      abortGesture();
+      s.cancelCarry();
+    }
     if (placing) return placeStart(e);
     if (rulerDown(e)) return;
     if (tool === "pan") return;
@@ -996,10 +1094,10 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       const d = moveDrag.current;
       if (!d.moved) {
         if (Math.hypot(x - d.x, y - d.y) < 3) return;
-        useStore.getState().checkpoint();
+        d.moved = true;
+        startCarry([d.x, d.y], e);
       }
-      useStore.getState().moveSelection(x - d.x, y - d.y);
-      moveDrag.current = { x, y, moved: true };
+      moveCarry(e);
       return;
     }
     if (tool === "lassoSelect") {
@@ -1078,6 +1176,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (hintDrag.current?.pointer === e.pointerId) {
       const d = hintDrag.current;
       hintDrag.current = null;
+      endCarry();
       if (tool === "lassoSelect" && !d.moved && e.type === "pointerup") tapWithLasso(d.x, d.y, e.pointerType);
       return;
     }
@@ -1129,6 +1228,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (moveDrag.current) {
       const d = moveDrag.current;
       moveDrag.current = null;
+      endCarry();
       if (!d.moved && e.type === "pointerup") selectObjectAt(d.x, d.y, e.pointerType);
       return;
     }
@@ -1159,6 +1259,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     e.preventDefault();
     // Långt tryck med fingret på linjalen ska inte öppna menyn.
     if (rulerDrag.current) return;
+    // Inte heller en penna som hålls still mitt i ett drag, till exempel medan det scrollar.
+    if (carry.current) return;
     // Handens långa tryck medan pennan skriver (Chromebook), eller ett streck som redan är på väg.
     const xs = livePoints.current.map((p) => p[0]);
     const ys = livePoints.current.map((p) => p[1]);
@@ -1192,7 +1294,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const sizing = chosen.some((e) => e.type === "image") ? scalableBox(chosen) : null;
 
   return (
-    <div className="page-wrap">
+    <div className={`page-wrap${carrying ? " carrying" : ""}`}>
       <svg
         ref={svgRef}
         className={`page tool-${tool}${canGrab && tool === "lassoSelect" ? " can-grab" : ""}${placing ? " placing" : ""}`}

@@ -149,7 +149,9 @@ function Bar() {
 
   // Under uppspelningen visas sidan som den växer fram, utan markering.
   const showing = usePlayer(isShowing);
-  if (!selection || !box || showing) return null;
+  // Medan det valda dras ska raden inte ligga över platsen man är på väg till.
+  const carrying = useStore((st) => st.carry !== null);
+  if (!selection || !box || showing || carrying) return null;
   const s = useStore.getState;
   const lasso = { pageIndex: selection.pageIndex, areas: selection.areas, ids: selection.ids };
   // Bara skrift går att beskriva i uppspelningen.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pointInPolygon } from "./geometry";
 import { correctBox, correctSide, markupPath } from "./hints/markup";
-import { areaAround, copyOffset, inSelection, insideChosen, keepOnPage, objectAt, outlineOf, placeBar, placeCopy, selectionBounds, strokeAt, strokesIn, tidyArea, without } from "./selection";
+import { areaAround, copyOffset, inSelection, insideChosen, objectAt, outlineOf, placeBar, placeCopy, selectionBounds, strokeAt, strokesIn, tidyArea, without } from "./selection";
 import { askInstruction } from "./tutor/prompt";
 import { dragZoom, fitZoom } from "./zoom";
 import type { El, StrokeEl } from "./types";
@@ -188,18 +188,6 @@ describe("en plats i stället för en inringning (K-HAND-02)", () => {
       expect(x).toBeLessThanOrEqual(794);
       expect(y).toBeGreaterThanOrEqual(0);
     }
-  });
-});
-
-describe("det valda går inte att dra helt utanför sidan (K-LASSO-12)", () => {
-  it("en bit är alltid kvar, och det går alltid att dra tillbaka", () => {
-    const box = { x: 100, y: 100, w: 50, h: 40 };
-    expect(keepOnPage(box, 30, -20)).toEqual([30, -20]);
-    expect(keepOnPage(box, -900, 0)).toEqual([-126, 0]);
-    expect(keepOnPage(box, 900, 2000)).toEqual([794 - 24 - 100, 1123 - 24 - 100]);
-    // Ett äldre block där något redan ligger utanför.
-    expect(keepOnPage({ ...box, x: 900 }, 50, 0)).toEqual([0, 0]);
-    expect(keepOnPage({ ...box, x: 900 }, -300, 0)).toEqual([-300, 0]);
   });
 });
 

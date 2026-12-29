@@ -1368,6 +1368,191 @@ test("K-LSEL-01: lasso-markering flyttar och tar bort dina drag", async ({ page 
   await expect(strokes).toHaveCount(2);
 });
 
+/** Två sidor, med ett streck längst ned på den första som är valt med lassot. */
+async function chosenAtBottom(page: Page) {
+  await page.getByRole("button", { name: "+ Ny sida" }).click();
+  const pages = page.getByTestId("page");
+  await expect(pages).toHaveCount(2);
+  await pages.first().evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().bottom + window.scrollY - 500));
+  await draw(page, [100, 1000], [300, 1040]);
+  await page.getByRole("button", { name: "Lasso", exact: true }).click();
+  const box = await boxOf(pages.first());
+  const k = box.width / 794;
+  await page.mouse.click(box.x + 200 * k, box.y + 1020 * k);
+  await expect(page.locator("path.picked")).toHaveCount(1);
+  const on = (i: number) => pages.nth(i).locator('path[data-author="student"]');
+  return { pages, on, grab: [box.x + 200 * k, box.y + 1020 * k] as [number, number] };
+}
+
+test("K-LASSO-13: det valda dras till nästa sida, som får en ram, och Ångra lägger tillbaka det i ett steg", async ({ page }) => {
+  const { pages, on, grab } = await chosenAtBottom(page);
+  const was = await on(0).getAttribute("d");
+  const receiving = page.locator(".page-slot.receiving");
+  await page.mouse.move(...grab);
+  await page.mouse.down();
+  await page.mouse.move(grab[0] + 50, grab[1] + 40, { steps: 3 });
+  await expect(receiving).toHaveCount(0);
+  await page.mouse.move(grab[0] + 50, grab[1] + 300, { steps: 6 });
+  await expect(receiving.getByTestId("page")).toHaveAttribute("data-page-index", "1");
+  await expect(page.getByTestId("selection-bar")).toHaveCount(0);
+  // Det syns ovanpå nästa sida medan det dras.
+  await expect(page.locator(".page-wrap.carrying .page")).toHaveCSS("overflow", "visible");
+  const held = await boxOf(on(0));
+  await page.mouse.up();
+  await expect(on(0)).toHaveCount(0);
+  await expect(on(1)).toHaveCount(1);
+  await expect(receiving).toHaveCount(0);
+  // Det ligger där det släpptes, är fortfarande valt, och går att dra vidare.
+  const dropped = await boxOf(on(1));
+  expect(Math.hypot(dropped.x - held.x, dropped.y - held.y)).toBeLessThan(2);
+  await expect(on(1)).toHaveClass(/picked/);
+  await expect(page.getByTestId("selection-bar")).toBeVisible();
+  await page.mouse.move(grab[0] + 50, grab[1] + 300);
+  await page.mouse.down();
+  await page.mouse.move(grab[0] + 50, grab[1] + 340, { steps: 3 });
+  await page.mouse.up();
+  expect((await boxOf(on(1))).y - dropped.y).toBeGreaterThan(30);
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(on(1)).toHaveCount(0);
+  await expect(on(0)).toHaveAttribute("d", was!);
+  await page.getByRole("button", { name: "Gör om" }).click();
+  await expect(on(1)).toHaveCount(1);
+  // Kvar efter omladdning.
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await expect(pages).toHaveCount(2);
+  await expect(on(1)).toHaveCount(1);
+});
+
+test("K-LASSO-13: Esc avbryter draget, och inget halvvägs sparas", async ({ page }) => {
+  const { pages, on, grab } = await chosenAtBottom(page);
+  const was = await on(0).getAttribute("d");
+  await page.waitForTimeout(1000);
+  await page.mouse.move(...grab);
+  await page.mouse.down();
+  await page.mouse.move(grab[0], grab[1] + 300, { steps: 6 });
+  await page.keyboard.press("Escape");
+  await expect(on(0)).toHaveAttribute("d", was!);
+  await page.mouse.move(grab[0], grab[1] + 250, { steps: 3 });
+  await page.mouse.up();
+  await expect(on(0)).toHaveAttribute("d", was!);
+  await expect(on(0)).toHaveClass(/picked/);
+  await expect(on(1)).toHaveCount(0);
+  // Laddas sidan om mitt i ett drag ligger strecket där det låg.
+  await page.mouse.move(...grab);
+  await page.mouse.down();
+  await page.mouse.move(grab[0], grab[1] + 300, { steps: 6 });
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await expect(pages).toHaveCount(2);
+  await expect(on(0)).toHaveAttribute("d", was!);
+});
+
+test("K-LASSO-12/13: nedanför sista sidan skapas en ny, vid kanten scrollar det, och det som sticker ut snäpper in", async ({ page }) => {
+  const { pages, on } = await chosenAtBottom(page);
+  const main = page.locator("main.pages");
+  const at = async (i: number) => boxOf(on(i));
+  // Över kanten men med mest kvar: snäpper in på samma sida.
+  const first = await at(0);
+  const page0 = await boxOf(pages.first());
+  const [gx, gy] = [first.x + first.width / 2, first.y + first.height / 2];
+  await page.mouse.move(gx, gy);
+  await page.mouse.down();
+  await page.mouse.move(gx, page0.y + page0.height - 6, { steps: 5 });
+  await page.mouse.up();
+  const s = await at(0);
+  expect(s.y + s.height).toBeLessThanOrEqual(page0.y + page0.height);
+
+  // Håll still vid skärmens underkant: det scrollar förbi sida 2, till en ny.
+  await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
+  await page.mouse.down();
+  const over = await main.evaluate((el) => el.scrollHeight - el.clientHeight);
+  await page.mouse.move(s.x + s.width / 2, 890, { steps: 8 });
+  const add = page.getByRole("button", { name: "+ Ny sida" });
+  await expect(add).toHaveClass(/receiving/, { timeout: 10_000 });
+  // Det som sticker ut gör inte sidorna högre.
+  expect(await main.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(over);
+  await page.mouse.up();
+  await expect(pages).toHaveCount(3);
+  await expect(on(2)).toHaveCount(1);
+  await expect(on(0)).toHaveCount(0);
+  const page2 = await boxOf(pages.nth(2));
+  expect((await at(2)).y).toBeGreaterThanOrEqual(page2.y);
+  await expect(on(2)).toBeInViewport();
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(pages).toHaveCount(2);
+  await expect(on(0)).toHaveCount(1);
+});
+
+test("K-LASSO-13: blocket sparas igen om det öppnas på nytt mitt i ett drag, eller om lyftet går förlorat", async ({ page }) => {
+  const { pages, on, grab } = await chosenAtBottom(page);
+  const was = await on(0).getAttribute("d");
+  await page.waitForTimeout(1000);
+  /** Kör i appens egen store. */
+  const store = (what: "reopen" | "carrying") =>
+    page.evaluate(async (what) => {
+      const path = "/src/store.ts";
+      const { useStore } = await import(/* @vite-ignore */ path);
+      const s = useStore.getState();
+      if (what === "reopen") await s.openNotebook(s.notebook.id);
+      return useStore.getState().carry !== null;
+    }, what);
+  await page.mouse.move(...grab);
+  await page.mouse.down();
+  await page.mouse.move(grab[0], grab[1] + 300, { steps: 4 });
+  expect(await store("carrying")).toBe(true);
+  expect(await store("reopen")).toBe(false);
+  await page.mouse.up();
+  await expect(on(0)).toHaveAttribute("d", was!);
+
+  // Lyftet kommer aldrig: nästa tryck lägger tillbaka det, och ett andra finger gör det inte.
+  await page.mouse.click(...grab);
+  await expect(page.locator("path.picked")).toHaveCount(1);
+  const send = (name: string, id: number, isPrimary: boolean, y: number) =>
+    pages.first().evaluate(
+      (svg, [name, id, isPrimary, x, y]) => {
+        svg.setPointerCapture = () => undefined;
+        svg.dispatchEvent(new PointerEvent(String(name), { pointerId: Number(id), pointerType: "touch", isPrimary: !!isPrimary, bubbles: true, button: 0, buttons: 1, clientX: Number(x), clientY: Number(y) }));
+      },
+      [name, id, isPrimary, grab[0], y] as const,
+    );
+  await send("pointerdown", 20, true, grab[1]);
+  await send("pointermove", 20, true, grab[1] + 200);
+  await send("pointerdown", 21, false, grab[1] - 200);
+  expect(await store("carrying")).toBe(true);
+  await send("pointerdown", 22, true, grab[1] - 200);
+  expect(await store("carrying")).toBe(false);
+  await expect(on(0)).toHaveAttribute("d", was!);
+});
+
+test("K-LASSO-13: pennan och fingret drar också till nästa sida", async ({ page }) => {
+  for (const type of ["touch", "pen"]) {
+    const { pages, on, grab } = await chosenAtBottom(page);
+    await pages.first().evaluate(
+      (svg, [type, x, y]) => {
+        svg.setPointerCapture = () => undefined;
+        const send = (name: string, py: number) =>
+          svg.dispatchEvent(
+            new PointerEvent(name, { pointerId: 9, pointerType: String(type), isPrimary: true, bubbles: true, button: 0, buttons: name === "pointerup" ? 0 : 1, pressure: 0.5, clientX: Number(x), clientY: py }),
+          );
+        send("pointerdown", Number(y));
+        for (let i = 1; i <= 6; i++) send("pointermove", Number(y) + i * 50);
+        send("pointerup", Number(y) + 300);
+      },
+      [type, ...grab],
+    );
+    await expect(on(1)).toHaveCount(1);
+    await expect(on(0)).toHaveCount(0);
+    if (type === "touch") {
+      await page.getByRole("button", { name: "Penna", exact: true }).click();
+      await page.evaluate(() => indexedDB.databases().then((dbs) => dbs.forEach((d) => indexedDB.deleteDatabase(d.name!))));
+      await page.reload();
+      await expect(pages).toHaveCount(1);
+    }
+  }
+});
+
 /** Falsk Google-inloggning och Drive, så att sparandet kan testas utan konto. */
 async function mockGoogle(page: Page) {
   const uploads: { method: string; url: string; body: string }[] = [];
