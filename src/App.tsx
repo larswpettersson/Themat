@@ -9,7 +9,7 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { Toolbar } from "./components/Toolbar";
 import { imageFromDataTransfer, readAsDataUrl } from "./images";
 import { isNotebookFile } from "./localFile";
-import { usePlayer } from "./explain/player";
+import { isShowing, usePlayer } from "./explain/player";
 import { useStore } from "./store";
 import { useWheelZoom } from "./zoom";
 import { SelectionBar } from "./components/SelectionBar";
@@ -133,6 +133,11 @@ export default function App() {
       if ((e.ctrlKey || e.metaKey) && k === "a") {
         e.preventDefault();
         s.selectAll();
+      }
+      if ((e.ctrlKey || e.metaKey) && k === "d" && s.selection) {
+        // Annars sparar webbläsaren ett bokmärke.
+        e.preventDefault();
+        if (!isShowing(usePlayer.getState())) s.duplicateSelection();
       }
       if (e.key === "Escape" && s.tool === "lassoSelect") s.doneWithLasso();
       else if (e.key === "Escape") s.clearSelection();

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { areaAround, inSelection, objectAt, placeBar, selectionBounds, strokesIn, tidyArea } from "./selection";
+import { pointInPolygon } from "./geometry";
+import { correctBox, correctSide, markupPath } from "./hints/markup";
+import { areaAround, copyOffset, inSelection, insideChosen, objectAt, outlineOf, placeBar, placeCopy, selectionBounds, strokeAt, strokesIn, tidyArea, without } from "./selection";
 import { askInstruction } from "./tutor/prompt";
 import { dragZoom, fitZoom } from "./zoom";
-import type { El } from "./types";
+import type { El, StrokeEl } from "./types";
 
 const view = { left: 0, top: 50, right: 1000, bottom: 700 };
 const bar = { w: 240, h: 52 };
@@ -68,6 +70,112 @@ describe("lassot väljer skrift, och tryck väljer rutor och bilder (K-LASSO-04)
     expect(inSelection(sel, 380, 90)).toBe(true);
     expect(inSelection(sel, 380, 300)).toBe(false);
     expect(inSelection({ ids: [], areas: [ring] }, 380, 90)).toBe(false);
+  });
+});
+
+describe("tryck på ett streck (K-LASSO-10)", () => {
+  const stroke = (id: string, pts: [number, number][]): StrokeEl => {
+    const xs = pts.map((p) => p[0]);
+    const ys = pts.map((p) => p[1]);
+    const [x, y] = [Math.min(...xs), Math.min(...ys)];
+    return {
+      id, type: "stroke", meta: { author: "student", createdAt: 0 }, points: pts.map(([a, b]) => [a, b, 0.5]),
+      color: "#000", size: 2, pressure: false, bbox: { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y },
+    };
+  };
+  // Ett koordinatsystem med en linje, och en bokstav i linjens ruta men inte på den.
+  const xAxis = stroke("x", [[100, 300], [200, 300], [300, 300], [400, 300]]);
+  const yAxis = stroke("y", [[250, 150], [250, 300], [250, 450]]);
+  const slope = stroke("l", [[150, 400], [250, 300], [350, 200]]);
+  const letter = stroke("t", [[340, 260], [345, 270], [350, 260]]);
+  const els = [xAxis, yAxis, slope, letter];
+
+  it("tar det närmaste strecket och inget längre bort än räckvidden", () => {
+    expect(strokeAt(els, 330, 224, 10)?.id).toBe("l");
+    expect(strokeAt(els, 345, 262, 10)?.id).toBe("t");
+    expect(strokeAt(els, 120, 306, 10)?.id).toBe("x");
+    expect(strokeAt(els, 120, 330, 10)).toBeNull();
+    expect(strokeAt([stroke("p", [[50, 50]])], 55, 50, 10)?.id).toBe("p");
+  });
+  it("linjen runt ett snett streck tar inte med bokstaven bredvid", () => {
+    const area = outlineOf(slope);
+    expect(strokesIn(els, area)).toEqual(["l"]);
+    expect(pointInPolygon(250, 300, area)).toBe(true);
+    expect(pointInPolygon(345, 265, area)).toBe(false);
+  });
+  it("en böjd linje, en prick och ett streck som vänder får en hel form", () => {
+    const curve = stroke("c", Array.from({ length: 40 }, (_, i) => [100 + i * 5, 300 - ((i - 20) ** 2) / 2]));
+    expect(strokesIn([curve], outlineOf(curve))).toEqual(["c"]);
+    for (const s of [stroke("p", [[50, 50]]), stroke("v", [[50, 50], [150, 50], [60, 50]])]) {
+      expect(outlineOf(s).flat().every(Number.isFinite)).toBe(true);
+    }
+  });
+  it("tas ett streck bort ur en inringning visas bara det som är kvar", () => {
+    const ring: [number, number][] = [[80, 140], [420, 140], [420, 460], [80, 460]];
+    const sel = { ids: ["x", "y", "l", "t"], areas: [ring], owners: [null] };
+    const rest = without(els, sel, letter);
+    expect(rest.ids).toEqual(["x", "y", "l"]);
+    expect(rest.owners).toEqual(["x", "y", "l"]);
+    for (const a of rest.areas) expect(strokesIn(els, a)).not.toContain("t");
+    // Ett streck man tryckt på har en egen linje, och resten rörs inte.
+    const two = { ids: ["x", "t"], areas: [outlineOf(xAxis), outlineOf(letter)], owners: ["x", "t"] };
+    expect(without(els, two, letter)).toEqual({ ids: ["x"], areas: [two.areas[0]], owners: ["x"] });
+  });
+  it("det som hör ihop och står för sig får en gemensam ruta", () => {
+    const word = [stroke("a", [[500, 600], [510, 620]]), stroke("b", [[520, 600], [530, 620]])];
+    const page = [...els, ...word];
+    const all = { ids: page.map((e) => e.id), areas: [[[0, 0], [794, 0], [794, 1123], [0, 1123]] as [number, number][]], owners: [null] };
+    const rest = without(page, all, letter);
+    expect(rest.owners).toEqual(["x", "y", "l", null]);
+    expect(strokesIn(page, rest.areas[3])).toEqual(["a", "b"]);
+  });
+  it("kopian hamnar bredvid, och aldrig på originalet även när det fyller sidan (K-LASSO-11)", () => {
+    expect(copyOffset({ x: 100, y: 100, w: 50, h: 50 })).toEqual([24, 24]);
+    expect(copyOffset({ x: 740, y: 1090, w: 50, h: 30 })).toEqual([-24, -24]);
+    expect(copyOffset({ x: 10, y: 100, w: 779, h: 50 })).toEqual([-12, 24]);
+    expect(copyOffset({ x: 0, y: 0, w: 794, h: 1123 })).toEqual([12, 12]);
+    // I sidans hörn vänder kopian. Nästa kopia ska inte landa på originalet.
+    const first = stroke("a", [[740, 1090], [785, 1118]]);
+    const [dx, dy] = placeCopy([first], [first]);
+    const second = stroke("b", first.points.map(([x, y]) => [x + dx, y + dy]));
+    const [dx2, dy2] = placeCopy([first, second], [second]);
+    expect([dx + dx2, dy + dy2]).not.toEqual([0, 0]);
+  });
+  it("mitt i en vald ring räknas som valt, men inte bredvid eller i ett öppet streck (K-LASSO-10)", () => {
+    const ring = stroke("o", Array.from({ length: 30 }, (_, i) => [300 + 80 * Math.cos(i / 4.7), 300 + 80 * Math.sin(i / 4.7)]));
+    const bow = stroke("u", [[100, 100], [100, 200], [300, 200], [300, 100]]);
+    const sel = { ids: ["o", "u"], areas: [] };
+    expect(insideChosen([ring, bow], sel, 300, 300)).toBe(true);
+    expect(insideChosen([ring, bow], sel, 230, 230)).toBe(false);
+    expect(insideChosen([ring, bow], sel, 200, 150)).toBe(false);
+    expect(insideChosen([ring, bow], { ids: [], areas: [] }, 300, 300)).toBe(false);
+  });
+});
+
+describe("R vid det som stämmer (K-HINT-10)", () => {
+  it("står till höger om målet, eller till vänster när det inte får plats", () => {
+    expect(correctBox({ x: 100, y: 100, w: 50, h: 20 }).x).toBe(160);
+    const left = correctBox({ x: 700, y: 100, w: 90, h: 20 });
+    expect(left.x + left.w).toBe(690);
+    expect(markupPath("correct", { x: 0, y: 0, w: 1, h: 1 }, { x: 100, y: 100, w: 50, h: 20 }, "s")).toMatch(/^M.* M/);
+  });
+  it("stannar på sidan och väljer en plats utan skrift", () => {
+    for (const t of [{ x: 200, y: 1100, w: 80, h: 20 }, { x: 0, y: 0, w: 794, h: 1123 }, { x: 0, y: 500, w: 794, h: 20 }]) {
+      const b = correctBox(t);
+      expect(b.x >= 0 && b.y >= 0 && b.x + b.w <= 794 && b.y + b.h <= 1123).toBe(true);
+    }
+    const word = (x: number, y: number): StrokeEl => ({
+      id: `${x}`, type: "stroke", meta: { author: "student", createdAt: 0 }, points: [[x, y, 0.5], [x + 40, y + 10, 0.5]],
+      color: "#000", size: 2, pressure: false, bbox: { x, y, w: 40, h: 10 },
+    });
+    const t = { x: 300, y: 300, w: 60, h: 20 };
+    expect(correctSide(t, [], [])).toBe("right");
+    expect(correctSide(t, [word(375, 305)], [])).toBe("left");
+    expect(correctSide(t, [word(375, 305), word(250, 305)], [])).toBe("above");
+    expect(correctSide(t, [word(375, 305)], [correctBox(t, "left")])).toBe("above");
+  });
+  it("handledaren svarar rakt när eleven undrar om något stämmer", () => {
+    expect(askInstruction(true, "Är det rätt?")).toContain("säg tydligt om det gör det");
   });
 });
 

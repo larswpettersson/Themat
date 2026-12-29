@@ -352,26 +352,36 @@ test("K-TASK-05: en bild i ett sparat block skalas med penna och finger, ensam e
   };
   const lasso = page.getByRole("button", { name: "Lasso", exact: true });
   const a = await boxOf(img);
-  const mid: [number, number] = [a.x + a.width / 2, a.y + a.height / 2];
+  // En tom del av bilden: ett tryck på ett streck väljer strecket.
+  const free: [number, number] = [a.x + a.width - 10, a.y + a.height / 2];
 
   // Skriv på bilden med pennan. Sedan scrollar fingret, men ett kort tryck markerar bilden ändå.
   await pen([[a.x + 20, a.y + 8], [a.x + 30, a.y + 12], [a.x + 40, a.y + 20]]);
   await expect(strokes).toHaveCount(1);
   await lasso.click();
-  await touch("touchStart", ...mid);
+  // Direkt efter pennan räknas fingret som handen som vilar.
+  await page.waitForTimeout(600);
+  await touch("touchStart", ...free);
   await touch("touchEnd");
   await expect(se).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(se).toHaveCount(0);
   // Att dra med fingret över bilden markerar den inte.
   await lasso.click();
-  await drag(...mid, 0, 40);
+  await drag(...free, 0, 40);
   await expect(se).toHaveCount(0);
 
   // Pennan trycker på bilden.
   const now = await boxOf(img); // sidan kan ha scrollat
-  await pen([[now.x + now.width / 2, now.y + now.height / 2]]);
+  await pen([[now.x + now.width - 10, now.y + now.height / 2]]);
   await expect(se).toHaveCount(1);
+  await page.keyboard.press("Escape");
+
+  // Pennan trycker på skriften på bilden: bara den väljs.
+  await lasso.click();
+  await pen([[now.x + 30, now.y + 12]]);
+  await expect(page.locator("path.picked")).toHaveCount(1);
+  await expect(se).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   // Ring in skriften och tryck på bilden: båda är valda och skalas, med skriften på samma plats i bilden.
@@ -773,6 +783,221 @@ test("K-LASSO-09: tas beskrivningen bort medan handledaren tänker står det int
   await expect(page.getByText("Beskrivningen togs bort medan handledaren tänkte.")).toBeVisible();
   await expect(page.getByText("Din egen beskrivning är kvar.")).toHaveCount(0);
   await expect(text).toHaveCount(0);
+});
+
+/** Ett koordinatsystem med en rak linje, och texten till linjen tätt intill (som i elevens block). */
+async function graph(page: Page) {
+  await draw(page, [100, 300], [400, 300]); // 0: x-axeln
+  await draw(page, [250, 150], [250, 450]); // 1: y-axeln
+  await draw(page, [150, 400], [350, 200]); // 2: linjen
+  await draw(page, [330, 250], [350, 262]); // 3: text
+  const box = await boxOf(page.getByTestId("page").first());
+  const k = box.width / 794;
+  await page.getByRole("button", { name: "Lasso", exact: true }).click();
+  return {
+    at: (x: number, y: number): [number, number] => [box.x + x * k, box.y + y * k],
+    strokes: page.locator('path[data-author="student"]'),
+    picked: page.locator("path.picked"),
+    bar: page.getByTestId("selection-bar"),
+  };
+}
+
+test("K-LASSO-10: ett tryck på ett streck lägger till bara det, och ett tryck till tar bort det", async ({ page }) => {
+  const { at, strokes, picked, bar } = await graph(page);
+  // Nära strecket räcker.
+  await page.mouse.click(...at(120, 305));
+  await page.mouse.click(...at(250, 180));
+  await page.mouse.click(...at(180, 370));
+  await expect(picked).toHaveCount(3);
+  await expect(strokes.nth(3)).not.toHaveClass(/picked/);
+
+  // Bara det valda flyttas, fast texten ligger i linjens ruta.
+  const [line, text] = [await boxOf(strokes.nth(2)), await boxOf(strokes.nth(3))];
+  await page.mouse.move(...at(180, 370));
+  await page.mouse.down();
+  await page.mouse.move(...at(180, 470), { steps: 5 });
+  await page.mouse.up();
+  expect((await boxOf(strokes.nth(2))).y - line.y).toBeGreaterThan(60);
+  expect(Math.abs((await boxOf(strokes.nth(3))).y - text.y)).toBeLessThan(1);
+  await page.getByRole("button", { name: "Ångra" }).click();
+
+  await page.getByRole("button", { name: "Lasso", exact: true }).click();
+  await expect(picked).toHaveCount(0);
+  if ((await page.getByRole("button", { name: "Lasso", exact: true }).getAttribute("aria-pressed")) !== "true")
+    await page.getByRole("button", { name: "Lasso", exact: true }).click();
+  await page.mouse.click(...at(120, 300));
+  await expect(picked).toHaveCount(1);
+  await page.mouse.click(...at(120, 300));
+  await expect(picked).toHaveCount(0);
+  await expect(bar).toHaveCount(0);
+});
+
+test("K-LASSO-10: text som följde med i inringningen går att trycka bort, och frågan gäller bara resten", async ({ page }) => {
+  let body = "";
+  await page.route("https://api.anthropic.com/**", async (route) => {
+    body = route.request().postData() ?? "";
+    await route.fulfill({ json: mockReply([{ text: "Vad visar linjen?", target: { x: 200, y: 200, w: 100, h: 50 }, markup: "none" }]) });
+  });
+  const { at, strokes, picked } = await graph(page);
+  const bar = await lassoAround(page, [[80, 130], [420, 130], [420, 470], [80, 470], [80, 132]]);
+  await expect(picked).toHaveCount(4);
+  await page.mouse.click(...at(340, 256));
+  await expect(picked).toHaveCount(3);
+  await expect(strokes.nth(3)).not.toHaveClass(/picked/);
+  // Den stora ramen är borta: nu syns bara det som är kvar.
+  await expect(page.getByTestId("selection-area")).toHaveCount(3);
+  await bar.getByRole("button", { name: "Fråga om det inringade" }).click();
+  await expect(page.getByTestId("hint")).toHaveCount(1);
+  const parsed = JSON.parse(body) as { messages: { content: { text?: string }[] }[] };
+  const text = parsed.messages[0].content.find((p) => p.text?.includes("student_regions"))!.text!;
+  const regions = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)).student_regions as { in_focus: boolean; strokes: number }[];
+  expect(regions.filter((r) => r.in_focus).reduce((n, r) => n + r.strokes, 0)).toBe(3);
+  expect(regions.filter((r) => !r.in_focus).reduce((n, r) => n + r.strokes, 0)).toBe(1);
+});
+
+test("K-LASSO-10: penna och finger väljer streck, även vid 200 % zoom", async ({ page }) => {
+  const { picked } = await graph(page);
+  const tap = (type: "pen" | "touch", x: number, y: number) =>
+    page.evaluate(
+      ([type, x, y]) => {
+        const svg = document.querySelector<SVGSVGElement>("svg.page")!;
+        svg.setPointerCapture = () => {};
+        const r = svg.getBoundingClientRect();
+        const at = { clientX: r.left + (Number(x) * r.width) / 794, clientY: r.top + (Number(y) * r.height) / 1123 };
+        const init = { pointerId: 9, pointerType: String(type), isPrimary: true, bubbles: true, button: 0, pressure: 0.5, ...at };
+        svg.dispatchEvent(new PointerEvent("pointerdown", { ...init, buttons: 1 }));
+        svg.dispatchEvent(new PointerEvent("pointerup", { ...init, buttons: 0 }));
+      },
+      [type, x, y] as const,
+    );
+  await tap("pen", 120, 304);
+  await expect(picked).toHaveCount(1);
+  // Handen som vilar bredvid pennan väljer inget. Ett tryck med fingret efteråt gör det.
+  await tap("touch", 250, 180);
+  await expect(picked).toHaveCount(1);
+  await page.waitForTimeout(600);
+  await tap("touch", 250, 180);
+  await expect(picked).toHaveCount(2);
+  const bar = page.getByTestId("selection-bar");
+  await bar.getByRole("button", { name: "Zooma" }).click();
+  await page.getByRole("menuitem", { name: "200 %" }).click();
+  await page.getByRole("button", { name: "Lasso", exact: true }).click();
+  await page.waitForTimeout(400);
+  await expect(picked).toHaveCount(0);
+  await tap("pen", 180, 371);
+  await expect(picked).toHaveCount(1);
+  // Räckvidden är lika stor på skärmen: på den förstorade sidan är det här för långt bort.
+  await tap("pen", 120, 309);
+  await expect(picked).toHaveCount(0);
+});
+
+test("K-LASSO-11: Duplicera gör en markerad kopia som går att dra, och Ångra tar bort hela", async ({ page }) => {
+  const { at, strokes, picked, bar } = await graph(page);
+  await page.mouse.click(...at(120, 300));
+  await page.mouse.click(...at(250, 180));
+  const before = await boxOf(strokes.nth(0));
+  await bar.getByRole("button", { name: "Duplicera" }).click();
+  await expect(strokes).toHaveCount(6);
+  await expect(picked).toHaveCount(2);
+  await expect(strokes.nth(4)).toHaveClass(/picked/);
+  // 2,5 px är den blå kanten, som försvinner från originalet.
+  expect(Math.abs((await boxOf(strokes.nth(0))).x - before.x)).toBeLessThan(4);
+
+  // Dra kopian: originalet ligger still.
+  const y0 = (await boxOf(strokes.nth(4))).y;
+  await page.mouse.move(...at(144, 324));
+  await page.mouse.down();
+  await page.mouse.move(...at(144, 524), { steps: 5 });
+  await page.mouse.up();
+  expect((await boxOf(strokes.nth(4))).y - y0).toBeGreaterThan(120);
+
+  await page.keyboard.press("Control+d");
+  await expect(strokes).toHaveCount(8);
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(strokes).toHaveCount(6);
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(strokes).toHaveCount(4);
+});
+
+test("K-LASSO-10: ett tryck mitt i en vald ring behåller markeringen, och bredvid släpper den", async ({ page }) => {
+  const box = await boxOf(page.getByTestId("page").first());
+  const at = (x: number, y: number): [number, number] => [box.x + (x * box.width) / 794, box.y + (y * box.width) / 794];
+  await page.mouse.move(...at(380, 300));
+  await page.mouse.down();
+  for (let i = 1; i <= 30; i++) await page.mouse.move(...at(300 + 80 * Math.cos((i / 30) * 6.28), 300 + 80 * Math.sin((i / 30) * 6.28)));
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Lasso", exact: true }).click();
+  const picked = page.locator("path.picked");
+  await page.mouse.click(...at(380, 300));
+  await expect(picked).toHaveCount(1);
+  await page.mouse.click(...at(300, 300));
+  await expect(picked).toHaveCount(1);
+  await page.mouse.click(...at(500, 500));
+  await expect(picked).toHaveCount(0);
+});
+
+test("K-LASSO-11: en kopia av hela sidan syns bredvid originalet", async ({ page }) => {
+  await draw(page, [4, 10], [790, 1110]);
+  await draw(page, [790, 10], [4, 1110]);
+  const strokes = page.locator('path[data-author="student"]');
+  const before = await boxOf(strokes.nth(0));
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+d");
+  await expect(strokes).toHaveCount(4);
+  const copy = await boxOf(strokes.nth(2));
+  expect(Math.hypot(copy.x - before.x, copy.y - before.y)).toBeGreaterThan(8);
+});
+
+test("K-LASSO-11: en kopia som görs i ett pausat explanogram hamnar där man pausade", async ({ page }) => {
+  await draw(page, [100, 100], [200, 100]);
+  await draw(page, [220, 100], [320, 100]);
+  await draw(page, [100, 500], [300, 500]);
+  const strokes = page.locator('path[data-author="student"]');
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  const player = page.getByRole("region", { name: "Spela upp" });
+  const time = player.getByRole("slider", { name: "Tidslinje" });
+  await time.fill("20");
+  await expect(page.locator("path.unplayed")).toHaveCount(2);
+  await page.getByRole("button", { name: "Lasso", exact: true }).click();
+  const box = await boxOf(page.getByTestId("page").first());
+  await page.mouse.click(box.x + (150 * box.width) / 794, box.y + (100 * box.width) / 794);
+  await page.keyboard.press("Control+d");
+  await expect(strokes).toHaveCount(4);
+  // Kopian är uppspelad, och de två som kommer efter pausen är det inte.
+  await expect(page.locator("path.unplayed")).toHaveCount(2);
+  await expect(strokes.nth(3)).not.toHaveClass(/unplayed/);
+});
+
+test("K-HINT-10: det som stämmer får ett R bredvid, och tipset går att ta bort", async ({ page }) => {
+  let body = "";
+  await page.route("https://api.anthropic.com/**", (route) => {
+    body = route.request().postData() ?? "";
+    return route.fulfill({
+      json: mockReply([{ text: "Ja, det stämmer! Linjen går genom origo.", target: { x: 200, y: 200, w: 400, h: 80 }, markup: "correct" }]),
+    });
+  });
+  await draw(page, [100, 100], [300, 140]);
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  await expect(page.getByTestId("hint")).toContainText("Ja, det stämmer!");
+  const mark = page.getByTestId("hint-markup");
+  await expect(mark).toHaveCount(1);
+  expect(body).toContain("correct");
+  // Bubblan täcker inte R:et.
+  const [m, b] = [await boxOf(mark), await boxOf(page.getByTestId("hint-bubble"))];
+  expect(m.x + m.width <= b.x || b.x + b.width <= m.x || m.y + m.height <= b.y || b.y + b.height <= m.y).toBe(true);
+  // Kvar efter omladdning.
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await expect(mark).toHaveCount(1);
+  // Ett tips går inte att duplicera.
+  await page.getByRole("button", { name: "Lasso", exact: true }).click();
+  const t = await boxOf(page.getByTestId("hint").locator("text"));
+  await page.mouse.click(t.x + 10, t.y + t.height / 2);
+  const bar = page.getByTestId("selection-bar");
+  await expect(bar.getByRole("button", { name: "Duplicera" })).toHaveCount(0);
+  await bar.getByRole("button", { name: "Radera" }).click();
+  await expect(mark).toHaveCount(0);
 });
 
 test("K-HINT-05: sudda över ett tips tar bort det, och lasso + Radera gör det också", async ({ page }) => {

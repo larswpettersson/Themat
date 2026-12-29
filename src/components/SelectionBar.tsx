@@ -150,6 +150,9 @@ function Bar() {
   // Bara skrift går att beskriva i uppspelningen.
   const written = elements?.some((e) => e.type === "stroke" && selection.ids.includes(e.id)) ?? false;
 
+  // Handledarens tips kopieras inte.
+  const copyable = elements?.some((e) => e.type !== "hint" && selection.ids.includes(e.id)) ?? false;
+
   const send = () => {
     listening.current?.stop();
     void s().askTutor(lasso, question.trim() || undefined);
@@ -228,6 +231,7 @@ function Bar() {
         </Popover>
         <BarButton t={SELECTION.all} onClick={() => s().selectAll()} />
         <span className="sep" />
+        {copyable && <BarButton t={SELECTION.copy} onClick={() => s().duplicateSelection()} />}
         <BarButton
           t={SELECTION.delete}
           disabled={selection.ids.length === 0}

@@ -79,7 +79,7 @@ export async function renderPageCanvas(
       ctx.lineWidth = 2;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      const d = isLoose(el, page.elements) ? null : markupPath(el.markup, el.box, el.target, el.id);
+      const d = isLoose(el, page.elements) ? null : markupPath(el.markup, el.box, el.target, el.id, el.markSide);
       if (d) ctx.stroke(new Path2D(d));
       ctx.font = HINT_FONT;
       ctx.textBaseline = "alphabetic";

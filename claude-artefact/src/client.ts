@@ -33,7 +33,7 @@ const FORMAT = `Svara med enbart ett JSON-objekt, utan annan text, i exakt den h
 {"seen": "kort: vad du läser på sidan",
  "notes": [{"text": "anteckningen, högst cirka 30 ord",
             "target": {"x": 0, "y": 0, "w": 0, "h": 0},
-            "markup": "circle" | "underline" | "arrow" | "none"}]}
+            "markup": "circle" | "underline" | "arrow" | "correct" | "none"}]}
 "notes" har en eller två anteckningar. "target" är en ruta i bildens pixlar runt det anteckningen gäller.`;
 
 /** data:-URL → Blob utan fetch: artefaktens säkerhetsregler stoppar fetch av data: i Safari ("Load failed"). */

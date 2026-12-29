@@ -1,7 +1,7 @@
-import { boundsOf, pointInPolygon, strokeInLasso, unionBox } from "./geometry";
+import { boundsOf, clusterBoxes, distToSegment, distToStroke, pointInPolygon, strokeInLasso, unionBox } from "./geometry";
 import { bubbleBox } from "./hints/bubble";
 import type { Selection } from "./store";
-import { PAGE_H, PAGE_W, type Area, type Box, type El, type HintEl, type ImageEl } from "./types";
+import { PAGE_H, PAGE_W, type Area, type Box, type El, type HintEl, type ImageEl, type Pt, type StrokeEl } from "./types";
 
 type Sel = Pick<Selection, "ids" | "areas" | "point">;
 
@@ -69,6 +69,15 @@ export const strokesIn = (elements: El[], area: Area): string[] =>
 export const inSelection = (sel: Sel | null, x: number, y: number): boolean =>
   !!sel?.ids.length && sel.areas.some((a) => pointInPolygon(x, y, a));
 
+/** Ligger punkten mitt i ett valt streck som går runt, till exempel en ring? */
+export const insideChosen = (elements: El[], sel: Sel | null, x: number, y: number): boolean =>
+  elements.some((e) => {
+    if (e.type !== "stroke" || !sel?.ids.includes(e.id)) return false;
+    const [a, b] = [e.points[0], e.points[e.points.length - 1]];
+    const closed = Math.hypot(a[0] - b[0], a[1] - b[1]) <= Math.max(e.bbox.w, e.bbox.h) / 4;
+    return closed && pointInPolygon(x, y, e.points.map(([px, py]) => [px, py]));
+  });
+
 /** Förklaringsrutan eller bilden vid punkten. Rutorna ligger överst. */
 export function objectAt(elements: El[], x: number, y: number): HintEl | ImageEl | null {
   const hit = (b: Box) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
@@ -77,6 +86,134 @@ export function objectAt(elements: El[], x: number, y: number): HintEl | ImageEl
     elements.findLast((e): e is ImageEl => e.type === "image" && hit(e.box)) ??
     null
   );
+}
+
+/** Strecket närmast punkten, högst r ifrån kanten på det. Vid lika långt gäller det översta. */
+export function strokeAt(elements: El[], x: number, y: number, r: number): StrokeEl | null {
+  let best: StrokeEl | null = null;
+  let near = Infinity;
+  for (const e of elements) {
+    if (e.type !== "stroke") continue;
+    const b = e.bbox;
+    if (x < b.x - r || x > b.x + b.w + r || y < b.y - r || y > b.y + b.h + r) continue;
+    const d = Math.max(0, distToStroke(e.points, x, y) - e.size / 2);
+    if (d <= r && d <= near) {
+      best = e;
+      near = d;
+    }
+  }
+  return best;
+}
+
+/** Så nära strecket går den streckade linjen runt ett streck man tryckt på. */
+const OUTLINE = 9;
+
+/** Färre punkter längs samma streck (Ramer–Douglas–Peucker). */
+function simplify(points: Pt[], tolerance: number): Pt[] {
+  const keep = new Set([0, points.length - 1]);
+  const todo: [number, number][] = [[0, points.length - 1]];
+  for (let part = todo.pop(); part; part = todo.pop()) {
+    const [a, b] = part;
+    let far = 0;
+    let at = -1;
+    for (let i = a + 1; i < b; i++) {
+      const d = distToSegment(points[i][0], points[i][1], points[a][0], points[a][1], points[b][0], points[b][1]);
+      if (d > far) [far, at] = [d, i];
+    }
+    if (far <= tolerance) continue;
+    keep.add(at);
+    todo.push([a, at], [at, b]);
+  }
+  return points.filter((_, i) => keep.has(i));
+}
+
+/** Linjen runt ett streck. Den följer strecket, så att den inte tar med det som står bredvid ett snett streck. */
+export function outlineOf(e: StrokeEl): Area {
+  const pad = OUTLINE + e.size / 2;
+  const pts = simplify(e.points, 2).filter((p, i, all) => !i || Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]) > 0.5);
+  if (pts.length < 2 || Math.max(e.bbox.w, e.bbox.h) < 2 * pad) return boxArea(e.bbox, OUTLINE);
+  const dirs = pts.slice(1).map((p, i) => {
+    const [dx, dy] = [p[0] - pts[i][0], p[1] - pts[i][1]];
+    const len = Math.hypot(dx, dy);
+    return [dx / len, dy / len];
+  });
+  const left: Area = [];
+  const right: Area = [];
+  pts.forEach(([x, y], i) => {
+    const a = dirs[Math.max(0, i - 1)];
+    const b = dirs[Math.min(dirs.length - 1, i)];
+    let [dx, dy] = [a[0] + b[0], a[1] + b[1]];
+    const len = Math.hypot(dx, dy);
+    // Vänder strecket tvärt finns ingen riktning mitt emellan.
+    [dx, dy] = len < 0.2 ? a : [dx / len, dy / len];
+    // I ändarna går linjen en bit utanför strecket.
+    const out = i === 0 ? -pad : i === pts.length - 1 ? pad : 0;
+    left.push([x + dx * out + dy * pad, y + dy * out - dx * pad]);
+    right.push([x + dx * out - dy * pad, y + dy * out + dx * pad]);
+  });
+  return [...left, ...right.reverse()];
+}
+
+/** Området runt ett valt element. */
+export const areaOf = (e: El): Area => (e.type === "stroke" ? outlineOf(e) : boxArea(frameOf(e)));
+
+/**
+ * Markeringen utan ett av strecken. En inringning som har strecket i sig byts
+ * mot linjer runt det som är kvar, så att det syns, och handledaren ser, precis
+ * vad som är valt.
+ */
+export function without(elements: El[], sel: Pick<Selection, "ids" | "areas" | "owners">, stroke: StrokeEl): Pick<Selection, "ids" | "areas" | "owners"> {
+  const ids = sel.ids.filter((id) => id !== stroke.id);
+  const kept = sel.areas.flatMap((area, i) => {
+    const owner = sel.owners[i];
+    return (owner === null ? strokeInLasso(stroke.points, area) : owner === stroke.id) ? [] : [{ area, owner }];
+  });
+  const chosen = new Set(ids);
+  const bare = elements.filter((e) => {
+    if (!chosen.has(e.id) || kept.some((k) => k.owner === e.id)) return false;
+    const b = frameOf(e);
+    return !kept.some(
+      (k) => k.owner === null && (e.type === "stroke" ? strokeInLasso(e.points, k.area) : pointInPolygon(b.x + b.w / 2, b.y + b.h / 2, k.area)),
+    );
+  });
+  // En ruta runt ord och rader som hör ihop. Står något annat i vägen får varje streck sin egen linje.
+  for (const c of clusterBoxes(bare.map((e) => ({ box: frameOf(e), e })), 18)) {
+    const box = boxArea(c.box);
+    if (c.items.length > 1 && strokesIn(elements, box).every((id) => chosen.has(id))) kept.push({ area: box, owner: null });
+    else kept.push(...c.items.map(({ e }) => ({ area: areaOf(e), owner: e.id })));
+  }
+  return { ids, areas: kept.map((k) => k.area), owners: kept.map((k) => k.owner) };
+}
+
+/** Så långt flyttas en kopia alltid, så att den syns även när markeringen fyller sidan. */
+const COPY_MIN = 12;
+
+/**
+ * Hur långt en kopia flyttas: snett nedåt höger, eller åt andra hållet när den
+ * annars hamnar utanför sidan. Finns ingen plats alls sticker den ut lite.
+ */
+export function copyOffset(b: Box, step = 24): [number, number] {
+  const along = (at: number, size: number, page: number) => {
+    const after = page - at - size;
+    if (after >= step) return step;
+    if (at >= step) return -step;
+    return after >= at ? Math.max(COPY_MIN, after) : -Math.max(COPY_MIN, at);
+  };
+  return [along(b.x, b.w, PAGE_W), along(b.y, b.h, PAGE_H)];
+}
+
+/** Var kopian av from hamnar. Ligger en likadan redan där (originalet, eller en tidigare kopia) går den vidare. */
+export function placeCopy(elements: El[], from: El[]): [number, number] {
+  const [dx, dy] = copyOffset(from.map(frameOf).reduce(unionBox));
+  const a = boxOf(from[0]);
+  const near = (p: number, q: number) => Math.abs(p - q) < 1;
+  const taken = (x: number, y: number) =>
+    elements.some((e) => {
+      const b = boxOf(e);
+      return e.type === from[0].type && near(b.x, a.x + x) && near(b.y, a.y + y) && near(b.w, a.w) && near(b.h, a.h);
+    });
+  for (let k = 1; k <= 20; k++) for (const n of [k, -k]) if (!taken(dx * n, dy * n)) return [dx * n, dy * n];
+  return [dx, dy];
 }
 
 /** Så stor del av ytan ska stämma för att den ritade formen ska rättas till. */
