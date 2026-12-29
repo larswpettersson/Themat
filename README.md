@@ -227,6 +227,8 @@ npm run test:e2e     # end-to-end i Chromium (Playwright); Claude mockas, ingen 
 npm run eval         # pedagogisk utvärdering mot riktiga Claude, se nedan
 ```
 
+GitHub kör lint, typkontroll, enhetstester, alla byggen och end-to-end-testerna på varje pull request (`.github/workflows/tester.yml`).
+
 ### Pedagogisk utvärdering (`npm run eval`)
 
 Fotografera eller skriv ut riktiga uträkningar och lägg dem i `eval/cases/`, en bild och en JSON-fil per fall:
