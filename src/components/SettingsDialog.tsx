@@ -235,7 +235,7 @@ function VoicePicker({ value, onChange }: { value: string; onChange: (id: string
       ))}
       {!CLOUD && GOOGLE && (
         <p className="hint-text">
-          Samma röst på alla enheter: en vuxen kan skapa färdigt ljud till ett explanogram.{" "}
+          Samma röst på alla enheter: en vuxen kan skapa eller läsa in färdigt ljud till ett explanogram.{" "}
           <a href={ARTEFACT ? "https://larswpettersson.github.io/Themat/rost.html" : "rost.html"} target={ARTEFACT ? "_blank" : undefined} rel="noreferrer">
             Skapa röst
           </a>

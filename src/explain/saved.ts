@@ -12,6 +12,8 @@ import { soundIds, type SoundFile } from "./soundFile";
 
 interface Loaded {
   voice: string;
+  /** Skapad av en AI. Det ska synas för den som lyssnar. */
+  ai: boolean;
   /** Hur lång tid rösten tar på sig jämfört med phraseMs. */
   pace: number;
   urls: Map<string, string>;
@@ -31,7 +33,7 @@ export async function preloadSound(id: string): Promise<void> {
       file.parts.map((p) => [p.text, URL.createObjectURL(new Blob([Uint8Array.from(atob(p.mp3), (c) => c.charCodeAt(0))], { type: "audio/mpeg" }))]),
     );
     const sum = (f: (p: SoundFile["parts"][number]) => number) => file.parts.reduce((n, p) => n + f(p), 0);
-    loaded.set(id, { voice: file.voice, pace: sum((p) => p.ms) / sum((p) => phraseMs(p.text)), urls });
+    loaded.set(id, { voice: file.voice, ai: file.kind !== "recorded", pace: sum((p) => p.ms) / sum((p) => phraseMs(p.text)), urls });
   } catch (e) {
     console.warn("[ljud] kunde inte hämtas", e);
   } finally {

@@ -5,10 +5,11 @@ import { storage } from "../lib/storage";
 import { saveNotebookFile } from "../localFile";
 import type { Notebook, NotebookIndexEntry, Page } from "../types";
 import { synthesize, VOICE } from "./google";
+import { MAX_MS, record, type Recording } from "./record";
 
 /*
- * Verktyget där en vuxen skapar ljud till ett explanogram, lyssnar och
- * godkänner. En egen sida, skild från appen som eleven använder: Googles
+ * Verktyget där en vuxen skapar ljud till ett explanogram, eller läser in det
+ * själv, lyssnar och godkänner. En egen sida, skild från appen som eleven använder: Googles
  * villkor tillåter inte att appar för barn skapar rösten.
  */
 
@@ -17,6 +18,11 @@ const KEY = "themat.rost.google";
 const DRIVE_MAX = 900_000;
 
 type Part = { mp3: string; ms: number };
+type Kind = SoundFile["kind"];
+const VOICES: { kind: Kind; name: string; voice: string }[] = [
+  { kind: "ai", name: "Google Kore", voice: VOICE },
+  { kind: "recorded", name: "Min egen röst", voice: "Inspelad röst" },
+];
 /** Blocket som är öppet. onDevice: det ligger i webbläsaren, annars kom det från en fil. */
 interface Open {
   nb: Notebook;
@@ -73,20 +79,21 @@ export function Rost() {
     }
   };
 
-  /** Spara det godkända ljudet till en sida. */
-  const approve = async (pageId: string, sound: SoundFile) => {
+  /** Spara det godkända ljudet till en sida, eller ta bort det (null). */
+  const approve = async (pageId: string, sound: SoundFile | null) => {
     if (!open) return;
     // Blocket kan ha ändrats i appen sedan det öppnades här: bara ljudet byts.
     const now = open.onDevice ? await storage.load(open.nb.id) : open.nb;
     const page = now?.pages.find((p) => p.id === pageId);
     if (!now || !page?.explain) throw new Error("Sidan finns inte kvar i blocket.");
     const old = page.explain.audio;
-    const explain = { ...page.explain, audio: sound.id, updatedAt: Date.now() };
+    const explain = { ...page.explain, audio: sound?.id, updatedAt: Date.now() };
     const nb = { ...now, updatedAt: Date.now(), pages: now.pages.map((p) => (p === page ? { ...p, explain } : p)) };
-    const sounds = new Map(open.sounds).set(sound.id, sound);
+    const sounds = new Map(open.sounds);
+    if (sound) sounds.set(sound.id, sound);
     if (old) sounds.delete(old);
     if (open.onDevice) {
-      await storage.saveSound(sound);
+      if (sound) await storage.saveSound(sound);
       await storage.save(nb);
       const list = (await storage.list()) ?? [];
       await storage.saveList(list.map((e) => (e.id === nb.id ? { ...e, updatedAt: nb.updatedAt } : e)));
@@ -110,11 +117,11 @@ export function Rost() {
       <a href="./">← Till Themat</a>
       <h1>Röst till explanogram</h1>
       <p>
-        För dig som är vuxen. Skapa ljudet med rösten {VOICE}, lyssna och godkänn. Sedan låter explanogrammet likadant på alla enheter. Texten i beskrivningen skickas till Google, så ta bort namn och
-        annat privat först.
+        För dig som är vuxen. Skapa ljudet med rösten {VOICE} eller läs in det själv, lyssna och godkänn. Sedan låter explanogrammet likadant på alla enheter. Med {VOICE} skickas texten i beskrivningen
+        till Google, så ta bort namn och annat privat först. Din egen inspelning görs på enheten och skickas inte till någon rösttjänst, men den följer med blocket när det sparas i Drive eller delas.
       </p>
       <section>
-        <h2>1. Googles nyckel</h2>
+        <h2>1. Googles nyckel (bara för {VOICE})</h2>
         <label>
           Nyckel till Cloud Text-to-Speech
           <input
@@ -192,19 +199,49 @@ interface PageProps {
   number: number;
   apiKey: string;
   saved: SoundFile | undefined;
-  approve(pageId: string, sound: SoundFile): Promise<void>;
+  approve(pageId: string, sound: SoundFile | null): Promise<void>;
 }
 
 function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
   const texts = textsOf(page);
-  const [parts, setParts] = useState(() => new Map<string, Part>(saved?.parts.map((p) => [p.text, p])));
-  const [changed, setChanged] = useState(false);
+  const [kind, setKind] = useState<Kind>(saved?.kind ?? "ai");
+  // Rösterna hålls isär, så att de aldrig blandas i samma explanogram.
+  const [made, setMade] = useState<Record<Kind, Map<string, Part>>>(() => {
+    const own = new Map<string, Part>(saved?.parts.map((p) => [p.text, p]));
+    return { ai: new Map(), recorded: new Map(), ...(saved ? { [saved.kind]: own } : {}) };
+  });
+  const parts = made[kind];
+  const setPart = (of: Kind, text: string, part: Part) => {
+    setMade((old) => ({ ...old, [of]: new Map(old[of]).set(text, part) }));
+    setChanged((old) => ({ ...old, [of]: true }));
+  };
+  const [changed, setChanged] = useState<Record<Kind, boolean>>({ ai: false, recorded: false });
+  /** Meningen som läses in. since = null tills mikrofonen är igång. */
+  const [reading, setReading] = useState<{ text: string; since: number | null } | null>(null);
+  const [seconds, setSeconds] = useState(0);
+  const recording = useRef<{ text: string; mic: Recording | null } | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [playing, setPlaying] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
-  useEffect(() => () => audio.current?.pause(), []);
+  useEffect(
+    () => () => {
+      audio.current?.pause();
+      recording.current?.mic?.cancel();
+      recording.current = null;
+    },
+    [],
+  );
+  // Inget sparas förrän det är godkänt: varna innan sidan stängs.
+  const unsaved = changed.ai || changed.recorded || reading !== null;
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
 
+  const own = kind === "recorded";
   const missing = texts.filter((t) => !parts.has(t));
   const ready = !missing.length;
 
@@ -237,8 +274,7 @@ function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
       for (const [i, text] of wanted.entries()) {
         setBusy(`Skapar ljud ${i + 1} av ${wanted.length}…`);
         const part = await synthesize(text, apiKey);
-        setParts((old) => new Map(old).set(text, part));
-        setChanged(true);
+        setPart("ai", text, part);
       }
     } catch (e) {
       setError(message(e));
@@ -247,13 +283,81 @@ function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
     }
   };
 
+  /** Sluta läsa in. Den gamla inspelningen är kvar tills den nya är klar. */
+  const finish = async () => {
+    const now = recording.current;
+    if (!now?.mic) return;
+    recording.current = null;
+    setReading(null);
+    setBusy("Gör klart ljudet…");
+    try {
+      setPart("recorded", now.text, await now.mic.stop());
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  /** Den röda pricken: börja läsa in meningen, eller sluta. */
+  const toggleReading = async (text: string) => {
+    if (recording.current) {
+      if (recording.current.text === text) await finish();
+      return;
+    }
+    stop();
+    setError("");
+    const mine: { text: string; mic: Recording | null } = { text, mic: null };
+    recording.current = mine;
+    setReading({ text, since: null });
+    const end = (why: string) => {
+      if (recording.current !== mine) return;
+      recording.current = null;
+      setReading(null);
+      setError(why);
+    };
+    try {
+      const mic = await record(() => end("Inspelningen avbröts. Läs in meningen igen."));
+      if (recording.current !== mine) return mic.cancel();
+      mine.mic = mic;
+      setSeconds(0);
+      setReading({ text, since: Date.now() });
+    } catch (e) {
+      end(message(e));
+    }
+  };
+  const since = reading?.since ?? null;
+  useEffect(() => {
+    if (since === null) return;
+    const timer = setInterval(() => {
+      setSeconds(Math.floor((Date.now() - since) / 1000));
+      if (Date.now() - since >= MAX_MS) void finish();
+    }, 250);
+    return () => clearInterval(timer);
+    // finish läser bara det som pågår just nu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [since]);
+
+  const remove = async () => {
+    if (!confirm("Ta bort ljudet till den här sidan? Texten är kvar.")) return;
+    stop();
+    setError("");
+    try {
+      await approve(page.id, null);
+      setMade({ ai: new Map(), recorded: new Map() });
+      setChanged({ ai: false, recorded: false });
+    } catch (e) {
+      setError(`Ljudet gick inte att ta bort. ${message(e)}`);
+    }
+  };
+
   const save = async () => {
     stop();
     setError("");
     setBusy("Sparar…");
     try {
-      await approve(page.id, { id: newSoundId(), kind: "ai", voice: VOICE, parts: texts.map((text) => ({ text, ...parts.get(text)! })) });
-      setChanged(false);
+      await approve(page.id, { id: newSoundId(), kind, voice: VOICES.find((v) => v.kind === kind)!.voice, parts: texts.map((text) => ({ text, ...parts.get(text)! })) });
+      setChanged((old) => ({ ...old, [kind]: false }));
     } catch (e) {
       setError(`Ljudet gick inte att spara. ${message(e)}`);
     } finally {
@@ -265,25 +369,59 @@ function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
   return (
     <section aria-label={`Sida ${number}`}>
       <h2>3. Sida {number}</h2>
+      <fieldset className="voice" disabled={!!busy || reading !== null}>
+        <legend>Röst</legend>
+        {VOICES.map((v) => (
+          <label key={v.kind}>
+            <input
+              type="radio"
+              name={`rost-${page.id}`}
+              checked={kind === v.kind}
+              onChange={() => {
+                stop();
+                setError("");
+                setKind(v.kind);
+              }}
+            />{" "}
+            {v.name}
+          </label>
+        ))}
+      </fieldset>
+      {own && <p className="hint-text">Tryck på Spela in, läs meningen och tryck en gång till. Tystnaden före och efter klipps bort. Blir det fel spelar du in meningen igen.</p>}
       <ol>
-        {texts.map((t) => (
-          <li key={t} className={playing === t ? "playing" : ""}>
-            {t}
-            {parts.has(t) && (
-              <>
-                <button type="button" aria-label={`Lyssna på ${t}`} onClick={() => play([t])}>
+        {texts.map((t) => {
+          const part = parts.get(t);
+          const mine = reading?.text === t;
+          return (
+            <li key={t} className={playing === t ? "playing" : ""}>
+              {t}
+              {own && (
+                <button type="button" className={`rec${mine ? " active" : ""}`} aria-label={`Spela in ${t}`} aria-pressed={mine} disabled={!!busy || (reading !== null && !mine)} onClick={() => void toggleReading(t)}>
+                  <span className="rec-mark" aria-hidden />
+                  Spela in
+                </button>
+              )}
+              {(own || part) && (
+                <button type="button" aria-label={`Lyssna på ${t}`} disabled={!part || reading !== null} onClick={() => play([t])}>
                   Lyssna
                 </button>
+              )}
+              {!own && part && (
                 <button type="button" aria-label={`Gör om ${t}`} disabled={!!busy || !apiKey} onClick={() => void create([t])}>
                   Gör om
                 </button>
-              </>
-            )}
-          </li>
-        ))}
+              )}
+              {own && (
+                <small role={mine ? "status" : undefined} className={mine ? "now" : ""}>
+                  {mine ? (since === null ? "Startar mikrofonen…" : `Läs nu. ${seconds} s`) : part ? `Inspelad, ${Math.max(1, Math.round(part.ms / 1000))} s` : "Inte inspelad"}
+                </small>
+              )}
+            </li>
+          );
+        })}
       </ol>
       <div className="row">
-        {!ready && (
+        {!own && !ready && (
           <button type="button" className="primary" disabled={!!busy || !apiKey} onClick={() => void create(missing)}>
             Skapa ljud ({missing.reduce((n, t) => n + t.length, 0)} tecken)
           </button>
@@ -294,19 +432,26 @@ function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
               Stoppa
             </button>
           ) : (
-            <button type="button" onClick={() => play(texts)}>
+            <button type="button" disabled={reading !== null} onClick={() => play(texts)}>
               Spela allt
             </button>
           ))}
-        {ready && changed && (
-          <button type="button" className="primary" disabled={!!busy} onClick={() => void save()}>
+        {ready && changed[kind] && (
+          <button type="button" className="primary" disabled={!!busy || reading !== null} onClick={() => void save()}>
             Godkänn och spara
           </button>
         )}
+        {saved && (
+          <button type="button" disabled={!!busy || reading !== null} onClick={() => void remove()}>
+            Ta bort ljudet
+          </button>
+        )}
         {busy && <span role="status">{busy}</span>}
-        {ready && !changed && !busy && <span role="status">Ljudet är godkänt och sparat.</span>}
+        {own && !ready && <span>{`${texts.length - missing.length} av ${texts.length} meningar inspelade`}</span>}
+        {ready && saved?.kind === kind && !changed[kind] && !busy && <span role="status">Ljudet är godkänt och sparat.</span>}
       </div>
-      {!apiKey && !ready && <p className="hint-text">Lägg in nyckeln först.</p>}
+      {ready && changed[kind] && saved && saved.kind !== kind && <p className="hint-text">Ljudet med {saved.voice === VOICE ? VOICE : "din egen röst"} ersätts när du godkänner.</p>}
+      {!own && !apiKey && !ready && <p className="hint-text">Lägg in nyckeln först.</p>}
       {ready && size > DRIVE_MAX && <p className="hint-text">Ljudet är längre än ungefär två och en halv minuter. Då kan det vara för stort för Google Drive-kopplingen i Claude. Dela gärna upp explanogrammet på två sidor.</p>}
       {error && <p role="alert">{error}</p>}
     </section>

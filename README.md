@@ -93,7 +93,7 @@ Så här skapar du klient-ID:t:
 
 ## Röst till explanogram
 
-Enhetens röst låter olika på olika enheter. En vuxen kan därför skapa färdigt ljud med Googles röst **Kore**, och då låter explanogrammet likadant överallt, även i Claude-appen på iPad. Det görs på en egen sida: ⚙ → *Skapa röst*, eller https://larswpettersson.github.io/Themat/rost.html.
+Enhetens röst låter olika på olika enheter. En vuxen kan därför skapa färdigt ljud med Googles röst **Kore**, och då låter explanogrammet likadant överallt, även i Claude-appen på iPad. Den vuxna kan också läsa in texten med sin egen röst, se nedan. Det görs på en egen sida: ⚙ → *Skapa röst*, eller https://larswpettersson.github.io/Themat/rost.html.
 
 1. Lägg in nyckeln (se nedan) och välj ett block, eller öppna blockets fil.
 2. Tryck **Skapa ljud**, lyssna och gör om fraser som låter fel.
@@ -101,6 +101,8 @@ Enhetens röst låter olika på olika enheter. En vuxen kan därför skapa färd
 4. För en annan enhet: **Spara som fil**. För Themat i Claude sparas filen i mappen *Themat* i Google Drive. Radera sedan det gamla blocket utan ljud.
 
 Ljudet är MP3 i 32 kbit/s, ungefär 0,25 MB per minut. Spelaren visar att rösten är AI-genererad. Ändras texten efteråt läser enhetens röst tills ljudet har skapats på nytt; bara de ändrade fraserna behöver göras om.
+
+**Egen röst:** välj *Min egen röst* vid sidan i steg 3. Tryck **Spela in**, läs meningen och tryck en gång till. Tystnaden före och efter klipps bort. Blir det fel spelar du in meningen igen; avbryts inspelningen är den gamla kvar. Ingen nyckel behövs. Ljudet görs om till MP3 på enheten med [lamejs](https://github.com/shijinyu/lamejs) (LGPL-3.0) och skickas inte till någon rösttjänst, men det följer med blocket när det sparas i Drive eller som fil. Det fungerar inte i Claude, där appen inte får använda mikrofonen: spela in på webbsidan och flytta filen. En sida har en röst i taget, så den nya ersätter den gamla när du godkänner. **Ta bort ljudet** tar bort det, och texten är kvar.
 
 **Nyckeln** (engångsinställning, kräver ett betalkonto hos Google):
 
@@ -228,6 +230,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-EXPL-13 | Hastigheten växlar 1, 1,25, 1,5 och 0,75 och gäller både pennan och rösten direkt. Enhetens röst läser om frasen i den nya farten | enhet, e2e |
 | K-LJUD-01, A-LJUD-01, U-LJUD-01 | Ljud som är sparat i förväg spelas i explanogrammet i stället för enhetens röst, i vald hastighet och efter omladdning. Stämmer texten inte längre med ljudet läser enhetens röst allt. Ljudet raderas med blocket. I artefakten ligger ljudet i en egen fil i Drive, som inte skickas om när blocket ändras | e2e |
 | K-LJUD-02 | En vuxen skapar ljudet på en egen sida (`rost.html`), lyssnar, gör om fraser och godkänner. Inget sparas före godkännandet, och nyckeln följer aldrig med i filen | e2e |
+| K-LJUD-05 | En vuxen kan läsa in explanogrammet själv på samma sida, en mening i taget, och göra om en mening eller ta bort ljudet. Inget skickas iväg. En avbruten inspelning ersätter aldrig den gamla, och en tyst sparas aldrig. Egen röst märks inte som AI | enhet, e2e |
 | K-LJUD-03, K-LJUD-04 | Ljudet följer med när blocket sparas som fil, i Google Drive eller i mappen, och två kopior av ett block delar aldrig ljudfil | enhet, e2e |
 | A-VOICE-07 | Claudes röst byter fart mitt i frasen, mellan 0,7 och 1,5 | e2e |
 | A-VOICE-06 | Claudes röst och enhetens röst hörs aldrig samtidigt, och enhetens röst startar direkt i trycket | e2e |

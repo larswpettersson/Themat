@@ -181,7 +181,7 @@ function Player({ index, page }: { index: number; page: Page }) {
           {voice && !sound && noSound && (
             <small>{noSound === "changed" ? "Texten har ändrats sedan ljudet skapades." : "Det sparade ljudet är inte hämtat."} Enhetens röst läser.</small>
           )}
-          {voice && sound && !voiceFailed && <small>Rösten är AI-genererad ({sound}).</small>}
+          {voice && sound?.ai && !voiceFailed && <small>Rösten är AI-genererad ({sound.voice}).</small>}
           {voice && waitsForSound && <small>Tryck på ljudknappen i raden för att höra Claudes röst.</small>}
         </p>
       )}
