@@ -60,6 +60,22 @@ export async function checkCalmToolbar(page: Page) {
   }
 }
 
+/**
+ * K-TOOLBAR-03: raden är en rad på alla bredder. På iPad (från 744) ryms alla
+ * knappar utan att scrolla. Smalare än så scrollar raden, och Mer syns ändå.
+ */
+export async function checkOneRow(page: Page) {
+  const bar = page.locator("header.toolbar");
+  for (const width of [1100, 1024, 1000, 901, 820, 768, 744, 507, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect((await bar.boundingBox())!.height, `${width}`).toBeLessThanOrEqual(56);
+    const hidden = await bar.evaluate((el) => el.scrollWidth - el.clientWidth);
+    if (width >= 744) expect(hidden, `${width}`).toBe(0);
+    const more = (await bar.getByRole("button", { name: "Mer", exact: true }).boundingBox())!;
+    expect(more.x + more.width, `${width}`).toBeLessThanOrEqual(width);
+  }
+}
+
 /** K-HELP-01: Hjälp förklarar varje knapp i raden och under Mer, och Esc stänger. */
 export async function checkHelpCoversAll(page: Page) {
   const names = [...(await toolbarNames(page)), ...(await moreItems(page))].map((n) => n.split(":")[0]);

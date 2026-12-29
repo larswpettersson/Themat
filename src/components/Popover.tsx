@@ -45,24 +45,32 @@ export function Popover({
   }, [open]);
 
   const menu = useRef<HTMLDivElement>(null);
-  // Håll menyn inne på skärmen (t.ex. när verktygsraden radbryter och Mer hamnar till vänster).
+  // Lägg menyn under knappen, eller ovanför när den inte får plats där. Alltid inne på skärmen.
   useLayoutEffect(() => {
     if (!open) return;
     const fit = () => {
       const el = menu.current;
-      if (!el) return;
+      const b = root.current?.getBoundingClientRect();
+      if (!el || !b) return;
       el.style.translate = "";
       const r = el.getBoundingClientRect();
       const m = 8;
-      let dx = 0;
-      if (r.right > window.innerWidth - m) dx = window.innerWidth - m - r.right;
-      if (r.left + dx < m) dx = m - r.left;
-      if (dx) el.style.translate = `${Math.round(dx)}px 0`;
+      const wanted = align === "end" ? b.right - r.width : b.left;
+      const left = Math.max(m, Math.min(wanted, window.innerWidth - m - r.width));
+      const lowest = window.innerHeight - m - r.height;
+      const below = b.bottom + 6;
+      const above = b.top - 6 - r.height;
+      const top = below <= lowest ? below : above >= m ? above : Math.max(m, lowest);
+      el.style.translate = `${Math.round(left - r.left)}px ${Math.round(top - r.top)}px`;
     };
     fit();
     window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }, [open]);
+    window.addEventListener("scroll", fit, true);
+    return () => {
+      window.removeEventListener("resize", fit);
+      window.removeEventListener("scroll", fit, true);
+    };
+  }, [open, align]);
 
   // Fokus till det valda (eller första) alternativet när menyn öppnas.
   useEffect(() => {
@@ -82,7 +90,7 @@ export function Popover({
   };
 
   return (
-    <span className="popover-root" ref={root}>
+    <span className={`popover-root ${align}`} ref={root}>
       <button
         className={`${className}${open ? " open" : ""}`}
         aria-label={label}
@@ -94,7 +102,7 @@ export function Popover({
         {trigger}
       </button>
       {open && (
-        <div ref={menu} className={`popover ${align}`} role="menu" aria-label={menuLabel} onKeyDown={onMenuKey}>
+        <div ref={menu} className="popover" role="menu" aria-label={menuLabel} onKeyDown={onMenuKey}>
           {children(() => setOpen(false))}
         </div>
       )}

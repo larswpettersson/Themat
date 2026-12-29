@@ -1,7 +1,8 @@
+import { Cloud, CloudAlert, CloudCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { onSaveState, type SaveState } from "./kv";
 
-/** "Sparat i Drive" / "Sparar…" / "Inte sparat", i verktygsraden. */
+/** "Sparat i Drive" / "Sparar…" / "Inte sparat", i verktygsraden. En ikon när raden är smal. */
 export function SaveStatus() {
   const [s, setS] = useState<SaveState>({ kind: "idle" });
   useEffect(() => onSaveState(setS), []);
@@ -14,13 +15,15 @@ export function SaveStatus() {
         : s.kind === "saved"
           ? "Sparat i Drive"
           : "Inte sparat";
+  const Icon = s.kind === "error" ? CloudAlert : s.kind === "saved" ? CloudCheck : Cloud;
   return (
     <span
       className={`save-status ${s.kind}`}
       data-testid="save-status"
       data-tip={s.kind === "error" ? s.message : undefined}
     >
-      {text}
+      <Icon className="save-icon" size={20} strokeWidth={1.8} aria-hidden />
+      <span className="save-text">{text}</span>
     </span>
   );
 }

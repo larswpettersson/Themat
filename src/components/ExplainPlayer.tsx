@@ -306,7 +306,7 @@ function OrderPanel({
   const list = useRef<HTMLOListElement>(null);
   const panel = useRef<HTMLElement>(null);
 
-  // Panelen ligger under verktygsraden, som kan vara en eller två rader hög.
+  // Panelen ligger under verktygsraden.
   useLayoutEffect(() => {
     const place = () => {
       const bottom = document.querySelector(".toolbar")?.getBoundingClientRect().bottom ?? 0;
@@ -571,7 +571,7 @@ function RecorderBox() {
   const { parts, part, playing } = usePlayer();
   const busy = useStore((s) => s.tutor.kind === "thinking");
   const box = useRef<HTMLDivElement>(null);
-  // Smal skärm: rutan ligger under verktygsraden, som kan ha flera rader.
+  // Smal skärm: rutan ligger under verktygsraden.
   useLayoutEffect(() => {
     const bottom = document.querySelector(".toolbar")?.getBoundingClientRect().bottom ?? 0;
     box.current?.style.setProperty("--toolbar", `${Math.max(0, bottom)}px`);
