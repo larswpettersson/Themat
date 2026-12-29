@@ -712,7 +712,7 @@ test.describe("med Claude", () => {
     const insert = player.getByRole("button", { name: "Infoga text" });
     const hint = page.getByTestId("explain-place");
     const pen = page.getByRole("button", { name: "Penna", exact: true });
-    const layout = () => player.locator("button, small, input").evaluateAll((els) => els.map((e) => {
+    const layout = () => player.locator("button:not(.explain-place *), small, input").evaluateAll((els) => els.map((e) => {
       const r = e.getBoundingClientRect();
       return [e.textContent, r.x, r.y, r.width, r.height].join(" ");
     }));
@@ -720,7 +720,7 @@ test.describe("med Claude", () => {
     // Utan ordningen ligger meddelandet närmast raden.
     await player.getByRole("button", { name: "Ordningen" }).click();
     // Varken text, storlek eller plats ändras i raden, och meddelandet täcker den inte.
-    for (const [width, height] of [[1366, 768], [1180, 820], [1024, 768], [820, 1180], [390, 844]] as const) {
+    for (const [width, height] of [[1366, 768], [1180, 820], [1024, 768], [820, 1180], [390, 844], [360, 740]] as const) {
       await page.setViewportSize({ width, height });
       const before = await layout();
       await insert.click();
@@ -769,11 +769,44 @@ test.describe("med Claude", () => {
     await expect(pen).toHaveClass(/active/);
   });
 
+  test("A-HAND-11: meddelandet är inte i vägen, och tidslinjen avbryter", async ({ page }) => {
+    await draw(page, [60, 120], [160, 130]);
+    await menuItem(page, "Redigera explanogram");
+    const player = page.getByRole("region", { name: "Spela upp" });
+    const insert = player.getByRole("button", { name: "Infoga text" });
+    const hint = page.getByTestId("explain-place");
+    await insert.click();
+    for (const t of ["40", "20"]) await player.getByRole("slider", { name: "Tidslinje" }).fill(t);
+    await expect(hint).toHaveCount(0);
+    await expect(insert).toHaveAttribute("aria-pressed", "false");
+
+    // Ett tryck på texten i meddelandet når sidan under det.
+    await insert.click();
+    const h = (await hint.boundingBox())!;
+    await page.mouse.click(h.x + 40, h.y + h.height / 2);
+    await expect(page.getByRole("dialog", { name: "Infoga text" })).toBeVisible();
+  });
+
+  for (const how of ["Klar och Spela upp", "Nytt block"] as const) {
+    test(`A-HAND-12: verktyget kommer tillbaka när markeringen försvinner (${how})`, async ({ page }) => {
+      const player = await askAndWait(page);
+      await answer(page);
+      await expect(page.locator("path.picked")).toHaveCount(3);
+      if (how === "Nytt block") await menuItem(page, "Nytt block");
+      else {
+        await player.getByRole("button", { name: "Klar" }).click();
+        await page.getByRole("button", { name: "Spela upp" }).click();
+      }
+      await expect(page.locator("path.picked")).toHaveCount(0);
+      await expect(page.locator("svg.tool-pen").first()).toBeVisible();
+    });
+  }
+
   test("K-EXPL-17: alla knappar får plats i raden när det är pausat, på dator, iPad och telefon", async ({ page }) => {
     await draw(page, [60, 120], [160, 130]);
     await menuItem(page, "Redigera explanogram");
     const player = page.getByRole("region", { name: "Spela upp" });
-    for (const [width, height, rows] of [[1366, 768, 1], [1180, 820, 1], [1024, 768, 2], [820, 1180, 2], [768, 1024, 2], [390, 844, 3]] as const) {
+    for (const [width, height, rows] of [[1366, 768, 1], [1180, 820, 1], [1024, 768, 2], [820, 1180, 2], [768, 1024, 2], [390, 844, 3], [360, 740, 3]] as const) {
       await page.setViewportSize({ width, height });
       const outside = await player.locator("button, small").evaluateAll((els, w) => els.filter((e) => {
         const r = e.getBoundingClientRect();

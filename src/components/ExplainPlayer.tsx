@@ -153,7 +153,7 @@ function Player({ index, page }: { index: number; page: Page }) {
     if (voiceFailed || playing) {
       const from = cueAt(tl, t)?.start ?? t;
       speakInClick(tl, from);
-      usePlayer.setState({ t: from, playing: true, showing: true, selected: null, attempt: attempt + 1 });
+      usePlayer.setState({ t: from, playing: true, showing: true, placing: false, selected: null, attempt: attempt + 1 });
     }
     usePlayer.setState({ voice: true });
   };
@@ -170,15 +170,6 @@ function Player({ index, page }: { index: number; page: Page }) {
             <small role="alert">Rösten hörs inte. Kontrollera ljudlöst läge och volymen, och tryck på högtalaren.</small>
           )}
         </p>
-      )}
-      {/* Över sidan och inte i raden, så att inget i raden flyttas eller byter text. */}
-      {placing && (
-        <div className="explain-subtitle explain-place no-print" role="status" data-testid="explain-place">
-          Tryck där texten ska stå
-          <button className="icon" aria-label="Avbryt" data-tip="Avbryt (Esc)" onClick={() => usePlayer.setState({ placing: false })}>
-            <X size={20} aria-hidden />
-          </button>
-        </div>
       )}
       <div className="explain-bar no-print" role="region" aria-label="Spela upp" data-ended={atEnd}>
         <button className="icon" aria-label={playing ? "Pausa" : "Spela"} disabled={recording} onClick={togglePlay}>
@@ -217,7 +208,7 @@ function Player({ index, page }: { index: number; page: Page }) {
             onClick={() => (recording ? useRecorder.getState().stop() : useRecorder.getState().start(index))}
           >
             {recording ? <Square size={16} fill="currentColor" aria-hidden /> : <MessageSquareText size={18} aria-hidden />}
-            {recording ? "Klar" : "Berätta"}
+            {recording ? "Klar" : <span className="explain-tell">Berätta</span>}
           </button>
         )}
         {!playing && !recording && (
@@ -285,6 +276,15 @@ function Player({ index, page }: { index: number; page: Page }) {
           <button className="explain-done" data-tip="Klar (Esc). Allt är sparat." onClick={close}>
             Klar
           </button>
+        )}
+        {/* Ligger ovanför raden, hur hög den än är, så att inget i raden flyttas eller byter text. */}
+        {placing && (
+          <div className="explain-place" role="status" data-testid="explain-place">
+            Tryck där texten ska stå
+            <button className="icon" aria-label="Avbryt" data-tip="Avbryt (Esc)" onClick={() => usePlayer.setState({ placing: false })}>
+              <X size={20} aria-hidden />
+            </button>
+          </div>
         )}
       </div>
     </>

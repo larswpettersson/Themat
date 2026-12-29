@@ -423,6 +423,7 @@ export const useStore = create<State>()((set, get) => ({
       history: [],
       future: [],
       selection: null,
+      ...toolBack(get()),
       selectedId: null,
       activePage: 0,
       ruler: null,
@@ -440,6 +441,7 @@ export const useStore = create<State>()((set, get) => ({
       history: [],
       future: [],
       selection: null,
+      ...toolBack(get()),
       selectedId: null,
       activePage: 0,
       ruler: null,
@@ -565,6 +567,7 @@ export const useStore = create<State>()((set, get) => ({
       future: future.slice(0, -1),
       selectedId: null,
       selection: null,
+      ...toolBack(get()),
       activePage: Math.min(get().activePage, pages.length - 1),
     });
   },
@@ -660,7 +663,7 @@ export const useStore = create<State>()((set, get) => ({
     if (!notebook || !selection) return;
     get().checkpoint();
     const ids = new Set(selection.ids);
-    set({ notebook: erasePage(notebook, selection.pageIndex, (e) => ids.has(e.id)), selection: null });
+    set({ notebook: erasePage(notebook, selection.pageIndex, (e) => ids.has(e.id)), selection: null, ...toolBack(get()) });
   },
 
   duplicateSelection() {
@@ -919,7 +922,7 @@ export const useStore = create<State>()((set, get) => ({
   openExplain: (pageIndex) => {
     const nb = get().notebook;
     if (!nb) return;
-    set({ pie: null, selection: null, selectedId: null });
+    set((st) => ({ pie: null, selection: null, selectedId: null, ...toolBack(st) }));
     const i = Math.min(pageIndex ?? get().activePage, nb.pages.length - 1);
     usePlayer.getState().open(i);
     const page = nb.pages[i];
@@ -929,7 +932,7 @@ export const useStore = create<State>()((set, get) => ({
   editExplain: () => {
     const nb = get().notebook;
     if (!nb) return;
-    set({ pie: null, selection: null, selectedId: null });
+    set((st) => ({ pie: null, selection: null, selectedId: null, ...toolBack(st) }));
     usePlayer.getState().openPaused(Math.min(get().activePage, nb.pages.length - 1));
   },
   closeExplain: () => usePlayer.getState().close(),
@@ -942,7 +945,7 @@ export const useStore = create<State>()((set, get) => ({
   hideSteps(pageIndex, indexes) {
     const page = get().notebook?.pages[pageIndex];
     if (page && indexes.length) get().setExplain(pageIndex, hideSteps(page, indexes));
-    set({ selection: null });
+    get().clearSelection();
   },
   showHidden(pageIndex) {
     const page = get().notebook?.pages[pageIndex];

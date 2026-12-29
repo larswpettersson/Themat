@@ -230,6 +230,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-EXPL-18 | Steg som är borttagna ur uppspelningen blir inte bleka när det är pausat | e2e |
 | K-EXPL-19 | Har fliken varit i bakgrunden fortsätter uppspelningen där den var, och ingen fras hoppas över | enhet |
 | A-HAND-10 | Infoga text väljs som ett verktyg: raden ändras inte, en ram följer musen, och verktyget man hade kommer tillbaka | artefakt e2e |
+| A-HAND-11, A-HAND-12 | Meddelandet är inte i vägen för sidan, tidslinjen avbryter, och verktyget kommer tillbaka även när spelaren eller blocket byts | artefakt e2e |
 | A-HAND-01, A-HAND-02 | Infoga text skriver där man trycker och spelas upp där man pausade, även på en tom sida. Knappen finns bara i artefakten | artefakt e2e, e2e, utan Google, offline |
 | K-ROT-01 | Rotera vrider skärmen eller visar kortkommandot | e2e |
 | K-FS-01 | Helskärm-knappen slår på och av helskärm | e2e |

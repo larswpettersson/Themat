@@ -1196,22 +1196,29 @@ label.radio .hint-text {
   pointer-events: none;
 }
 .explain-place {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 2px 2px 2px 14px;
-  background: #fff;
-  color: var(--ink);
-  border: 1px solid var(--accent);
-  box-shadow: 0 1px 6px rgb(0 0 0 / 0.2);
+  font-size: 18px;
   white-space: nowrap;
-  pointer-events: auto;
+  background: #fff;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.2);
+  /* Trycket går igenom till sidan: texten kan stå även här. */
+  pointer-events: none;
 }
 .explain-place button.icon {
   width: 44px;
   height: 44px;
   border: 0;
   background: none;
+  pointer-events: auto;
 }
 .explain-recorder {
   width: min(560px, calc(100vw - 24px));
@@ -1311,7 +1318,8 @@ body:has(.explain-recorder) .pages {
   gap: 4px;
 }
 /* Ordningen ligger till höger: undertexten centreras i det som är kvar. */
-.explain-edit ~ .explain-subtitle {
+.explain-edit ~ .explain-subtitle,
+.explain-edit ~ .explain-bar .explain-place {
   left: calc(50% - 160px);
 }
 /* Smal skärm: ordningen är en låda nedifrån, så att sidan syns ovanför. */
@@ -1329,6 +1337,10 @@ body:has(.explain-recorder) .pages {
   .explain-edit ~ .explain-subtitle {
     left: 50%;
     bottom: calc(42vh + 72px);
+  }
+  .explain-edit ~ .explain-bar .explain-place {
+    left: 50%;
+    bottom: calc(100% + 42vh + 16px);
   }
   .explain-text {
     display: none;
@@ -1421,5 +1433,11 @@ button.icon.small {
   body:has(.explain-recorder) .pages {
     padding-top: 216px;
     padding-bottom: 60vh;
+  }
+}
+/* Smal telefon: Berätta är bara en ikon, så att alla knappar ryms på en rad. */
+@media (max-width: 400px) {
+  .explain-tell {
+    display: none;
   }
 }
