@@ -31,7 +31,8 @@ const session = (type: "play-and-record" | "playback") => {
   }
 };
 
-let latest = 0;
+/** Klar när mikrofonen är stängd efter förra inspelningen, även en som ångrades medan den startade. */
+let free: Promise<void> = Promise.resolve();
 
 function micError(e: unknown): Error {
   const name = e instanceof DOMException ? e.name : "";
@@ -45,9 +46,15 @@ function micError(e: unknown): Error {
 export async function record(onLost: () => void): Promise<Recording> {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") throw new Error("Den här webbläsaren kan inte spela in ljud.");
   let stream: MediaStream;
-  const mine = ++latest;
-  // En avbruten start får inte ändra ljudet för en nyare inspelning.
-  const quiet = () => mine === latest && session("playback");
+  // Bara en mikrofon åt gången.
+  const before = free;
+  let release = () => {};
+  free = new Promise((resolve) => (release = resolve));
+  await before;
+  const quiet = () => {
+    session("playback");
+    release();
+  };
   session("play-and-record");
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, noiseSuppression: true, autoGainControl: true } });
@@ -57,6 +64,7 @@ export async function record(onLost: () => void): Promise<Recording> {
   }
   let open = true;
   const close = () => {
+    if (!open) return;
     open = false;
     document.removeEventListener("visibilitychange", hidden);
     stream.getTracks().forEach((t) => t.stop());

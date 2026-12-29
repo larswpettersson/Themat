@@ -52,6 +52,8 @@ const Out = ({ href, children }: { href: string; children: ReactNode }) => (
 
 export function Rost() {
   const [key, setKey] = useState(readKey);
+  /** Sidan som spelar in just nu. */
+  const [mic, setMic] = useState<string | null>(null);
   const [index, setIndex] = useState<NotebookIndexEntry[]>([]);
   const [open, setOpen] = useState<Open | null>(null);
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
@@ -195,7 +197,7 @@ export function Rost() {
       </section>
       {open && !pages.length && <p>Blocket {open.nb.title} har ingen beskrivning än. Lägg till en med Berätta i Themat.</p>}
       {pages.map(({ page, number }) => (
-        <PageSound key={`${open!.nb.id} ${page.id}`} page={page} number={number} apiKey={key} saved={open!.sounds.get(page.explain?.audio ?? "")} approve={approve} />
+        <PageSound key={`${open!.nb.id} ${page.id}`} page={page} number={number} apiKey={key} saved={open!.sounds.get(page.explain?.audio ?? "")} approve={approve} micElsewhere={mic !== null && mic !== page.id} onMic={setMic} />
       ))}
       {open && pages.length > 0 && (
         <section>
@@ -219,9 +221,12 @@ interface PageProps {
   apiKey: string;
   saved: SoundFile | undefined;
   approve(pageId: string, sound: SoundFile | null): Promise<void>;
+  /** En annan sida spelar in: då är den här sidan tyst och låst. */
+  micElsewhere: boolean;
+  onMic(pageId: string | null): void;
 }
 
-function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
+function PageSound({ page, number, apiKey, saved, approve, micElsewhere, onMic }: PageProps) {
   const texts = textsOf(page);
   const [kind, setKind] = useState<Kind>(saved?.kind ?? "ai");
   // Rösterna hålls isär, så att de aldrig blandas i samma explanogram.
@@ -251,6 +256,18 @@ function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
     },
     [],
   );
+  const locked = reading !== null || micElsewhere;
+  const pageId = page.id;
+  const isReading = reading !== null;
+  useEffect(() => {
+    if (!isReading) return;
+    onMic(pageId);
+    return () => onMic(null);
+  }, [isReading, pageId, onMic]);
+  // Det som spelas här ska inte höras i inspelningen på en annan sida.
+  useEffect(() => {
+    if (micElsewhere) audio.current?.pause();
+  }, [micElsewhere]);
   // Inget sparas förrän det är godkänt: varna innan sidan stängs.
   const unsaved = changed.ai || changed.recorded || reading !== null;
   useEffect(() => {
@@ -277,6 +294,7 @@ function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
       URL.revokeObjectURL(a.src);
       a.src = mp3Url(part.mp3);
       a.onended = () => next(i + 1);
+      a.onpause = () => !a.ended && setPlaying(null);
       a.play().catch((e) => {
         if (e instanceof DOMException && e.name === "AbortError") return;
         setPlaying(null);
@@ -399,7 +417,7 @@ function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
   return (
     <section aria-label={`Sida ${number}`}>
       <h2>3. Sida {number}</h2>
-      <fieldset className="voice" disabled={!!busy || reading !== null}>
+      <fieldset className="voice" disabled={!!busy || locked}>
         <legend>Röst</legend>
         {VOICES.map((v) => (
           <label key={v.kind}>
@@ -426,13 +444,13 @@ function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
             <li key={t} className={playing === t ? "playing" : ""}>
               {t}
               {own && (
-                <button type="button" className={`rec${mine ? " active" : ""}`} aria-label={`Spela in ${t}`} aria-pressed={mine} disabled={!!busy || (reading !== null && !mine)} onClick={() => void toggleReading(t)}>
+                <button type="button" className={`rec${mine ? " active" : ""}`} aria-label={`Spela in ${t}`} aria-pressed={mine} disabled={!!busy || (locked && !mine)} onClick={() => void toggleReading(t)}>
                   <span className="rec-mark" aria-hidden />
                   Spela in
                 </button>
               )}
               {(own || part) && (
-                <button type="button" aria-label={`Lyssna på ${t}`} disabled={!part || reading !== null} onClick={() => play([t])}>
+                <button type="button" aria-label={`Lyssna på ${t}`} disabled={!part || locked} onClick={() => play([t])}>
                   Lyssna
                 </button>
               )}
@@ -462,17 +480,17 @@ function PageSound({ page, number, apiKey, saved, approve }: PageProps) {
               Stoppa
             </button>
           ) : (
-            <button type="button" disabled={reading !== null} onClick={() => play(texts)}>
+            <button type="button" disabled={locked} onClick={() => play(texts)}>
               Spela allt
             </button>
           ))}
         {ready && unsavedHere && (
-          <button type="button" className="primary" disabled={!!busy || reading !== null} onClick={() => void save()}>
+          <button type="button" className="primary" disabled={!!busy || locked} onClick={() => void save()}>
             Godkänn och spara
           </button>
         )}
         {saved && (
-          <button type="button" disabled={!!busy || reading !== null} onClick={() => void remove()}>
+          <button type="button" disabled={!!busy || locked} onClick={() => void remove()}>
             Ta bort ljudet
           </button>
         )}

@@ -3182,10 +3182,55 @@ test("K-LJUD-06: osparade inspelningar är kvar när det sparade ljudet med Kore
   await expect(section.getByRole("button", { name: /^Lyssna/ })).toHaveCount(0);
 });
 
-test("K-LJUD-06: tas ljudet bort på en sida är det kvar på en annan sida som delar det", async ({ page }) => {
+/** Två sidor som delar ett ljud. */
+function twoPages() {
   const nb = JSON.parse(soundBlockJson());
   nb.pages.push({ ...nb.pages[0], id: "p2", elements: nb.pages[0].elements.map((e: object, i: number) => ({ ...e, id: `två-${i}` })), explain: { ...nb.pages[0].explain, steps: [{ ids: ["två-0"] }, { ids: ["två-1"] }], narration: nb.pages[0].explain.narration.map((n: object, i: number) => ({ ...n, ids: [`två-${i}`] })) } });
-  await page.getByTestId("notebook-input").setInputFiles({ name: "delat.themat.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(nb)) });
+  return { name: "delat.themat.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(nb)) };
+}
+
+test("K-LJUD-06: bara en mikrofon är öppen åt gången, även med flera sidor och efter en ångrad start", async ({ page, context }) => {
+  await context.grantPermissions(["microphone"]);
+  await page.addInitScript(() => {
+    const w = window as unknown as { most: number; slow: boolean };
+    w.most = 0;
+    w.slow = false;
+    const all: MediaStreamTrack[] = [];
+    const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (c) => {
+      const stream = await get(c);
+      all.push(...stream.getTracks());
+      w.most = Math.max(w.most, all.filter((t) => t.readyState === "live").length);
+      if (w.slow) await new Promise((r) => setTimeout(r, 500));
+      return stream;
+    };
+  });
+  await page.getByTestId("notebook-input").setInputFiles(twoPages());
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(1000);
+  await page.goto("/rost.html");
+  await page.getByLabel("Block i webbappen på den här enheten").selectOption({ label: "Block med ljud" });
+  const section = (n: number) => page.getByRole("region", { name: `Sida ${n}` });
+  const row = (n: number) => section(n).getByRole("listitem").nth(0);
+  const rec = (n: number) => row(n).getByRole("button", { name: /^Spela in/ });
+  for (const n of [1, 2]) await section(n).getByRole("radio", { name: "Min egen röst" }).check();
+  await rec(1).click();
+  await expect(row(1)).toContainText("Läs nu.");
+  await expect(rec(2)).toBeDisabled();
+  await rec(1).click();
+  await expect(rec(2)).toBeEnabled();
+
+  // Ångra medan mikrofonen startar, och börja direkt på den andra sidan.
+  await page.evaluate(() => ((window as unknown as { slow: boolean }).slow = true));
+  await rec(1).click();
+  await rec(1).click();
+  await rec(2).click();
+  await expect(row(2)).toContainText("Läs nu.");
+  expect(await page.evaluate(() => (window as unknown as { most: number }).most)).toBe(1);
+});
+
+test("K-LJUD-06: tas ljudet bort på en sida är det kvar på en annan sida som delar det", async ({ page }) => {
+  await page.getByTestId("notebook-input").setInputFiles(twoPages());
   await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
   await page.waitForTimeout(1000);
   await page.goto("/rost.html");
