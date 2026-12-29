@@ -180,7 +180,7 @@ interface State {
   deleteNotebook(): Promise<void>;
   /** Ett nytt ljud har godkänts i en annan flik. */
   useNewSound(m: NewSound): void;
-  /** Hämta nya ljud från lagringen, när appen har legat vilande och inte kunnat höra om dem. */
+  /** Hämta nya och borttagna ljud från lagringen, när appen har legat vilande och inte kunnat höra om dem. */
   readNewSounds(): Promise<void>;
 
   setTool(t: Tool): void;
@@ -521,7 +521,7 @@ export const useStore = create<State>()((set, get) => ({
     for (const p of saved?.pages ?? []) {
       const audio = p.explain?.audio;
       const mine = get().notebook?.pages.find((x) => x.id === p.id)?.explain;
-      if (audio && mine && mine.audio !== audio) get().useNewSound({ blockId: id, pageId: p.id, audio });
+      if (p.explain && mine && mine.audio !== audio) get().useNewSound({ blockId: id, pageId: p.id, audio });
     }
   },
 

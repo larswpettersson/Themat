@@ -3023,7 +3023,7 @@ test("K-LJUD-02: en vuxen skapar, lyssnar på och godkänner ljudet på en egen 
   expect(await deviceVoice(page)).toEqual([]);
 });
 
-test("K-LJUD-06: en vuxen läser in explanogrammet, gör om en mening och tar bort ljudet, och egen röst märks inte som AI", async ({ page, context }) => {
+test("K-LJUD-08: en vuxen läser in explanogrammet, gör om en mening och tar bort ljudet, och egen röst märks inte som AI", async ({ page, context }) => {
   test.slow(); // Ljudet spelas in och spelas upp i verklig tid.
   await context.grantPermissions(["microphone"]);
   await spySound(page);
@@ -3117,7 +3117,7 @@ test("K-LJUD-06: en vuxen läser in explanogrammet, gör om en mening och tar bo
   expect(sent).toEqual([]);
 });
 
-test("K-LJUD-06: en inspelning som ångras eller fastnar medan mikrofonen startar stänger mikrofonen", async ({ page, context }) => {
+test("K-LJUD-08: en inspelning som ångras eller fastnar medan mikrofonen startar stänger mikrofonen", async ({ page, context }) => {
   await context.grantPermissions(["microphone"]);
   // Mikrofonen svarar först när testet säger till, och alla spår sparas.
   await page.addInitScript(() => {
@@ -3159,7 +3159,7 @@ test("K-LJUD-06: en inspelning som ångras eller fastnar medan mikrofonen starta
   expect(await tracks()).toEqual(["ended", "ended"]);
 });
 
-test("K-LJUD-06: osparade inspelningar är kvar när det sparade ljudet med Kore tas bort", async ({ page, context }) => {
+test("K-LJUD-08: osparade inspelningar är kvar när det sparade ljudet med Kore tas bort", async ({ page, context }) => {
   await context.grantPermissions(["microphone"]);
   await page.getByTestId("notebook-input").setInputFiles(soundBlock());
   await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
@@ -3189,7 +3189,7 @@ function twoPages() {
   return { name: "delat.themat.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(nb)) };
 }
 
-test("K-LJUD-06: bara en mikrofon är öppen åt gången, även med flera sidor och efter en ångrad start", async ({ page, context }) => {
+test("K-LJUD-08: bara en mikrofon är öppen åt gången, även med flera sidor och efter en ångrad start", async ({ page, context }) => {
   await context.grantPermissions(["microphone"]);
   await page.addInitScript(() => {
     const w = window as unknown as { most: number; slow: boolean };
@@ -3229,7 +3229,7 @@ test("K-LJUD-06: bara en mikrofon är öppen åt gången, även med flera sidor 
   expect(await page.evaluate(() => (window as unknown as { most: number }).most)).toBe(1);
 });
 
-test("K-LJUD-06: tas ljudet bort på en sida är det kvar på en annan sida som delar det", async ({ page }) => {
+test("K-LJUD-08: tas ljudet bort på en sida är det kvar på en annan sida som delar det", async ({ page }) => {
   await page.getByTestId("notebook-input").setInputFiles(twoPages());
   await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
   await page.waitForTimeout(1000);
@@ -3339,45 +3339,47 @@ test("K-LJUD-05: ljud som godkänns medan blocket är öppet i en annan flik skr
   expect((await storedKeys(page)).filter((k) => k.startsWith("ljud-"))).toEqual([]);
 });
 
-test("K-LJUD-06: kommer man tillbaka till en vilande sida hämtas det nya ljudet, och det nyss ritade är kvar", async ({ page }) => {
-  await page.getByTestId("notebook-input").setInputFiles(soundBlock());
-  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
-  await page.waitForTimeout(1000);
-  // Ett nytt ljud sparas utan att appen får veta det.
-  await page.evaluate(
-    () =>
-      new Promise<void>((done) => {
-        const open = indexedDB.open("keyval-store");
-        open.onsuccess = () => {
-          const tx = open.result.transaction("keyval", "readwrite");
-          const all = tx.objectStore("keyval");
-          const r = all.get("nb:ljudblock");
-          r.onsuccess = () => {
-            r.result.pages[0].explain.audio = "ljud-nytt";
-            all.put(r.result, "nb:ljudblock");
+for (const audio of ["ljud-nytt", undefined])
+  test(`K-LJUD-06: kommer man tillbaka till en vilande sida ${audio ? "hämtas det nya ljudet" : "är det borttagna ljudet borta"}, och det nyss ritade är kvar`, async ({ page }) => {
+    await page.getByTestId("notebook-input").setInputFiles(soundBlock());
+    await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+    await page.waitForTimeout(1000);
+    // Ljudet byts eller tas bort utan att appen får veta det.
+    await page.evaluate(
+      (audio) =>
+        new Promise<void>((done) => {
+          const open = indexedDB.open("keyval-store");
+          open.onsuccess = () => {
+            const tx = open.result.transaction("keyval", "readwrite");
+            const all = tx.objectStore("keyval");
+            const r = all.get("nb:ljudblock");
+            r.onsuccess = () => {
+              r.result.pages[0].explain.audio = audio;
+              all.put(r.result, "nb:ljudblock");
+            };
+            tx.oncomplete = () => (open.result.close(), done());
           };
-          tx.oncomplete = () => (open.result.close(), done());
-        };
-      }),
-  );
-  await draw(page, [100, 500], [300, 510]);
-  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
-  await draw(page, [100, 600], [300, 610]);
-  await expect(page.locator('path[data-author="student"]')).toHaveCount(4);
-  await page.waitForTimeout(1000);
-  const saved = await page.evaluate(
-    () =>
-      new Promise<{ pages: { elements: unknown[]; explain: { audio: string } }[] }>((resolve) => {
-        const open = indexedDB.open("keyval-store");
-        open.onsuccess = () => {
-          const r = open.result.transaction("keyval").objectStore("keyval").get("nb:ljudblock");
-          r.onsuccess = () => (open.result.close(), resolve(r.result));
-        };
-      }),
-  );
-  expect(saved.pages[0].explain.audio).toBe("ljud-nytt");
-  expect(saved.pages[0].elements).toHaveLength(4);
-});
+        }),
+      audio,
+    );
+    await draw(page, [100, 500], [300, 510]);
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await draw(page, [100, 600], [300, 610]);
+    await expect(page.locator('path[data-author="student"]')).toHaveCount(4);
+    await page.waitForTimeout(1000);
+    const saved = await page.evaluate(
+      () =>
+        new Promise<{ pages: { elements: unknown[]; explain: { audio: string } }[] }>((resolve) => {
+          const open = indexedDB.open("keyval-store");
+          open.onsuccess = () => {
+            const r = open.result.transaction("keyval").objectStore("keyval").get("nb:ljudblock");
+            r.onsuccess = () => (open.result.close(), resolve(r.result));
+          };
+        }),
+    );
+    expect(saved.pages[0].explain.audio).toBe(audio);
+    expect(saved.pages[0].elements).toHaveLength(4);
+  });
 
 test("K-LJUD-07: går mappen inte att nå försvinner blocket ändå ur appen när det raderas", async ({ page }) => {
   await page.addInitScript(() => {
