@@ -463,10 +463,10 @@ test.describe("med Claude", () => {
   test("A-VOICE-08: Claudes röst används även när språklistan saknar svenska eller inte går att hämta", async ({ page }) => {
     await withVoice(page);
     await page.addInitScript(() => {
-      const use = window.claude!.use;
+      const original = window.claude!.use;
       window.claude = {
         use: async (name) => {
-          const c = await use(name);
+          const c = await original(name);
           return name === "tts" ? { ...(c as object), languages: () => Promise.reject({ code: "upstream_error" }) } : c;
         },
       };
@@ -494,7 +494,7 @@ test.describe("med Claude", () => {
     await withVoice(page);
     await page.addInitScript(() => {
       const w = window as unknown as Record<string, unknown>;
-      const use = window.claude!.use;
+      const original = window.claude!.use;
       let sound: (e: { drawn: boolean; on: boolean }) => void = () => undefined;
       w.soundOn = () => sound({ drawn: true, on: true });
       const extra = {
@@ -502,7 +502,7 @@ test.describe("med Claude", () => {
         soundButton: async (el: Element | null) => ((w.slot = el), true),
       };
       let tts: unknown;
-      window.claude = { use: async (name) => (name === "tts" ? (tts ??= { ...((await use(name)) as object), ...extra }) : use(name)) };
+      window.claude = { use: async (name) => (name === "tts" ? (tts ??= { ...((await original(name)) as object), ...extra }) : original(name)) };
     });
     await page.setViewportSize({ width: 820, height: 1180 });
     await page.reload();
