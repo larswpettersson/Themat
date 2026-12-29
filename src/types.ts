@@ -114,8 +114,10 @@ export interface Phrase {
 
 export interface Explain {
   steps: ExplainStep[];
-  /** Beskrivningen, som läses upp och visas som undertext. Bara text; ljud sparas aldrig. */
+  /** Beskrivningen, som läses upp och visas som undertext. Elevens ljud sparas aldrig. */
   narration?: Phrase[];
+  /** id på filen med sparat ljud för beskrivningen. Se explain/soundFile.ts. */
+  audio?: string;
   /** Steg som tagits bort ur uppspelningen. Skriften finns kvar på sidan. at = platsen de hade. */
   hidden?: (ExplainStep & { at: number })[];
   /** time = skrivordningen, ai = handledarens förslag, edited = ändrad för hand. */

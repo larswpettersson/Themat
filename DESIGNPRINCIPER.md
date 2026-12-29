@@ -76,7 +76,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Versionen utan Google och offlinefilen kontaktar aldrig Google.
 - Inget skickas till handledaren förrän eleven trycker Fråga eller ber om ett förslag.
 - Röstfrågan använder webbläsarens taligenkänning, som skickar ljudet till Google (Chrome) eller Apple (iPad). Den finns därför inte i versionen utan Google.
-- **Ljud sparas aldrig**, bara texten. Rutans mikrofon skickar ljudet till webbläsarens taligenkänning (Google eller Apple) och i artefakten i första hand till Claudes diktering. I Claude-appen på iPad och iPhone, i versionen utan Google och i offlinefilen har rutan ingen egen mikrofon, bara tangentbordets.
+- **Elevens ljud sparas aldrig**, bara texten. Ljud som en vuxen har skapat med en AI-röst, eller läst in själv, och godkänt sparas däremot med explanogrammet. Det görs på en egen sida för vuxna, skild från elevens mikrofon, och går alltid att ta bort. Är rösten AI-genererad visar spelaren det. En vuxens inspelning skickas inte till någon rösttjänst. Rutans mikrofon skickar ljudet till webbläsarens taligenkänning (Google eller Apple) och i artefakten i första hand till Claudes diktering. I Claude-appen på iPad och iPhone, i versionen utan Google och i offlinefilen har rutan ingen egen mikrofon, bara tangentbordets.
 - **Rösten läser tecken som ord** ("är lika med", "i kvadrat", "ger"), oavsett ämne. Texten på skärmen ändras aldrig, och vid tvekan läses tecknet som det står.
 - Uppläsningen av handledartips använder webbläsarens talsyntes. En nätverksröst (till exempel "Google svenska" i Chrome) skickar texten till röstens tjänst, därför använder versionen utan Google bara röster som finns på enheten; finns ingen sådan läses inget upp. I webbappen och artefakten kan alltså texten skickas till Google eller Apple, beroende på vald röst; artefakten använder i första hand Claudes röst Buttery där den finns, även för tipsen. ⚙ visar vilken röst som läser, och varför. Automatisk uppläsning är av från början och slås på i ⚙. Texten finns alltid kvar i pratbubblan.
 
@@ -147,7 +147,7 @@ Genomgång av koden på `main` 2026-12-28. ✅ finns, 🟡 finns delvis, ❌ sak
 | Följa lagar om barn och personuppgifter, och säga det öppet | ❌ | README beskriver var data sparas. Det finns ingen integritetstext i appen. | En integritetssida i appen: vad, varför, till vem och hur länge. Se *Lagar* nedan. |
 | Tala om att det är en AI | 🟡 | Knappen heter "Fråga handledaren" och Hjälp säger inte att det är en AI. Inställningar nämner Claude, men dit går eleven sällan. | "AI-handledaren" i tipset på knappen och i Hjälp, en liten AI-märkning i pratbubblan och ett besked före första frågan. |
 
-**Det som redan skyddar:** inget skickas förrän eleven trycker, handledaren ger inte svaret, AI:ns text är märkt i blocket, tips går att ta bort, ljud sparas aldrig, uppläsning är av från början och blocken ligger på enheten eller i egen Drive.
+**Det som redan skyddar:** inget skickas förrän eleven trycker, handledaren ger inte svaret, AI:ns text är märkt i blocket, tips går att ta bort, elevens ljud sparas aldrig, uppläsning är av från början och blocken ligger på enheten eller i egen Drive.
 
 **Risker att granska i informationssäkerheten:** nyckeln sparas i klartext i webbläsaren, så den som kommer åt datorn kan läsa den. Hela sidan och alla uppgiftsbilder på den skickas, även det som inte hör till frågan. Vad handledaren läst på sidan skrivs i webbläsarens konsol.
 

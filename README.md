@@ -69,6 +69,7 @@ Themat/
     block.json     titel, omgång och listan över sidor
     sida-1.json    sidans drag, uppgiftsbilder och tips
     sida-2.json
+    ljud-….json    ljudet till ett explanogram, om det finns
 ```
 
 När appen startar läses block in som är nya eller nyare i mappen, till exempel från en annan dator. Raderar du en blockmapp försvinner blocket ur appen, och raderar du blocket i appen tas mappen bort. Byter du namn på blocket byter mappen namn. Efter en omstart kan Chrome behöva fråga om lov igen, och då visas knappen *Koppla mappen igen*.
@@ -89,6 +90,31 @@ Så här skapar du klient-ID:t:
 5. Kopiera klient-ID:t (`…apps.googleusercontent.com`) och klistra in det under ⚙ i appen. Det är inte hemligt.
 
 **Skolkonton:** På Google Workspace for Education kan skolan blockera appar som IT inte har godkänt, särskilt för elever under 18. Då nekas inloggningen, och appen visar ett felmeddelande om det. Lösningen är att IT godkänner appen, eller att du använder ett privat Google-konto. *Skriv ut / PDF → Spara på Google Drive* fungerar däremot alltid med kontot som är inloggat i Chrome.
+
+## Röst till explanogram
+
+Enhetens röst låter olika på olika enheter. En vuxen kan därför skapa färdigt ljud med Googles röst **Kore**, och då låter explanogrammet likadant överallt, även i Claude-appen på iPad. Den vuxna kan också läsa in texten med sin egen röst, se nedan. Det görs på en egen sida: ⚙ → *Skapa röst*, eller https://larswpettersson.github.io/Themat/rost.html.
+
+1. Lägg in nyckeln (se nedan) och välj ett block, eller öppna blockets fil.
+2. Tryck **Skapa ljud**, lyssna och gör om fraser som låter fel.
+3. Tryck **Godkänn och spara**. Blocket i webbappen på samma enhet har ljudet direkt.
+4. För en annan enhet: **Spara som fil**. För Themat i Claude sparas filen i mappen *Themat* i Google Drive. Radera sedan det gamla blocket utan ljud.
+
+Ljudet är MP3 i 32 kbit/s, ungefär 0,25 MB per minut. Spelaren visar att rösten är AI-genererad. Ändras texten efteråt läser enhetens röst tills ljudet har skapats på nytt; bara de ändrade fraserna behöver göras om.
+
+**Egen röst:** välj *Min egen röst* vid sidan i steg 3. Tryck **Spela in**, läs meningen och tryck en gång till. Tystnaden före och efter klipps bort. Blir det fel spelar du in meningen igen; avbryts inspelningen är den gamla kvar. Ingen nyckel behövs. Ljudet görs om till MP3 på enheten med [lamejs](https://github.com/shijinyu/lamejs) (LGPL-3.0, licensen följer med bygget i `licenser/lamejs.txt`) och skickas inte till någon rösttjänst, men det följer med blocket när det sparas i Drive eller som fil. Inspelningen finns bara på webbsidan: för Themat i Claude flyttar du filen. Claude-appen på iPad och iPhone släpper inte fram mikrofonen. En sida har en röst i taget, så den nya ersätter den gamla när du godkänner. **Ta bort ljudet** tar bort det, och texten är kvar.
+
+**Nyckeln** (engångsinställning, kräver ett betalkonto hos Google):
+
+1. Gå till [console.cloud.google.com](https://console.cloud.google.com), välj eller skapa ett projekt och koppla ett betalkonto under **Billing**. Sätt gärna en budgetvarning där.
+2. Gå till **APIs & Services → Library** och slå på **Cloud Text-to-Speech API**.
+3. Gå till **APIs & Services → Credentials → Create credentials → API key**.
+4. Begränsa nyckeln: under *API restrictions* bara **Cloud Text-to-Speech API**, och under *Application restrictions* → *Websites* `https://larswpettersson.github.io/*`.
+5. Klistra in nyckeln på sidan. Den sparas bara i webbläsaren.
+
+Den första miljonen tecken per månad är gratis, därefter kostar det 30 dollar per miljon ([priser](https://cloud.google.com/text-to-speech/pricing), december 2026). Ett explanogram på 1,5 minuter är ungefär 1 500 tecken.
+
+**Under 18 år:** Googles [villkor](https://cloud.google.com/terms/service-terms) tillåter inte generativ AI i appar som riktar sig till eller sannolikt används av barn. Därför skapas ljudet av en vuxen på en egen sida. Fråga Google om färdiga ljudfiler får spelas för barn innan en elev under 18 använder dem.
 
 ## Hur det fungerar
 
@@ -128,6 +154,7 @@ Ett block sparas som JSON (`.themat.json`), i webbläsaren, i filer, i mappen oc
 
 - `pts`: punkterna. x och y i tiondels px, och trycket 0–255 när pennan har riktigt tryck. Varje värde är skillnaden mot förra punkten och skrivs med 1–2 tecken (zigzag i grupper om 5 bitar, se `src/inkCodec.ts`).
 - `t0` och `tms`: när draget började (ms sedan 1970) och tiden för varje punkt. Det gör det möjligt att senare spela upp hur lösningen växte fram (explanogram).
+- `sounds`: ljuden till explanogrammen, bara i filer. I webbläsaren, i Drive och på servern ligger de för sig (`src/explain/soundFile.ts`).
 - `erased`: suddade drag ligger kvar per sida med `erasedAt`. De syns inte och skickas inte till handledaren.
 
 Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tiderna nu är med. Block i version 1 (punkter som decimaltal) går fortfarande att öppna och sparas om i version 2. Uppgiftsbilder (JPEG) och handledarens tips sparas som förut.
@@ -201,6 +228,12 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-EXPL-11 | Matematik, enheter, kemi, årtal, pilar, förkortningar och andra symboler läses som svenska ord; vanlig text och texten på skärmen ändras inte | enhet, e2e |
 | K-EXPL-12 | En fras läses i taget. Pennan går mellan 0,7 och 2 gånger så fort för att bli klar samtidigt som rösten, pausen är längre mellan steg än inom ett steg, och röstens tempo lärs in och sparas på enheten | enhet, e2e |
 | K-EXPL-13 | Hastigheten växlar 1, 1,25, 1,5 och 0,75 och gäller både pennan och rösten direkt. Enhetens röst läser om frasen i den nya farten | enhet, e2e |
+| K-LJUD-01, A-LJUD-01, U-LJUD-01 | Ljud som är sparat i förväg spelas i explanogrammet i stället för enhetens röst, i vald hastighet och efter omladdning. Stämmer texten inte längre med ljudet läser enhetens röst allt. Ljudet raderas med blocket. I artefakten ligger ljudet i en egen fil i Drive, som inte skickas om när blocket ändras | e2e |
+| K-LJUD-02 | En vuxen skapar ljudet på en egen sida (`rost.html`), lyssnar, gör om fraser och godkänner. Inget sparas före godkännandet, och nyckeln följer aldrig med i filen | e2e |
+| K-LJUD-08 | En vuxen kan läsa in explanogrammet själv på samma sida, en mening i taget, och göra om en mening eller ta bort ljudet. Inget skickas iväg. En avbruten inspelning ersätter aldrig den gamla, och en tyst sparas aldrig. Egen röst märks inte som AI | enhet, e2e |
+| K-LJUD-03, K-LJUD-04 | Ljudet följer med när blocket sparas som fil, i Google Drive eller i mappen, och två kopior av ett block delar aldrig ljudfil | enhet, e2e |
+| K-LJUD-05 | Godkänns ett ljud medan blocket är öppet i en annan flik behålls både ljudet och det som ritas där, även efter Ångra | e2e |
+| K-LJUD-06, K-LJUD-07 | En vilande sida hämtar nya ljud utan att laddas om, så att det nyss ritade är kvar. Går mappen inte att nå försvinner ett raderat block ändå ur appen | e2e |
 | A-VOICE-07 | Claudes röst byter fart mitt i frasen, mellan 0,7 och 1,5 | e2e |
 | A-VOICE-06 | Claudes röst och enhetens röst hörs aldrig samtidigt, och enhetens röst startar direkt i trycket | e2e |
 | A-VOICE-08 | Claudes röst används även när Claudes språklista saknar svenska eller inte går att hämta | e2e |
@@ -224,7 +257,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-LASSO-13 | Det valda går att dra till en annan sida med mus, penna och finger. Sidan som tar emot får en ram, nära skärmens kant scrollar det, och nedanför sista sidan skapas en ny. Flytten är ett steg i Ångra, Esc avbryter, och blocket sparas först när det har släppts | e2e |
 | K-LASSO-14 | Drag som byter sida behåller tid och upphovsperson och räknas inte som suddade. Beskrivningar i explanogrammet följer med när alla deras drag gör det, och tips när allt de handlar om gör det | enhet |
 | K-HINT-10 | Det handledaren säger stämmer får ett handskrivet R bredvid, på en plats inne på sidan utan skrift och uppgiftsbilder, som bubblan inte täcker | e2e + enhet |
-| K-FIG-01 | Hålls pennan still i slutet blir en linje, rektangel eller ellips rättad innan den lyfts. Ångra ger tillbaka det handritade. Vanlig skrift, små former och ett streck som ritas vidare rättas inte | e2e + enhet |
+| K-FIG-01 | Hålls pennan still i slutet blir en linje, rektangel eller ellips rättad innan den lyfts. En hand som darrar eller sakta glider, och ett långsamt ritat streck, hindrar det inte. Ångra ger tillbaka det handritade. Vanlig skrift, små former och ett streck som ritas vidare rättas inte | e2e + enhet |
 | K-FIG-02 | En ensam vald figur har handtag: linjens ändar, rektangelns hörn, ellipsens hörn och sidor, och vridning. Skrift har inga. Ändringen går att ångra och är kvar efter omladdning | e2e + enhet |
 | K-FIG-03 | Handen får darra när pennan hålls still, även efter ett kort streck, och en ring får ha en liten glipa. Uppspelningen visar bara tiden man ritade | e2e + enhet |
 | K-PALM-01 | En hand på papperet medan pennan skriver tar inte bort strecket och öppnar inte snabbmenyn | e2e |
@@ -353,6 +386,8 @@ npm run build:cloud && npm run build:server && DATABASE_URL=postgres://… npm r
 | C-MOLN-03 | Svarar inte servern försöker appen igen och säger att det senaste inte är sparat. Inget nytt block skapas när servern är nere vid start | e2e-cloud, enhet |
 | C-MOLN-04 | Går ett block inte att läsa öppnas nästa, eller ett nytt. Det trasiga ligger kvar på servern, och appen säger vilket det är | e2e-cloud, enhet |
 | C-MOLN-05 | Nekar servern blocket sägs det, och fliken varnar innan den stängs | e2e-cloud |
+| C-MOLN-06 | Sparat ljud ligger på servern, spelas i en annan webbläsare och raderas med blocket | e2e (moln) |
+| C-MOLN-07 | Det som ritas medan ett block med ljud raderas skapar inte blocket igen | e2e (moln) |
 
 ## Artefaktversionen (inuti Claude)
 

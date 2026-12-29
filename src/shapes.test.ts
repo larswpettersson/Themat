@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { boundsOf } from "./geometry";
 import { decodeNotebook, encodeNotebook } from "./notebookFormat";
 import { scaleEl } from "./resize";
-import { asShape, beforeHold, dragHandle, findShape, handlesOf, moveStroke, shapePoints, type Frame } from "./shapes";
+import { asShape, beforeHold, dragHandle, findShape, handlesOf, moveStroke, resting, shapePoints, type Frame, type Rest } from "./shapes";
 import type { Pt, Shape, StrokeEl } from "./types";
 
 type P = [number, number];
@@ -62,6 +62,53 @@ describe("rättade figurer (K-FIG-01)", () => {
       expect(shape, `${len} px`).toMatchObject({ kind: "line" });
       expect(Math.abs(shape.x2 - 100 - len)).toBeLessThan(2);
     }
+  });
+  it("en långsamt ritad linje med många täta punkter blir rak", () => {
+    // Som Pencil: 240 punkter i sekunden, och varje punkt darrar mer än pennan hinner flytta sig.
+    const jitter = (i: number) => ((i * 7919) % 101) / 101 - 0.5;
+    for (const deg of [0, 20, 45]) {
+      const line = turn(Array.from({ length: 960 }, (_, i): P => [200 + (250 * i) / 959 + 0.8 * jitter(i), 300 + 0.8 * jitter(i * 3 + 1)]), deg);
+      expect(findShape(line.map(([x, y]) => [x, y, 0.5])), `${deg}°`).toMatchObject({ kind: "line" });
+    }
+  });
+  it("darr och krokar som gör strecket längre hindrar inte figuren (mätt med Pencil på iPad)", () => {
+    // Lars linje: 135 px, avvek 2 % men var 16 % längre än avståndet. Här är darret större än så.
+    let seed = 1;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+    const pencil = (pts: P[], n: number): Pt[] => {
+      const out: Pt[] = [];
+      // Pennan dröjer vid starten, med en liten krok.
+      for (let i = 0; i < 100; i++) out.push([pts[0][0] + 3 * rnd(), pts[0][1] + 3 * rnd(), 0.5]);
+      for (let i = 0; i < n; i++) {
+        const k = (i / n) * (pts.length - 1);
+        const [p, q, t] = [pts[Math.floor(k)], pts[Math.floor(k) + 1], k % 1];
+        out.push([p[0] + (q[0] - p[0]) * t + 5 * rnd(), p[1] + (q[1] - p[1]) * t + 5 * rnd(), 0.5]);
+      }
+      return out;
+    };
+    const longer = (pts: Pt[]) => pts.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+    const line = pencil([[300, 400], [402, 312]], 280);
+    expect(longer(line)).toBeGreaterThan(135 * 1.16);
+    expect(findShape(line)).toMatchObject({ kind: "line" });
+    expect(findShape(pencil(closed([200, 200], [360, 203], [358, 300], [202, 298]), 900))).toMatchObject({ kind: "rect" });
+    expect(findShape(pencil(oval(80, 50), 900))).toMatchObject({ kind: "ellipse" });
+    // Fram och tillbaka är fortfarande klotter.
+    expect(findShape(pencil([[100, 100], [250, 104], [130, 108], [280, 110]], 600))).toBeNull();
+  });
+  it("pennan räknas som stilla fast handen darrar och sakta glider, men inte när den ritar", () => {
+    const still = (at: (ms: number) => P) => {
+      let trail: Rest[] = [];
+      let longest = 0;
+      for (let ms = 0; ms <= 2000; ms += 8) {
+        const [x, y] = at(ms);
+        trail = resting(trail, { x, y, at: ms, n: 0 });
+        longest = Math.max(longest, ms - trail[0].at);
+      }
+      return longest;
+    };
+    expect(still((ms) => [4 * Math.sin(ms / 20), 4 * Math.cos(ms / 27)])).toBe(2000);
+    expect(still((ms) => [(14 * ms) / 1000 + Math.sin(ms / 20), 0])).toBeGreaterThan(500);
+    expect(still((ms) => [(60 * ms) / 1000, 0])).toBeLessThan(300);
   });
   it("en ring med glipa blir en cirkel, men inte ett C", () => {
     expect(findShape(hand(oval(80, 80, 0.89)))).toMatchObject({ kind: "ellipse" });

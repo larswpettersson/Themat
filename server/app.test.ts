@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import { askRoutes } from "./ask";
 import { readConfig } from "./config";
-import { notebookRoutes, type NotebookStore, type SavedNotebook } from "./notebooks";
+import { notebookRoutes, type NotebookStore, type SavedNotebook, type SavedSound } from "./notebooks";
 
 vi.spyOn(console, "info").mockImplementation(() => {});
 const logged = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -11,11 +11,15 @@ beforeEach(() => logged.mockClear());
 
 function memory(): NotebookStore {
   const all = new Map<string, SavedNotebook>();
+  const sounds = new Map<string, SavedSound>();
   return {
     list: async () => [...all.values()].map(({ id, title, updatedAt }) => ({ id, title, updatedAt })),
     get: async (_u, id) => all.get(id),
     put: async (_u, nb) => void all.set(nb.id, nb),
     remove: async (_u, id) => all.delete(id),
+    getSound: async (_u, id) => sounds.get(id),
+    putSound: async (_u, s) => void sounds.set(s.id, s),
+    removeSound: async (_u, id) => sounds.delete(id),
     check: async () => {},
   };
 }
@@ -57,6 +61,19 @@ describe("block", () => {
     expect(res.status).toBe(500);
     expect(JSON.stringify(logged.mock.calls) + (await res.text())).not.toContain("HEMLIGT");
     expect(JSON.stringify(logged.mock.calls)).toContain("57P01");
+  });
+});
+
+describe("ljud", () => {
+  it("sparar, hämtar och raderar ljudet till ett explanogram, och nekar annat", async () => {
+    const app = createApp({ store: memory() });
+    const sound = { id: "ljud-1", kind: "ai", voice: "Google Kore", parts: [{ text: "Hej.", mp3: "aGVq", ms: 400 }] };
+    expect((await app.request("/api/sounds/ljud-1", json("PUT", sound))).status).toBe(204);
+    expect(await (await app.request("/api/sounds/ljud-1")).json()).toEqual(sound);
+    for (const [id, body] of [["ljud-2", sound], ["a", { ...sound, id: "a" }], ["ljud-1", { ...sound, parts: [] }], ["ljud-1", { ...sound, parts: [{ text: "", mp3: "<b>", ms: 1 }] }]] as const)
+      expect((await app.request(`/api/sounds/${id}`, json("PUT", body))).status).toBe(400);
+    expect((await app.request("/api/sounds/ljud-1", { method: "DELETE" })).status).toBe(204);
+    expect((await app.request("/api/sounds/ljud-1")).status).toBe(404);
   });
 });
 

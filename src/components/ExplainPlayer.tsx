@@ -21,17 +21,17 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { activePhrases, stepOfPhrase, withNarration, withoutOrder } from "../explain/narration";
 import { Narrator } from "../explain/narrator";
-import { isUnread, narrate, silence, speakInClick, speedChanged } from "../explain/speaker";
+import { canRead, isUnread, narrate, readingPace, readingRate, silence, speakInClick, speedChanged } from "../explain/speaker";
 import { cueAt, currentStep, keepPlaying, moveTime, pausedAt, resolve, schedule } from "../explain/order";
-import { paceOf } from "../explain/pace";
 import { playUntil, SPEEDS, usePlayer } from "../explain/player";
 import { hasMic, useRecorder } from "../explain/recorder";
+import { whyNoSound } from "../explain/saved";
 import { unionBox } from "../geometry";
 import { boxOf } from "../selection";
 import { ARTEFACT } from "../platform";
 import { useStore } from "../store";
 import type { ExplainStep, Page, Phrase } from "../types";
-import { canNarrate, hasSoundSlot, needsSound, onVoiceChange, soundSlot, voiceRate } from "../voice";
+import { hasSoundSlot, needsSound, onVoiceChange, soundSlot } from "../voice";
 import { showBox } from "../zoom";
 
 /**
@@ -55,7 +55,8 @@ function Player({ index, page }: { index: number; page: Page }) {
   // Mikrofonen och rösterna kan dyka upp en stund efter start.
   useEffect(() => onVoiceChange(() => refresh((n) => n + 1)), []);
   // Slår användaren på Claudes ljud får rösten försöka igen, även om enhetens röst inte hördes.
-  const waitsForSound = needsSound();
+  const sound = usePlayer((s) => s.sound);
+  const waitsForSound = !sound && needsSound();
   const waited = useRef(waitsForSound);
   useEffect(() => {
     if (waited.current && !waitsForSound) usePlayer.setState({ voiceFailed: false });
@@ -69,9 +70,10 @@ function Player({ index, page }: { index: number; page: Page }) {
   // Under inspelningen är det hon som talar: då läses och visas inget annat.
   const phrases = useMemo(() => (parts ? [] : activePhrases(page)), [page, parts]);
   // Tempot som gällde när spelaren öppnades: tidslinjen får inte flytta sig medan den spelas.
-  const [pace] = useState(paceOf);
+  const [pace] = useState(readingPace);
   const tl = useMemo(() => schedule(page, steps, phrases, pace), [page, steps, phrases, pace]);
   const narrated = phrases.length > 0;
+  const noSound = whyNoSound(page.explain, tl.cues.map((c) => c.text));
 
   useLayoutEffect(() => {
     usePlayer.setState((s) => ({
@@ -83,14 +85,14 @@ function Player({ index, page }: { index: number; page: Page }) {
 
   useEffect(() => {
     if (!playing) return;
-    const narrator = new Narrator(narrate, paceOf, isUnread);
+    const narrator = new Narrator(narrate, readingPace, isUnread);
     let last = performance.now();
     let raf = 0;
     const tick = (now: number) => {
       const s = usePlayer.getState();
       const next = narrator.step(s.tl, s.t, (now - last) * (s.parts ? 1 : s.speed), {
-        voice: s.voice && !s.voiceFailed && !useRecorder.getState().on && canNarrate(),
-        rate: voiceRate(s.speed),
+        voice: s.voice && !s.voiceFailed && !useRecorder.getState().on && canRead(),
+        rate: readingRate(s.speed),
         now,
       });
       last = now;
@@ -150,7 +152,7 @@ function Player({ index, page }: { index: number; page: Page }) {
     // Telefon: ordningen täcker nästan hela sidan, så den stängs när man lyssnar.
     if (window.innerWidth <= 600) usePlayer.setState({ panel: false });
     const from = selected !== null ? (tl.stepStarts[step] ?? 0) : t >= tl.total ? 0 : t;
-    if (narrated && voice) speakInClick(tl, from);
+    if (narrated && voice) speakInClick(tl, from, page.explain);
     play(from);
   };
 
@@ -159,7 +161,7 @@ function Player({ index, page }: { index: number; page: Page }) {
     // Försök igen från början av frasen, direkt i trycket.
     if (voiceFailed || playing) {
       const from = cueAt(tl, t)?.start ?? t;
-      speakInClick(tl, from);
+      speakInClick(tl, from, page.explain);
       usePlayer.setState({ t: from, playing: true, showing: true, placing: false, selected: null, attempt: attempt + 1 });
     }
     usePlayer.setState({ voice: true });
@@ -176,6 +178,10 @@ function Player({ index, page }: { index: number; page: Page }) {
           {voiceFailed && !waitsForSound && (
             <small role="alert">Rösten hörs inte. Kontrollera ljudlöst läge och volymen, och tryck på högtalaren.</small>
           )}
+          {voice && !sound && noSound && (
+            <small>{noSound === "changed" ? "Texten har ändrats sedan ljudet skapades." : "Det sparade ljudet är inte hämtat."} Enhetens röst läser.</small>
+          )}
+          {voice && sound?.ai && !voiceFailed && <small>Rösten är AI-genererad ({sound.voice}).</small>}
           {voice && waitsForSound && <small>Tryck på ljudknappen i raden för att höra Claudes röst.</small>}
         </p>
       )}
@@ -258,12 +264,12 @@ function Player({ index, page }: { index: number; page: Page }) {
           className="icon"
           aria-label={voiceLabel}
           data-tip={voiceLabel}
-          disabled={recording || !narrated || !canNarrate()}
+          disabled={recording || !narrated || !canRead()}
           onClick={toggleVoice}
         >
           {voice && !voiceFailed ? <Volume2 size={20} aria-hidden /> : <VolumeX size={20} aria-hidden />}
         </button>
-        {narrated && !recording && hasSoundSlot() && <SoundSlot />}
+        {narrated && !recording && !sound && hasSoundSlot() && <SoundSlot />}
         <button
           className="explain-speed"
           aria-label="Hastighet"
