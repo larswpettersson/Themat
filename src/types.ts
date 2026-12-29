@@ -52,7 +52,8 @@ export interface ImageEl {
   box: Box;
 }
 
-export type Markup = "circle" | "underline" | "arrow" | "none";
+/** correct: ett handskrivet R, som en svensk lärare sätter vid det som stämmer. En bock betyder fel. */
+export type Markup = "circle" | "underline" | "arrow" | "correct" | "none";
 
 export interface HintEl {
   id: string;

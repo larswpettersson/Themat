@@ -1,3 +1,4 @@
+import { correctBox } from "../hints/markup";
 import { placeHint } from "../hints/placement";
 import { bubbleBox, bubbleSize } from "../hints/bubble";
 import { linkTargets } from "../hints/link";
@@ -55,6 +56,8 @@ export function layoutNotes(
     // Placera i förhållande till hela raden som målet ingår i, så att en lite för
     // snäv målruta från modellen inte leder till att tipset hamnar mitt i raden.
     const anchor = regions.filter((r) => boxesOverlap(r, target)).reduce(unionBox, target);
+    // Bubblan ska inte täcka R:et.
+    if (note.markup === "correct") obstacles.push(correctBox(target));
     const placed = placeHint(
       bubbleSize(w, h),
       anchor,

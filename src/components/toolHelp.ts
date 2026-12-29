@@ -5,6 +5,7 @@ import {
   CircleDot,
   CircleHelp,
   CloudDownload,
+  Copy,
   Ellipsis,
   Eraser,
   EyeOff,
@@ -78,8 +79,8 @@ export const TOOLS = {
   lassoSelect: {
     label: "Lasso",
     icon: LassoSelect,
-    tip: "Ring in något: fråga, zooma eller radera",
-    help: "Ring in skrift, eller tryck på en förklaringsruta eller bild. Då kommer en rad där du kan fråga om det, zooma till det eller radera det. Dra i det valda för att flytta det. Tryck bredvid för att släppa det.",
+    tip: "Välj: ring in, eller tryck på ett streck",
+    help: "Ring in skrift, eller tryck på ett streck, en förklaringsruta eller en bild. Tryck på fler för att lägga till dem, och på ett valt streck för att ta bort det. Under kommer en rad där du kan fråga om det valda, zooma till det, duplicera det eller radera det. Dra i det valda för att flytta det. Tryck bredvid för att släppa det.",
   },
   undo: { label: "Ångra", icon: Undo2, tip: "Ångra (Ctrl+Z)", help: "Ångra det senaste du gjorde." },
   redo: { label: "Gör om", icon: Redo2, tip: "Gör om (Ctrl+Y)", help: "Gör om det du ångrade." },
@@ -240,6 +241,12 @@ export const SELECTION = {
     icon: BoxSelect,
     tip: "Välj allt på sidan (Ctrl+A)",
     help: "Markerar allt på sidan. Vill du ta med en del till ringar du in den också. Tryck bredvid för att släppa markeringen.",
+  },
+  copy: {
+    label: "Duplicera",
+    icon: Copy,
+    tip: "Duplicera det valda (Ctrl+D)",
+    help: "Gör en kopia av din skrift och dina bilder. Kopian ligger bredvid och är vald, så att du kan dra den dit den ska.",
   },
   delete: {
     label: "Radera",

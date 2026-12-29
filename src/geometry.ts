@@ -50,6 +50,18 @@ export function distToSegment(px: number, py: number, ax: number, ay: number, bx
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
+/** Avståndet från en punkt till strecket. */
+export function distToStroke(points: Pt[], x: number, y: number): number {
+  if (points.length === 1) return Math.hypot(points[0][0] - x, points[0][1] - y);
+  let best = Infinity;
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1];
+    const [bx, by] = points[i];
+    best = Math.min(best, distToSegment(x, y, ax, ay, bx, by));
+  }
+  return best;
+}
+
 /** Träffar suddet (cirkel med radie r) ett penndrag? */
 export function strokeHit(points: Pt[], x: number, y: number, r: number): boolean {
   if (points.length === 1) return Math.hypot(points[0][0] - x, points[0][1] - y) <= r;

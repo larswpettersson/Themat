@@ -1,6 +1,6 @@
-import type { Box, Markup } from "../types";
+import { PAGE_W, type Box, type Markup } from "../types";
 
-// Handritade markeringar (ring, understrykning, pil) som SVG-sökvägar.
+// Handritade markeringar (ring, understrykning, pil, R) som SVG-sökvägar.
 // Samma sökväg används både i SVG-vyn och när sidan ritas till PNG för AI:n.
 // Slumpen är seedad med hintens id så att formen ser likadan ut varje gång.
 
@@ -90,6 +90,25 @@ function arrow(text: Box, t: Box, r: () => number): string {
   );
 }
 
+const R_W = 19;
+const R_H = 26;
+
+/** Platsen för R:et: till höger om det som stämmer, eller till vänster när det inte får plats på sidan. */
+export function correctBox(t: Box): Box {
+  const right = t.x + t.w + 10;
+  const x = right + R_W <= PAGE_W - 4 ? right : Math.max(4, t.x - 10 - R_W);
+  return { x, y: Math.max(4, t.y + t.h / 2 - R_H / 2), w: R_W, h: R_H };
+}
+
+/** Ett handskrivet R: stapeln för sig, sedan bågen och benet. */
+function correct(t: Box, r: () => number): string {
+  const b = correctBox(t);
+  const at = (x: number, y: number): P => [b.x + x * b.w + (r() - 0.5) * 1.2, b.y + y * b.h + (r() - 0.5) * 1.2];
+  const stem = [at(0.22, 0.04), at(0.18, 0.5), at(0.12, 1)];
+  const bowl = [at(0, 0.14), at(0.35, 0), at(0.8, 0.02), at(0.98, 0.24), at(0.72, 0.46), at(0.24, 0.54), at(0.5, 0.66), at(0.76, 0.86), at(1, 1)];
+  return `${smooth(stem)} ${smooth(bowl)}`;
+}
+
 export function markupPath(kind: Markup, textBox: Box, target: Box, seed: string): string | null {
   const r = rng(seed);
   switch (kind) {
@@ -99,6 +118,8 @@ export function markupPath(kind: Markup, textBox: Box, target: Box, seed: string
       return underline(target, r);
     case "arrow":
       return arrow(textBox, target, r);
+    case "correct":
+      return correct(target, r);
     default:
       return null;
   }
