@@ -16,7 +16,7 @@ export type Frame = Exclude<Shape, { kind: "line" }>;
 export const HOLD_MS = 500;
 /** Handen darrar och glider när pennan hålls still. Så här långt får den röra sig under den tiden, i skärmpixlar (drygt 2 mm på iPad). */
 const HOLD_SLOP = 12;
-/** Tätare punkter än så här räknas inte in i längden: där mäts darr och avrundning, inte strecket. */
+/** Tätare punkter än så här räknas inte: där syns darr, och platser där pennan dröjt, mer än strecket. */
 const STEP = 4;
 /** Kortare än så här rättas inget: det är skrift. */
 const MIN_LEN = 10 * MM;
@@ -24,6 +24,10 @@ const MIN_LEN = 10 * MM;
 const MIN_SIDE = 12;
 /** Så mycket får det ritade avvika från figuren, som andel av dess storlek. */
 const OFF_LINE = 0.07;
+/** Så långt får en linje gå tillbaka mot starten, som andel av dess längd: mer är klotter. */
+const BACK = 0.2;
+/** Så många varv får en ring eller fyrkant gå. */
+const LAPS = [0.6, 1.5];
 const OFF_FRAME = 0.045;
 /** Så stor glipa får en ring eller fyrkant ha, som andel av dess storlek. */
 const GAP = 0.4;
@@ -50,10 +54,39 @@ function evenly(points: Pt[], closed: boolean, n = 160): XY[] {
   return out;
 }
 
-function findLine(points: Pt[], length: number): Shape | null {
+/*
+ * Strecket bedöms aldrig efter hur långt det är. Pencil ger 240 punkter i
+ * sekunden, och darret mellan dem lägger lätt till mer än en tiondel.
+ */
+
+/** Hur långt tillbaka pennan gick som mest, på väg från a till b. */
+function wentBack(points: Pt[], a: Pt, b: Pt): number {
+  const chord = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  let [far, back] = [0, 0];
+  for (const [x, y] of points) {
+    const along = ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / chord;
+    far = Math.max(far, along);
+    back = Math.max(back, far - along);
+  }
+  return back;
+}
+
+/** Hur många varv pennan gick runt mitten. */
+function lapsAround(points: Pt[], cx: number, cy: number): number {
+  let [at, min, max] = [0, 0, 0];
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay, bx, by] = [points[i - 1][0] - cx, points[i - 1][1] - cy, points[i][0] - cx, points[i][1] - cy];
+    at += Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
+    min = Math.min(min, at);
+    max = Math.max(max, at);
+  }
+  return (max - min) / (2 * Math.PI);
+}
+
+function findLine(points: Pt[]): Shape | null {
   const [a, b] = [points[0], points[points.length - 1]];
   const chord = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  if (chord < MIN_LEN || length > chord * 1.15) return null;
+  if (chord < MIN_LEN || wentBack(points, a, b) > chord * BACK) return null;
   if (points.some(([x, y]) => distToSegment(x, y, a[0], a[1], b[0], b[1]) > Math.max(3, chord * OFF_LINE))) return null;
   const line = { kind: "line" as const, x1: a[0], y1: a[1], x2: b[0], y2: b[1] };
   const deg = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
@@ -111,7 +144,7 @@ function fitEllipse(pts: XY[]): { cx: number; cy: number; w: number; h: number; 
   return { cx, cy, w: 2 * rx, h: 2 * ry, off };
 }
 
-function findFrame(points: Pt[], length: number): Shape | null {
+function findFrame(points: Pt[]): Shape | null {
   const b = boundsOf(points);
   const size = Math.max(b.w, b.h);
   const [a, z] = [points[0], points[points.length - 1]];
@@ -130,7 +163,9 @@ function findFrame(points: Pt[], length: number): Shape | null {
     }
   }
   // Flera varv eller klotter är ingen figur.
-  if (!best || best.fit > OFF_FRAME || length > 2.4 * (best.w + best.h)) return null;
+  if (!best || best.fit > OFF_FRAME) return null;
+  const laps = lapsAround(points, best.cx, best.cy);
+  if (laps < LAPS[0] || laps > LAPS[1]) return null;
   let { w, h, angle } = best;
   const { kind, cx, cy } = best;
   if (angle > 80) [w, h, angle] = [h, w, 0];
@@ -178,8 +213,7 @@ function thinned(points: Pt[]): Pt[] {
 export function findShape(points: Pt[]): Shape | null {
   if (points.length < 2) return null;
   const pts = thinned(points);
-  const length = pts.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
-  return length < MIN_LEN ? null : (findLine(points, length) ?? findFrame(points, length));
+  return findLine(pts) ?? findFrame(pts);
 }
 
 /** Från figurens mitt och vinkel till sidan. */
