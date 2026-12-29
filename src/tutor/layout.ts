@@ -59,7 +59,7 @@ export function layoutNotes(
     // Placera i förhållande till hela raden som målet ingår i, så att en lite för
     // snäv målruta från modellen inte leder till att tipset hamnar mitt i raden.
     const anchor = regions.filter((r) => boxesOverlap(r, target)).reduce(unionBox, target);
-    const markSide = note.markup === "correct" ? correctSide(target, strokes, taken) : undefined;
+    const markSide = note.markup === "correct" ? correctSide(target, strokes, [...taken, ...pictures]) : undefined;
     // Bubblan ska inte täcka R:et.
     if (markSide) taken.push(correctBox(target, markSide));
     const placed = placeHint(

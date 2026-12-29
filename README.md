@@ -209,7 +209,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-LASSO-09 | Tas beskrivningen bort medan handledaren tänker står det inte att den är kvar | e2e |
 | K-LASSO-10 | Ett tryck på ett streck väljer bara det (mus, penna, finger, även zoomat), och ett tryck till tar bort det. Mitt i en vald ring händer inget, och handen som vilar bredvid pennan väljer inget. Text som följde med i en inringning går att trycka bort, och frågan gäller bara resten | e2e + enhet |
 | K-LASSO-11 | Duplicera gör en markerad kopia på sidan. Originalet ligger still, och Ångra tar bort hela kopian. Kopian syns även när markeringen fyller sidan, och hamnar där man pausade i explanogrammet | e2e + enhet |
-| K-HINT-10 | Det handledaren säger stämmer får ett handskrivet R bredvid, på en plats inne på sidan utan skrift, som bubblan inte täcker | e2e + enhet |
+| K-HINT-10 | Det handledaren säger stämmer får ett handskrivet R bredvid, på en plats inne på sidan utan skrift och uppgiftsbilder, som bubblan inte täcker | e2e + enhet |
 | K-LASSO-06 | Lägg till beskrivning sparar egen text ord för ord utan AI; tom ruta ger ett förslag | e2e |
 | K-LASSO-07 | En nästan rektangulär eller elliptisk inringning blir en rak ram eller jämn ellips, men bara om samma skrift är vald | e2e + enhet |
 | A-EXPL-02 | Föreslå ordning godtar små avvikelser i svaret, frågar en gång till om det inte går att läsa och säger varför ett önskemål inte går | artefakt e2e + enhet |
