@@ -4,8 +4,8 @@ import { unpackNotebook, type NotebookFile, type SoundFile } from "../../explain
 import type { Notebook, NotebookIndexEntry } from "../../types";
 import type { StorageAdapter } from "../ports/storage";
 
-const INDEX_KEY = "notebooks";
-const nbKey = (id: string) => `nb:${id}`;
+export const INDEX_KEY = "notebooks";
+export const nbKey = (id: string) => `nb:${id}`;
 
 /**
  * Blocken i webbläsaren (IndexedDB), i det kompakta filformatet. Artefakten och

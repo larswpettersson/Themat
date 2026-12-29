@@ -16,6 +16,7 @@ import { usePlayer } from "./explain/player";
 import { addToStep, insertAfter, pausedAt, currentStep, hideSteps, resolve, schedule, showHidden } from "./explain/order";
 import { layoutNotes } from "./tutor/layout";
 import { chooseSound, readingPace, speakInClick } from "./explain/speaker";
+import type { NewSound } from "./explain/newSound";
 import { dropSounds } from "./explain/saved";
 import { preferVoice } from "./speech";
 import { hush, prepareVoice, say } from "./voice";
@@ -177,6 +178,8 @@ interface State {
   createNotebook(): void;
   renameNotebook(title: string): void;
   deleteNotebook(): Promise<void>;
+  /** Ett nytt ljud har godkänts i en annan flik. */
+  useNewSound(m: NewSound): void;
 
   setTool(t: Tool): void;
   /** Snabbmenyns genväg: penna i en viss färg. */
@@ -458,22 +461,32 @@ export const useStore = create<State>()((set, get) => ({
     const nb = get().notebook;
     if (!nb) return;
     clearTimeout(saveTimer);
+    deleting.add(nb.id);
     try {
       await storage.remove(nb.id);
     } catch (e) {
+      deleting.delete(nb.id);
+      // Det som ritades under tiden är inte sparat än.
+      const cur = get().notebook;
+      if (cur?.id === nb.id && cur !== nb) set({ notebook: { ...cur } });
       set({ notice: { kind: "error", message: `Blocket kunde inte raderas: ${e instanceof Error ? e.message : String(e)}` } });
       return;
     }
-    await dropSounds(nb);
-    // Det som ritades medan raderingen pågick ska inte skapa blocket igen.
-    clearTimeout(saveTimer);
-    if (folderHandle) {
-      const h = folderHandle;
-      await queueFolder(() => folder.removeBlock(h, nb.id));
+    try {
+      if (folderHandle) {
+        const h = folderHandle;
+        await queueFolder(() => folder.removeBlock(h, nb.id));
+      }
+      const index = get().index.filter((e) => e.id !== nb.id);
+      await storage.saveList(index);
+      // Det som ritades medan raderingen pågick ska inte skapa blocket igen.
+      clearTimeout(saveTimer);
+      set({ index, notebook: null });
+    } finally {
+      deleting.delete(nb.id);
     }
-    const index = get().index.filter((e) => e.id !== nb.id);
-    await storage.saveList(index);
-    set({ index, notebook: null });
+    void dropSounds(nb);
+    const { index } = get();
     if (index.length) await get().openNotebook(index[0].id);
     if (!get().notebook) get().createNotebook();
     if (ARTEFACT) {
@@ -485,6 +498,14 @@ export const useStore = create<State>()((set, get) => ({
         },
       });
     }
+  },
+
+  useNewSound({ blockId, pageId, audio }) {
+    const swap = (pages: Page[]) => pages.map((p) => (p.id === pageId && p.explain ? { ...p, explain: { ...p.explain, audio } } : p));
+    const { notebook: nb, history, future } = get();
+    if (nb?.id !== blockId) return;
+    // Även i historiken: Ångra ska inte ta tillbaka ett ljud som är borttaget.
+    set({ notebook: { ...nb, pages: swap(nb.pages), updatedAt: Date.now() }, history: history.map(swap), future: future.map(swap) });
   },
 
   setTool: (tool) => {
@@ -1483,13 +1504,17 @@ storage.onTrouble?.((trouble) => {
 });
 
 // --- Automatisk sparning (fördröjd så att varje penndrag inte sparas för sig) ---
+/** Block som håller på att raderas: de sparas inte, och hamnar inte i listan eller mappen igen. */
+const deleting = new Set<string>();
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 useStore.subscribe((s, prev) => {
   if (!s.notebook || s.notebook === prev.notebook) return;
   clearTimeout(saveTimer);
   const nb = s.notebook;
   saveTimer = setTimeout(async () => {
+    if (deleting.has(nb.id)) return;
     await storage.save(nb);
+    if (deleting.has(nb.id)) return;
     const entry = { id: nb.id, title: nb.title, updatedAt: nb.updatedAt };
     const index = useStore.getState().index;
     const next = index.some((e) => e.id === nb.id) ? index.map((e) => (e.id === nb.id ? entry : e)) : [...index, entry];

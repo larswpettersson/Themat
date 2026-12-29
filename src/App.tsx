@@ -9,6 +9,7 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { Toolbar } from "./components/Toolbar";
 import { imageFromDataTransfer, readAsDataUrl } from "./images";
 import { isNotebookFile } from "./localFile";
+import { onNewSound } from "./explain/newSound";
 import { preloadSound } from "./explain/saved";
 import { isShowing, usePlayer } from "./explain/player";
 import { useStore } from "./store";
@@ -105,6 +106,18 @@ export default function App() {
   useEffect(() => sounds?.split(" ").filter(Boolean).forEach((id) => void preloadSound(id)), [sounds]);
   useEffect(() => {
     void useStore.getState().init();
+  }, []);
+  // En vuxen har skapat ljud i en annan flik, eller på sidan man gick tillbaka från.
+  useEffect(() => {
+    const stop = onNewSound((m) => useStore.getState().useNewSound(m));
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) window.location.reload();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => {
+      stop();
+      window.removeEventListener("pageshow", onShow);
+    };
   }, []);
 
   // Ctrl+V med en bild, Ctrl+Z för ångra.

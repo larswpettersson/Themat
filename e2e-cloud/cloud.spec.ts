@@ -134,3 +134,24 @@ test("C-MOLN-06: sparat ljud ligger på servern, spelas i en annan webbläsare o
   await menuItem(page, "Radera block");
   await expect.poll(async () => (await page.request.get(url)).status()).toBe(404);
 });
+
+test("C-MOLN-07: det som ritas medan ett block med ljud raderas skapar inte blocket igen", async ({ page, request }) => {
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock());
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(1000);
+  // Långsam server.
+  await page.route(/\/api\/(sounds|notebooks)\//, async (route) => {
+    if (route.request().method() === "DELETE") await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  page.on("dialog", (d) => void d.accept());
+  await menuItem(page, "Radera block");
+  for (const y of [200, 300, 400]) {
+    await draw(page, y);
+    await page.waitForTimeout(600);
+  }
+  await page.waitForTimeout(3000);
+  const { notebooks } = (await (await request.get("/api/notebooks")).json()) as { notebooks: { title: string }[] };
+  expect(notebooks.map((n) => n.title)).not.toContain("Block med ljud");
+  await expect(page.getByLabel("Välj block").locator("option", { hasText: "Block med ljud" })).toHaveCount(0);
+});

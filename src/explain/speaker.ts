@@ -35,6 +35,13 @@ export const readingPace = (): number => (sound ? sound.pace : paceOf());
 export const readingRate = (speed: number): number => (sound ? speed : voiceRate(speed));
 
 function speak(text: string, rate: number): Reading {
+  if (sound && !sound.urls.has(text)) {
+    // Texten ändrades medan den spelades: enhetens röst tar över resten, så att rösterna inte växlar.
+    sound = null;
+    stopSound();
+    usePlayer.setState({ sound: null });
+    rate = readingRate(usePlayer.getState().speed);
+  }
   const reading: Reading = { startedAt: null, heard: null, done: Promise.resolve(false) };
   let timer = 0;
   /** Räknas upp när frasen läses om, så att den avbrutna läsningen inte räknas. */

@@ -229,6 +229,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-LJUD-01, A-LJUD-01, U-LJUD-01 | Ljud som är sparat i förväg spelas i explanogrammet i stället för enhetens röst, i vald hastighet och efter omladdning. Stämmer texten inte längre med ljudet läser enhetens röst allt. Ljudet raderas med blocket. I artefakten ligger ljudet i en egen fil i Drive, som inte skickas om när blocket ändras | e2e |
 | K-LJUD-02 | En vuxen skapar ljudet på en egen sida (`rost.html`), lyssnar, gör om fraser och godkänner. Inget sparas före godkännandet, och nyckeln följer aldrig med i filen | e2e |
 | K-LJUD-03, K-LJUD-04 | Ljudet följer med när blocket sparas som fil, i Google Drive eller i mappen, och två kopior av ett block delar aldrig ljudfil | enhet, e2e |
+| K-LJUD-05 | Godkänns ett ljud medan blocket är öppet i en annan flik behålls både ljudet och det som ritas där, även efter Ångra | e2e |
 | A-VOICE-07 | Claudes röst byter fart mitt i frasen, mellan 0,7 och 1,5 | e2e |
 | A-VOICE-06 | Claudes röst och enhetens röst hörs aldrig samtidigt, och enhetens röst startar direkt i trycket | e2e |
 | A-VOICE-08 | Claudes röst används även när Claudes språklista saknar svenska eller inte går att hämta | e2e |
@@ -380,6 +381,7 @@ npm run build:cloud && npm run build:server && DATABASE_URL=postgres://… npm r
 | C-MOLN-04 | Går ett block inte att läsa öppnas nästa, eller ett nytt. Det trasiga ligger kvar på servern, och appen säger vilket det är | e2e-cloud, enhet |
 | C-MOLN-05 | Nekar servern blocket sägs det, och fliken varnar innan den stängs | e2e-cloud |
 | C-MOLN-06 | Sparat ljud ligger på servern, spelas i en annan webbläsare och raderas med blocket | e2e (moln) |
+| C-MOLN-07 | Det som ritas medan ett block med ljud raderas skapar inte blocket igen | e2e (moln) |
 
 ## Artefaktversionen (inuti Claude)
 

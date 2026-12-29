@@ -3065,3 +3065,39 @@ test("K-LJUD-03: ljudet följer med blocket genom mappen till en annan enhet", a
   await chooseFolder();
   await expect.poll(async () => (await storedKeys(page)).filter((k) => k.startsWith("ljud-")).length).toBe(1);
 });
+
+test("K-LJUD-05: ljud som godkänns medan blocket är öppet i en annan flik skriver inte över det som ritas där, och finns kvar efter Ångra", async ({ page, context }) => {
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock());
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(1000);
+  await draw(page, [100, 500], [300, 510]);
+  const tool = await context.newPage();
+  await tool.route("https://eu-texttospeech.googleapis.com/**", (route) => route.fulfill({ json: { audioContent: kore[0].mp3 } }));
+  await tool.goto("/rost.html");
+  await tool.getByLabel("Block i webbappen på den här enheten").selectOption({ label: "Block med ljud" });
+  await tool.getByLabel("Nyckel till Cloud Text-to-Speech").fill("provnyckel");
+  const section = tool.getByRole("region", { name: "Sida 1" });
+  const [before] = (await storedKeys(page)).filter((k) => k.startsWith("ljud-"));
+  await section.getByRole("button", { name: /^Gör om/ }).first().click();
+  await draw(page, [100, 600], [300, 610]);
+  await section.getByRole("button", { name: "Godkänn och spara" }).click();
+  await expect(section.getByRole("status")).toHaveText("Ljudet är godkänt och sparat.");
+  await draw(page, [100, 700], [300, 710]);
+  await page.getByRole("button", { name: "Ångra", exact: true }).click();
+  await page.waitForTimeout(1000);
+  const sounds = (await storedKeys(page)).filter((k) => k.startsWith("ljud-"));
+  expect(sounds).toHaveLength(1);
+  expect(sounds[0]).not.toBe(before);
+  const saved = await page.evaluate(
+    () =>
+      new Promise<{ pages: { elements: unknown[]; explain: { audio: string } }[] }>((resolve) => {
+        const open = indexedDB.open("keyval-store");
+        open.onsuccess = () => {
+          const r = open.result.transaction("keyval").objectStore("keyval").get("nb:ljudblock");
+          r.onsuccess = () => (open.result.close(), resolve(r.result));
+        };
+      }),
+  );
+  expect(saved.pages[0].explain.audio).toBe(sounds[0]);
+  expect(saved.pages[0].elements).toHaveLength(4);
+});
