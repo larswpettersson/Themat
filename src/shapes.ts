@@ -14,12 +14,20 @@ export type Frame = Exclude<Shape, { kind: "line" }>;
 
 /** Så länge ska pennan vara still innan figuren rättas. */
 export const HOLD_MS = 500;
+/** Handen darrar och glider när pennan hålls still. Så här långt får den röra sig under den tiden, i skärmpixlar (drygt 2 mm på iPad). */
+const HOLD_SLOP = 12;
+/** Tätare punkter än så här räknas inte: där syns darr, och platser där pennan dröjt, mer än strecket. */
+const STEP = 4;
 /** Kortare än så här rättas inget: det är skrift. */
 const MIN_LEN = 10 * MM;
 /** Minsta sida när man drar i ett handtag. */
 const MIN_SIDE = 12;
 /** Så mycket får det ritade avvika från figuren, som andel av dess storlek. */
-const OFF_LINE = 0.05;
+const OFF_LINE = 0.07;
+/** Så långt får en linje gå tillbaka mot starten, som andel av dess längd: mer är klotter. */
+const BACK = 0.2;
+/** Så många varv får en ring eller fyrkant gå. */
+const LAPS = [0.6, 1.5];
 const OFF_FRAME = 0.045;
 /** Så stor glipa får en ring eller fyrkant ha, som andel av dess storlek. */
 const GAP = 0.4;
@@ -46,10 +54,39 @@ function evenly(points: Pt[], closed: boolean, n = 160): XY[] {
   return out;
 }
 
-function findLine(points: Pt[], length: number): Shape | null {
+/*
+ * Strecket bedöms aldrig efter hur långt det är. Pencil ger 240 punkter i
+ * sekunden, och darret mellan dem lägger lätt till mer än en tiondel.
+ */
+
+/** Hur långt tillbaka pennan gick som mest, på väg från a till b. */
+function wentBack(points: Pt[], a: Pt, b: Pt): number {
+  const chord = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  let [far, back] = [0, 0];
+  for (const [x, y] of points) {
+    const along = ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / chord;
+    far = Math.max(far, along);
+    back = Math.max(back, far - along);
+  }
+  return back;
+}
+
+/** Hur många varv pennan gick runt mitten. */
+function lapsAround(points: Pt[], cx: number, cy: number): number {
+  let [at, min, max] = [0, 0, 0];
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay, bx, by] = [points[i - 1][0] - cx, points[i - 1][1] - cy, points[i][0] - cx, points[i][1] - cy];
+    at += Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
+    min = Math.min(min, at);
+    max = Math.max(max, at);
+  }
+  return (max - min) / (2 * Math.PI);
+}
+
+function findLine(points: Pt[]): Shape | null {
   const [a, b] = [points[0], points[points.length - 1]];
   const chord = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  if (chord < MIN_LEN || length > chord * 1.15) return null;
+  if (chord < MIN_LEN || wentBack(points, a, b) > chord * BACK) return null;
   if (points.some(([x, y]) => distToSegment(x, y, a[0], a[1], b[0], b[1]) > Math.max(3, chord * OFF_LINE))) return null;
   const line = { kind: "line" as const, x1: a[0], y1: a[1], x2: b[0], y2: b[1] };
   const deg = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
@@ -107,7 +144,7 @@ function fitEllipse(pts: XY[]): { cx: number; cy: number; w: number; h: number; 
   return { cx, cy, w: 2 * rx, h: 2 * ry, off };
 }
 
-function findFrame(points: Pt[], length: number): Shape | null {
+function findFrame(points: Pt[]): Shape | null {
   const b = boundsOf(points);
   const size = Math.max(b.w, b.h);
   const [a, z] = [points[0], points[points.length - 1]];
@@ -126,7 +163,9 @@ function findFrame(points: Pt[], length: number): Shape | null {
     }
   }
   // Flera varv eller klotter är ingen figur.
-  if (!best || best.fit > OFF_FRAME || length > 2.4 * (best.w + best.h)) return null;
+  if (!best || best.fit > OFF_FRAME) return null;
+  const laps = lapsAround(points, best.cx, best.cy);
+  if (laps < LAPS[0] || laps > LAPS[1]) return null;
   let { w, h, angle } = best;
   const { kind, cx, cy } = best;
   if (angle > 80) [w, h, angle] = [h, w, 0];
@@ -138,21 +177,43 @@ function findFrame(points: Pt[], length: number): Shape | null {
   return { kind, cx, cy, w, h, angle };
 }
 
+/** Var pennan var på skärmen, när, och hur många punkter strecket hade då. */
+export type Rest = { x: number; y: number; at: number; n: number };
+
+/**
+ * Pennans senaste väg, från det att den började hållas still. Allt som är för
+ * långt från där den är nu faller bort, så att en hand som sakta glider inte
+ * börjar om från noll.
+ */
+export function resting(trail: Rest[], now: Rest): Rest[] {
+  return [...trail.slice(trail.findLastIndex((p) => Math.hypot(now.x - p.x, now.y - p.y) > HOLD_SLOP) + 1), now];
+}
+
 /**
  * Det ritade utan darret medan pennan hölls still: de första n punkterna, och
- * mitten av resten som slutpunkt.
+ * mitten av den senare halvan av resten som slutpunkt. Den tidigare halvan kan
+ * vara vägen in, när pennan saktar.
  */
 export function beforeHold(points: Pt[], n: number): Pt[] {
   const rest = points.slice(n);
-  return rest.length ? [...points.slice(0, n), [mean(rest.map((p) => p[0])), mean(rest.map((p) => p[1])), rest[0][2]]] : points;
+  const end = rest.slice(rest.length >> 1);
+  return end.length ? [...points.slice(0, n), [mean(end.map((p) => p[0])), mean(end.map((p) => p[1])), rest[0][2]]] : points;
+}
+
+/** Strecket utan punkter som ligger tätare än STEP. Den sista är alltid med. */
+function thinned(points: Pt[]): Pt[] {
+  const out = [points[0]];
+  for (const p of points) if (Math.hypot(p[0] - out[out.length - 1][0], p[1] - out[out.length - 1][1]) >= STEP) out.push(p);
+  const last = points[points.length - 1];
+  if (out[out.length - 1] !== last) out.push(last);
+  return out;
 }
 
 /** Figuren som det ritade liknar, eller null: då är strecket kvar som det är. */
 export function findShape(points: Pt[]): Shape | null {
   if (points.length < 2) return null;
-  let length = 0;
-  for (let i = 1; i < points.length; i++) length += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
-  return length < MIN_LEN ? null : (findLine(points, length) ?? findFrame(points, length));
+  const pts = thinned(points);
+  return findLine(pts) ?? findFrame(pts);
 }
 
 /** Från figurens mitt och vinkel till sidan. */

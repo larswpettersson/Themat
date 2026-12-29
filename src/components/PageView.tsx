@@ -22,7 +22,7 @@ import {
   RULER_UI,
   type Ruler,
 } from "../ruler";
-import { beforeHold, dragHandle, findShape, frameCorners, handlesOf, HOLD_MS, shapePoints, type Handle } from "../shapes";
+import { beforeHold, dragHandle, findShape, frameCorners, handlesOf, HOLD_MS, resting, shapePoints, type Handle, type Rest } from "../shapes";
 import { RulerView } from "./RulerView";
 import { confirmDialog } from "../platform";
 import { LONG_PRESS_MS, LONG_PRESS_SLOP } from "../longPress";
@@ -527,8 +527,6 @@ function trackPen(e: React.PointerEvent, down: boolean) {
 }
 const isPalm = (pointer: string) => pointer === "touch" && (penDown || performance.now() - penAt < PALM_MS);
 
-/** Pennan darrar när den hålls still. Så här långt får den röra sig, i skärmpixlar. */
-const HOLD_SLOP = 5;
 /** Ritar man vidare så här långt från en rättad figur var det bara en paus: då är strecket kvar som det ritas. */
 const HOLD_LEAVE = 24;
 
@@ -570,8 +568,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const hintDrag = useRef<{ pointer: number; id: string; x: number; y: number; box: Box; moved: boolean } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [live, setLive] = useState<{ points: Pt[]; pressure: boolean; done?: boolean } | null>(null);
-  /** Platsen där pennan hålls still, tidtagningen för den, och figuren när strecket har rättats. */
-  const hold = useRef<{ x: number; y: number; n: number; at: number; timer: number; shape: Shape | null } | null>(null);
+  /** Var pennan nyss var (n: antal punkter dittills), tidtagningen, och figuren när strecket har rättats. */
+  const hold = useRef<{ trail: Rest[]; timer: number; shape: Shape | null } | null>(null);
   const activePointer = useRef<number | null>(null);
   const livePoints = useRef<Pt[]>([]);
   /** Händelsernas tid (event.timeStamp) för varje punkt i livePoints. */
@@ -647,23 +645,26 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   /** Pennan har rört sig till (x, y) på skärmen. Hålls den still där en stund rättas figuren. true = den är rättad. */
   const holdAt = (x: number, y: number, at: number): boolean => {
     const h = hold.current;
-    if (h && Math.hypot(x - h.x, y - h.y) <= (h.shape ? HOLD_LEAVE : HOLD_SLOP)) return !!h.shape;
+    const last = h?.trail.at(-1);
+    if (h?.shape && last && Math.hypot(x - last.x, y - last.y) <= HOLD_LEAVE) return true;
+    const trail = resting(h?.shape ? [] : (h?.trail ?? []), { x, y, at, n: livePoints.current.length });
+    // Stilla sedan samma ögonblick som förut: tidtagningen går vidare.
+    if (h && !h.shape && trail[0] === h.trail[0]) {
+      h.trail = trail;
+      return false;
+    }
     if (h) clearTimeout(h.timer);
-    const n = livePoints.current.length;
     hold.current = {
-      x,
-      y,
-      n,
-      at,
+      trail,
       shape: null,
       timer: window.setTimeout(() => {
-        const shape = findShape(beforeHold(livePoints.current, n));
+        const shape = findShape(beforeHold(livePoints.current, trail[0].n));
         if (!shape || !hold.current) return;
         hold.current.shape = shape;
         cancelAnimationFrame(raf.current);
         raf.current = 0;
         setLive({ points: shapePoints(shape), pressure: true, done: true });
-      }, HOLD_MS),
+      }, HOLD_MS - (at - trail[0].at)),
     };
     return false;
   };
@@ -673,7 +674,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
     if (hold.current) clearTimeout(hold.current.timer);
     const h = hold.current;
     hold.current = null;
-    return h?.shape ? { shape: h.shape, at: h.at } : null;
+    return h?.shape ? { shape: h.shape, at: h.trail[0].at } : null;
   };
 
   /** Avbryt det som pågår (drag, lasso, flytt) utan att spara något. */
