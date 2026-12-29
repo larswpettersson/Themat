@@ -801,7 +801,14 @@ label.radio .hint-text {
 }
 .page.placing,
 .page.placing * {
-  cursor: crosshair;
+  /* En textmarkör med plus: här infogas text. */
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' fill='none' stroke-linecap='round'%3E%3Cpath stroke='%23fff' stroke-width='5' d='M11 5h10M16 5v22M11 27h10M25 13v8M21 17h8'/%3E%3Cpath stroke='%230f766e' stroke-width='2' d='M11 5h10M16 5v22M11 27h10M25 13v8M21 17h8'/%3E%3C/svg%3E") 16 16, text;
+}
+.place-ghost {
+  fill: rgb(15 118 110 / 0.06);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
 }
 /* Pausad uppspelning: det som inte är uppspelat går att läsa, men drar sig undan. */
 .unplayed {
@@ -1188,6 +1195,24 @@ label.radio .hint-text {
   text-align: center;
   pointer-events: none;
 }
+.explain-place {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 2px 2px 14px;
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid var(--accent);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.2);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.explain-place button.icon {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+}
 .explain-recorder {
   width: min(560px, calc(100vw - 24px));
   background: #fff;
@@ -1367,6 +1392,13 @@ button.icon.small {
   }
   .explain-bar button.explain-rec {
     margin-right: auto;
+  }
+  /* Alla knappar på en rad, även Klar. */
+  .explain-bar > button {
+    padding-inline: 7px;
+  }
+  .explain-speed {
+    width: 48px;
   }
   .explain-edit {
     bottom: 128px;

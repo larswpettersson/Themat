@@ -509,7 +509,7 @@ test.describe("med Claude", () => {
 
     // Esc ångrar valet av plats, och spelaren är kvar.
     await insert.click();
-    await expect(player.getByTestId("explain-where")).toHaveText("Tryck på sidan där texten ska stå.");
+    await expect(page.getByTestId("explain-place")).toContainText("Tryck där texten ska stå");
     await page.keyboard.press("Escape");
     await expect(insert).toHaveAttribute("aria-pressed", "false");
     await expect(player).toBeVisible();
@@ -705,6 +705,70 @@ test.describe("med Claude", () => {
     }
   });
 
+  test("A-HAND-10: Infoga text väljs som ett verktyg, och raden ändras inte", async ({ page }) => {
+    await draw(page, [60, 120], [160, 130]);
+    await menuItem(page, "Redigera explanogram");
+    const player = page.getByRole("region", { name: "Spela upp" });
+    const insert = player.getByRole("button", { name: "Infoga text" });
+    const hint = page.getByTestId("explain-place");
+    const pen = page.getByRole("button", { name: "Penna", exact: true });
+    const layout = () => player.locator("button, small, input").evaluateAll((els) => els.map((e) => {
+      const r = e.getBoundingClientRect();
+      return [e.textContent, r.x, r.y, r.width, r.height].join(" ");
+    }));
+
+    // Utan ordningen ligger meddelandet närmast raden.
+    await player.getByRole("button", { name: "Ordningen" }).click();
+    // Varken text, storlek eller plats ändras i raden, och meddelandet täcker den inte.
+    for (const [width, height] of [[1366, 768], [1180, 820], [1024, 768], [820, 1180], [390, 844]] as const) {
+      await page.setViewportSize({ width, height });
+      const before = await layout();
+      await insert.click();
+      await expect(hint).toBeVisible();
+      expect(await layout(), `${width} px`).toEqual(before);
+      const [h, bar] = [(await hint.boundingBox())!, (await player.boundingBox())!];
+      expect(h.y + h.height, `${width} px`).toBeLessThanOrEqual(bar.y);
+      expect(h.x).toBeGreaterThanOrEqual(0);
+      expect(h.x + h.width).toBeLessThanOrEqual(width);
+      await hint.getByRole("button", { name: "Avbryt" }).click();
+      await expect(hint).toHaveCount(0);
+    }
+    await page.setViewportSize({ width: 1366, height: 768 });
+
+    // Ett verktyg i taget är valt. Knappen igen, eller ett annat verktyg, avbryter.
+    await expect(pen).toHaveClass(/active/);
+    await insert.click();
+    await expect(pen).not.toHaveClass(/active/);
+    await insert.click();
+    await expect(hint).toHaveCount(0);
+    await insert.click();
+    await pen.click();
+    await expect(hint).toHaveCount(0);
+    await expect(pen).toHaveClass(/active/);
+
+    // Ramen följer musen, och texten hamnar i den.
+    await insert.click();
+    const box = (await page.getByTestId("page").first().boundingBox())!;
+    await page.mouse.move(box.x + 300, box.y + 250);
+    const ghost = (await page.getByTestId("place-ghost").boundingBox())!;
+    await page.mouse.click(box.x + 300, box.y + 250);
+    await expect(page.getByTestId("place-ghost")).toHaveCount(0);
+    const dialog = page.getByRole("dialog", { name: "Infoga text" });
+    await dialog.getByRole("textbox").fill("x = 2");
+    await dialog.getByRole("textbox").press("Enter");
+    const made = page.locator('path[data-id][data-author="ai"]');
+    await expect(made).toHaveCount(3);
+    const at = (await made.first().boundingBox())!;
+    expect(Math.abs(at.x - ghost.x)).toBeLessThan(15);
+    expect(Math.abs(at.y - ghost.y)).toBeLessThan(30);
+
+    // Texten är markerad. Ett tryck bredvid släpper den, och pennan är tillbaka.
+    await expect(page.locator("path.picked")).toHaveCount(3);
+    await page.mouse.click(box.x + 500, box.y + 400);
+    await expect(page.locator("path.picked")).toHaveCount(0);
+    await expect(pen).toHaveClass(/active/);
+  });
+
   test("K-EXPL-17: alla knappar får plats i raden när det är pausat, på dator, iPad och telefon", async ({ page }) => {
     await draw(page, [60, 120], [160, 130]);
     await menuItem(page, "Redigera explanogram");
@@ -716,7 +780,7 @@ test.describe("med Claude", () => {
         return r.width === 0 || r.left < 0 || r.right > w || r.bottom > innerHeight;
       }).length, width);
       expect(outside, `${width} px`).toBe(0);
-      expect((await player.boundingBox())!.height, `${width} px`).toBeLessThan(30 + rows * 42);
+      expect((await player.boundingBox())!.height, `${width} px`).toBeLessThan(24 + rows * 42);
     }
   });
 

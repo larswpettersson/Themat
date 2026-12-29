@@ -129,13 +129,11 @@ function Player({ index, page }: { index: number; page: Page }) {
   const paused = !playing && !recording;
   const step = paused && selected === null ? pausedAt(tl, t).step : currentStep({ tl, t, selected }, steps);
   const atEnd = !playing && t >= tl.total;
-  const where = placing
-    ? "Tryck på sidan där texten ska stå."
-    : !steps.length
-      ? "Det du skriver läggs in här."
-      : atEnd
-        ? "I slutet. Det du skriver läggs in sist."
-        : `Pausad i steg ${step + 1} av ${steps.length}. Det du skriver läggs in här.`;
+  const where = !steps.length
+    ? "Det du skriver läggs in här."
+    : atEnd
+      ? "I slutet. Det du skriver läggs in sist."
+      : `Pausad i steg ${step + 1} av ${steps.length}. Det du skriver läggs in här.`;
   const cue = showing && narrated ? cueAt(tl, t) : undefined;
   const togglePlay = () => {
     if (playing) return pause();
@@ -172,6 +170,15 @@ function Player({ index, page }: { index: number; page: Page }) {
             <small role="alert">Rösten hörs inte. Kontrollera ljudlöst läge och volymen, och tryck på högtalaren.</small>
           )}
         </p>
+      )}
+      {/* Över sidan och inte i raden, så att inget i raden flyttas eller byter text. */}
+      {placing && (
+        <div className="explain-subtitle explain-place no-print" role="status" data-testid="explain-place">
+          Tryck där texten ska stå
+          <button className="icon" aria-label="Avbryt" data-tip="Avbryt (Esc)" onClick={() => usePlayer.setState({ placing: false })}>
+            <X size={20} aria-hidden />
+          </button>
+        </div>
       )}
       <div className="explain-bar no-print" role="region" aria-label="Spela upp" data-ended={atEnd}>
         <button className="icon" aria-label={playing ? "Pausa" : "Spela"} disabled={recording} onClick={togglePlay}>

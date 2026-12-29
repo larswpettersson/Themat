@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Volume2, X } from "lucide-react";
 import { markupPath } from "../hints/markup";
 import { canNarrate, onVoiceChange, say } from "../voice";
@@ -27,7 +27,7 @@ import { RulerView } from "./RulerView";
 import { confirmDialog } from "../platform";
 import { LONG_PRESS_MS, LONG_PRESS_SLOP } from "../longPress";
 import { anchorAt, dragZoom, pagesEl, animateZoom, zoomAnchored, type Anchor } from "../zoom";
-import { CARET_H, inSelection, insideChosen, objectAt, strokeAt } from "../selection";
+import { CARET_H, textSpot, inSelection, insideChosen, objectAt, strokeAt } from "../selection";
 import {
   GRID,
   GRID_COLOR,
@@ -424,6 +424,40 @@ function Caret({ at: [x, y], color }: { at: [number, number]; color: string }) {
     />
   );
 }
+
+/** Streckad ram som följer musen eller pennan och visar var infogad text hamnar. Fingret hovrar inte. */
+function PlaceGhost({ svg, toPage }: { svg: RefObject<SVGSVGElement | null>; toPage: (e: PointerEvent) => [number, number] }) {
+  const [at, setAt] = useState<[number, number] | null>(null);
+  const page = useRef(toPage);
+  page.current = toPage;
+  useEffect(() => {
+    const el = svg.current;
+    if (!el) return;
+    const move = (e: PointerEvent) => setAt(e.pointerType === "touch" ? null : page.current(e));
+    const leave = () => setAt(null);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerleave", leave);
+    return () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerleave", leave);
+    };
+  }, [svg]);
+  if (!at) return null;
+  return (
+    <rect
+      className="place-ghost no-print"
+      data-testid="place-ghost"
+      {...textSpot(at, GHOST_W, CARET_H)}
+      width={GHOST_W}
+      height={CARET_H}
+      rx={4}
+      pointerEvents="none"
+    />
+  );
+}
+
+/** Ungefär ett par ord. Hur lång texten blir vet man inte än. */
+const GHOST_W = 140;
 
 /** Lasso: streckad orange linje. Stängd och svagt fylld när frågan är skickad. */
 function LassoPath({
@@ -1232,6 +1266,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         {liveLasso && (
           <LassoPath points={liveLasso} closed={false} color="#2563eb" />
         )}
+        {placing && <PlaceGhost svg={svgRef} toPage={toPage} />}
         {ruler && <RulerView ruler={ruler} />}
         {live && <LiveStroke points={live.points} color={penColor} size={penSize} pressure={live.pressure} done={live.done} />}
       </svg>
