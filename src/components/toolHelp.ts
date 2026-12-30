@@ -134,8 +134,8 @@ export const MORE = {
     tip: "Redigera explanogram",
     help: "Öppnar det pausat, med stegen bredvid.",
   },
-  newNotebook: { label: "Nytt block", icon: FilePlus, tip: "Nytt block", help: "Börja på ett tomt block." },
-  rename: { label: "Byt namn", icon: PencilLine, tip: "Byt namn", help: "Byt namn på blocket." },
+  newNotebook: { label: "Nytt block", icon: FilePlus, tip: "Nytt block", help: "Välj ämne och börja på ett tomt block." },
+  label: { label: "Ämne och rubrik", icon: PencilLine, tip: "Ämne och rubrik", help: "Står överst på första sidan. Blocken sorteras efter ämne." },
   delete: {
     label: "Radera block",
     icon: Trash2,

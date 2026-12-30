@@ -1,6 +1,6 @@
 // Filnamn för sparade block: ämne_ÅÅMMDD_namn, t.ex. matte_261214_uppgift.
 
-export const SUBJECTS = ["matte", "fysik", "kemi", "biologi", "svenska", "engelska", "annat"];
+export const SUBJECTS = ["matte", "fysik", "kemi", "biologi", "teknik", "svenska", "engelska", "moderna språk", "historia", "geografi", "samhällskunskap", "religion", "annat"];
 
 /** ÅÅMMDD i lokal tid. */
 export function yymmdd(d: Date): string {

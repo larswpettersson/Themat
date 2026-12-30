@@ -770,7 +770,32 @@ button.icon {
   touch-action: none;
   cursor: pointer;
 }
+/* Ämne, rubrik och datum överst på sidan. Under skriften, och pennan ritar över den. Samma som HEADER_FONT. */
+.page-header {
+  font: 13px system-ui, sans-serif;
+  fill: #6b7280;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
 /* --- Dialoger --- */
+.subjects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.subjects button {
+  min-height: 40px;
+}
+.subjects button.active,
+.subjects button.active:hover {
+  background: #ccfbf1;
+  font-weight: 600;
+}
+/* Under 16 px zoomar iPad in när man trycker i fältet. */
+.modal.subject input {
+  font-size: 16px;
+}
 .modal-backdrop {
   position: fixed;
   inset: 0;

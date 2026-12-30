@@ -1,4 +1,5 @@
 import { Document, HeadingLevel, ImageRun, Packer, PageBreak, Paragraph, TextRun } from "docx";
+import { headerOf } from "../subjects";
 import { renderPageCanvas } from "../tutor/snapshot";
 import { PAGE_H, PAGE_W, type HintEl, type Notebook } from "../types";
 
@@ -16,6 +17,7 @@ async function pagePng(nb: Notebook, i: number): Promise<Uint8Array> {
     h: Math.round(PAGE_H * SCALE),
     scale: SCALE,
     grid: true,
+    header: i === 0 ? headerOf(nb) : "",
   });
   const blob = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("toBlob"))), "image/png"));
   return new Uint8Array(await blob.arrayBuffer());

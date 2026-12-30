@@ -23,8 +23,3 @@ export function SaveStatus(): null {
 export async function confirmDialog(message: string): Promise<boolean> {
   return confirm(message);
 }
-
-/** Fråga efter en text. null om man avbryter. */
-export async function promptDialog(message: string, value = ""): Promise<string | null> {
-  return prompt(message, value);
-}

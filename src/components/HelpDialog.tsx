@@ -7,6 +7,7 @@ import type { Timeline } from "../explain/order";
 import { CLIPS, clipTimeline, type Clip } from "../help/clips";
 import { HelpClip } from "../help/HelpClip";
 import { useStore } from "../store";
+import { entryOf, entryText } from "../subjects";
 import { SizeLine } from "./icons";
 import { GESTURES, MORE, SELECTION, TOOLS, type ToolHelp } from "./toolHelp";
 
@@ -14,7 +15,7 @@ import { GESTURES, MORE, SELECTION, TOOLS, type ToolHelp } from "./toolHelp";
 function Look({ t }: { t: ToolHelp }) {
   const color = useStore((s) => s.penColor);
   const size = useStore((s) => s.penSize);
-  const title = useStore((s) => s.notebook?.title);
+  const title = useStore((s) => s.notebook && entryText(entryOf(s.notebook)));
   const zoom = useStore((s) => Math.round(s.zoom * 100));
   if (t === TOOLS.color) return <span className="color-dot" style={{ background: color }} />;
   if (t === TOOLS.size) return <SizeLine size={size} color={color} />;

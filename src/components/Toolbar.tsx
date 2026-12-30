@@ -1,11 +1,13 @@
 import { Camera, Check, Image, Minimize } from "lucide-react";
 import { toggleRulerOnActivePage } from "./rulerToggle";
-import { ARTEFACT, confirmDialog, GOOGLE, promptDialog, SaveStatus } from "../platform";
+import { ARTEFACT, confirmDialog, GOOGLE, SaveStatus } from "../platform";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { readAsDataUrl } from "../images";
 import { toggleFullscreen, useIsFullscreen } from "../fullscreen";
 import { rotateScreen } from "../rotate";
 import { CameraDialog } from "./CameraDialog";
+import { entryOf } from "../subjects";
+import { BlockOptions } from "./BlockOptions";
 import { colorLabel, PEN_COLORS, PEN_SIZES, sizeLabel } from "../penColors";
 import { SizeLine, type IconType } from "./icons";
 import { Popover } from "./Popover";
@@ -364,13 +366,7 @@ export function Toolbar() {
         value={nb?.id ?? ""}
         onChange={(e) => void s.openNotebook(e.target.value)}
       >
-        {[...s.index]
-          .sort((a, b) => b.updatedAt - a.updatedAt)
-          .map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.id === nb?.id ? nb.title : e.title}
-            </option>
-          ))}
+        <BlockOptions index={s.index.map((e) => (e.id === nb?.id ? { ...entryOf(nb), updatedAt: e.updatedAt } : e))} />
       </select>
       <Sep />
       <PieButton />
@@ -473,12 +469,8 @@ export function Toolbar() {
                 <hr />
               </>
             )}
-            <MenuItem t={MORE.newNotebook} close={close} onClick={s.createNotebook} />
-            <MenuItem
-              t={MORE.rename}
-              close={close}
-              onClick={() => void promptDialog("Nytt namn på blocket:", nb?.title).then((t) => t && s.renameNotebook(t))}
-            />
+            <MenuItem t={MORE.newNotebook} close={close} onClick={() => s.setSubjectOpen("new")} />
+            <MenuItem t={MORE.label} close={close} onClick={() => s.setSubjectOpen("edit")} />
             <MenuItem t={MORE.delete} close={close} onClick={deleteNotebook} />
             <hr />
             <MenuItem t={MORE.explain} close={close} onClick={s.editExplain} />

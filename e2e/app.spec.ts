@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { yymmdd } from "../src/google/fileName.ts";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { checkCalmToolbar, checkOneRow, checkHelpCoversAll, fakeSpeech, fakeVoice, hear, said, menuItem, spoken } from "./helpers.ts";
 import { deviceVoice, kore, listen, played, soundBlock, soundBlockJson, spySound, storedKeys } from "./soundBlock.ts";
@@ -1659,7 +1660,7 @@ test("K-SAVE-02: Spara i Google Docs skapar dokument och JSON i mappen Themat me
   await menuItem(page, "Spara");
   const dialog = page.getByRole("dialog", { name: "Spara" });
   await dialog.getByLabel("Ämne").selectOption("matte");
-  await dialog.getByLabel("Namn").fill("uppgift");
+  await dialog.getByLabel("Rubrik").fill("uppgift");
   await expect(dialog.getByTestId("file-name")).toHaveText(/^matte_\d{6}_uppgift$/);
   const name = await dialog.getByTestId("file-name").textContent();
   await dialog.getByRole("button", { name: "Spara i Google Docs" }).click();
@@ -1673,8 +1674,8 @@ test("K-SAVE-02: Spara i Google Docs skapar dokument och JSON i mappen Themat me
   expect(uploads[0].body).toContain("wordprocessingml"); // Word-fil som Drive gör om till Google Docs
   expect(uploads[1].body).toContain(`"name":"${name}.themat.json"`);
   expect(uploads[1].body).toContain('"author":"student"');
-  // Blocket får samma namn som filen
-  await expect(page.getByLabel("Välj block")).toContainText(name!);
+  // Blocket får rubriken från rutan
+  await expect(page.getByLabel("Välj block").locator('optgroup[label="Matte"] option')).toHaveText(/^uppgift · /);
 });
 
 test("K-SAVE-03: Från Drive öppnar ett sparat block", async ({ page }) => {
@@ -1686,7 +1687,7 @@ test("K-SAVE-03: Från Drive öppnar ett sparat block", async ({ page }) => {
   await mockGoogle(page);
   await menuItem(page, "Från Drive");
   await page.getByRole("button", { name: /fysik_261201_lab/ }).click();
-  await expect(page.getByLabel("Välj block")).toContainText("fysik_261201_lab");
+  await expect(page.getByLabel("Välj block")).toContainText("Lab · 1 dec.");
 });
 
 test("K-SAVE-04: utskrift med filnamnet som förslag", async ({ page }) => {
@@ -1699,7 +1700,7 @@ test("K-SAVE-04: utskrift med filnamnet som förslag", async ({ page }) => {
   await menuItem(page, "Spara");
   const dialog = page.getByRole("dialog", { name: "Spara" });
   await dialog.getByLabel("Ämne").selectOption("fysik");
-  await dialog.getByLabel("Namn").fill("labb 2");
+  await dialog.getByLabel("Rubrik").fill("labb 2");
   await dialog.getByRole("button", { name: "Skriv ut / PDF" }).click();
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { printedTitle: string }).printedTitle))
@@ -1715,7 +1716,7 @@ test("K-SAVE-05: Spara som fil och Öppna fil ger tillbaka blocket med dragen", 
   await menuItem(page, "Spara");
   const dialog = page.getByRole("dialog", { name: "Spara" });
   await dialog.getByLabel("Ämne").selectOption("matte");
-  await dialog.getByLabel("Namn").fill("ekvationer");
+  await dialog.getByLabel("Rubrik").fill("ekvationer");
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     dialog.getByRole("button", { name: "Spara som fil" }).click(),
@@ -1729,7 +1730,7 @@ test("K-SAVE-05: Spara som fil och Öppna fil ger tillbaka blocket med dragen", 
   await expect(page.locator('path[data-author="student"]')).toHaveCount(0);
   await page.getByTestId("notebook-input").setInputFiles(path);
   await expect(page.locator('path[data-author="student"]')).toHaveCount(2);
-  await expect(page.getByLabel("Välj block")).toContainText(/matte_\d{6}_ekvationer/);
+  await expect(page.getByLabel("Välj block")).toContainText(/ekvationer · \d/);
 });
 
 test("K-FOLDER-01: blocken synkas till en mapp, ett block per mapp och en fil per sida", async ({ page }) => {
@@ -1772,11 +1773,15 @@ test("K-FOLDER-01: blocken synkas till en mapp, ett block per mapp och en fil pe
 
   // Ny sida ger en ny fil, och ett namnbyte byter namn på mappen.
   await page.getByRole("button", { name: "+ Ny sida" }).click();
-  page.once("dialog", (d) => void d.accept("matte_261215_bråk"));
-  await menuItem(page, "Byt namn");
-  await expect.poll(async () => Object.keys(await tree())).toEqual(["matte_261215_bråk"]);
+  await menuItem(page, "Ämne och rubrik");
+  const label = page.getByRole("dialog", { name: "Ämne och rubrik" });
+  await label.getByRole("button", { name: "Matte" }).click();
+  await label.getByLabel("Rubrik").fill("Bråk");
+  await label.getByRole("button", { name: "Klar" }).click();
+  const name = `matte_${yymmdd(new Date())}_bråk`;
+  await expect.poll(async () => Object.keys(await tree())).toEqual([name]);
   await expect
-    .poll(async () => Object.keys((await tree())["matte_261215_bråk"] ?? {}).sort())
+    .poll(async () => Object.keys((await tree())[name] ?? {}).sort())
     .toEqual(["block.json", "sida-1.json", "sida-2.json"]);
 
   // Ett block som läggs i mappen utifrån (t.ex. från en annan dator) dyker upp efter omladdning.
@@ -1797,7 +1802,7 @@ test("K-FOLDER-01: blocken synkas till en mapp, ett block per mapp och en fil pe
   await page.reload();
   await expect
     .poll(async () => (await page.getByLabel("Välj block").locator("option").allTextContents()).sort())
-    .toEqual(["fysik_261201_lab", "matte_261215_bråk"]);
+    .toEqual([expect.stringMatching(/^Bråk · /), expect.stringMatching(/^Lab · 1 dec\./)]);
 
   // Raderas en blockmapp utifrån försvinner blocket ur appen.
   await page.evaluate(async () => {
@@ -1810,7 +1815,7 @@ test("K-FOLDER-01: blocken synkas till en mapp, ett block per mapp och en fil pe
   // Radera blocket i appen tar bort mappen.
   page.once("dialog", (d) => void d.accept());
   await menuItem(page, "Radera block");
-  await expect.poll(async () => Object.keys(await tree()).includes("matte_261215_bråk")).toBe(false);
+  await expect.poll(async () => Object.keys(await tree()).includes(name)).toBe(false);
   // Det nya tomma blocket som skapas i stället sparas också i mappen.
   await expect.poll(async () => Object.keys(await tree())).toHaveLength(1);
 });
@@ -2364,6 +2369,133 @@ test("K-HELP-04: mikrofonen i Berätta stängs av när Hjälp öppnas", async ({
   await expect(page.getByRole("button", { name: "Stäng av mikrofonen" })).toBeVisible();
   await page.getByRole("button", { name: "Hjälp", exact: true }).click();
   await expect(page.getByRole("button", { name: "Tala in" })).toBeAttached();
+});
+
+test("K-AMNE-03: Nytt block frågar efter ämne och rubrik, som står överst på första sidan och i listan även efter omladdning", async ({ page }) => {
+  await expect(page.getByTestId("page-header")).toHaveCount(0);
+  await draw(page, [100, 100], [300, 140]);
+  await menuItem(page, "Nytt block");
+  const dialog = page.getByRole("dialog", { name: "Nytt block" });
+  // Avbryt skapar inget.
+  await dialog.getByRole("button", { name: "Avbryt" }).click();
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
+
+  await menuItem(page, "Nytt block");
+  await expect(dialog.locator("button[aria-pressed=true]")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Matte" }).click();
+  await dialog.getByLabel("Rubrik").fill("Ekvationer");
+  await dialog.getByRole("button", { name: "Börja" }).click();
+  await expect(dialog).toHaveCount(0);
+  const header = page.getByTestId("page-header");
+  await expect(header).toHaveText(/^Matte · Ekvationer · \d{1,2} \S+ \d{4}$/);
+
+  // Pennan skriver rakt över raden, och skriften ligger överst.
+  const at = (await header.boundingBox())!;
+  const sheet = (await page.getByTestId("page").boundingBox())!;
+  const y = ((at.y + at.height / 2 - sheet.y) * 794) / sheet.width;
+  await draw(page, [40, y], [160, y]);
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
+  expect(await header.first().evaluate((h) => !!(h.compareDocumentPosition(h.closest("svg")!.querySelector('path[data-author="student"]')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+
+  // Nya sidor får ingen rad.
+  await page.getByRole("button", { name: "+ Ny sida" }).click();
+  await expect(page.getByTestId("page")).toHaveCount(2);
+  await expect(header).toHaveCount(1);
+
+  const blocks = page.getByLabel("Välj block");
+  await expect(blocks.locator('optgroup[label="Matte"] option')).toHaveText(/^Ekvationer · /);
+  await expect(blocks.locator("optgroup").last()).toHaveAttribute("label", "Utan ämne");
+  await page.waitForTimeout(700);
+  await page.reload();
+  await expect(header.first()).toHaveText(/^Matte · Ekvationer/);
+  await expect(blocks.locator('optgroup[label="Matte"] option')).toHaveText(/^Ekvationer · /);
+
+  // Hjälp ritar knappen med samma namn som i listan, inte filnamnet.
+  await page.getByRole("button", { name: "Hjälp", exact: true }).click();
+  const help = page.getByRole("dialog", { name: "Hjälp" });
+  await help.getByRole("button", { name: "Alla knappar" }).click();
+  await expect(help.locator(".help-icon").first()).toHaveText(/^Ekvationer · /);
+  await page.keyboard.press("Escape");
+
+  // Senaste ämnet är förvalt, och Hoppa över ger ett block utan.
+  await menuItem(page, "Nytt block");
+  await expect(dialog.getByRole("button", { name: "Matte" })).toHaveAttribute("aria-pressed", "true");
+  await dialog.getByRole("button", { name: "Hoppa över" }).click();
+  await expect(header).toHaveCount(0);
+  await expect(blocks.locator('optgroup[label="Utan ämne"] option')).toHaveCount(2);
+
+  // I utskriften är raden kvar.
+  await blocks.selectOption({ label: (await blocks.locator('optgroup[label="Matte"] option').textContent())! });
+  await page.emulateMedia({ media: "print" });
+  await expect(header.first()).toBeVisible();
+});
+
+test("K-AMNE-04: Ämne och rubrik ändras i blocket som är öppet, med eget ämne, och Spara är ifyllt", async ({ page }) => {
+  await draw(page, [100, 100], [300, 140]);
+  await menuItem(page, "Ämne och rubrik");
+  const dialog = page.getByRole("dialog", { name: "Ämne och rubrik" });
+  await dialog.getByRole("button", { name: "Eget ämne" }).click();
+  await dialog.getByLabel("Namn på ämnet").fill("Hem- och konsumentkunskap");
+  await dialog.getByLabel("Rubrik").fill("Baka bröd");
+  await page.keyboard.press("Enter");
+  const header = page.getByTestId("page-header");
+  await expect(header).toHaveText(/^Hem- och konsumentkunskap · Baka bröd · /);
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
+
+  await menuItem(page, "Spara");
+  const save = page.getByRole("dialog", { name: "Spara" });
+  await expect(save.getByTestId("file-name")).toHaveText(/^hem--och-konsumentkunskap_\d{6}_baka-bröd$/);
+  await save.getByRole("button", { name: "Avbryt" }).click();
+
+  // Det egna ämnet finns som knapp för nästa block.
+  await menuItem(page, "Nytt block");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Hem- och konsumentkunskap" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Allt går att ta bort igen.
+  await menuItem(page, "Ämne och rubrik");
+  await dialog.getByRole("button", { name: "Hem- och konsumentkunskap" }).click();
+  await dialog.getByLabel("Rubrik").fill("");
+  await dialog.getByRole("button", { name: "Klar" }).click();
+  await expect(header).toHaveCount(0);
+});
+
+test("K-AMNE-05: rutan får plats på telefon och iPad, och ämnet skickas inte till handledaren", async ({ page }) => {
+  await menuItem(page, "Nytt block");
+  const dialog = page.getByRole("dialog", { name: "Nytt block" });
+  for (const [width, height] of [[1180, 820], [820, 1180], [390, 664], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await dialog.getByRole("button", { name: "Börja" }).scrollIntoViewIfNeeded();
+    const outside = await dialog.locator("button, input").evaluateAll((els, w) => els.filter((e) => e.getBoundingClientRect().left < 0 || e.getBoundingClientRect().right > w).length, width);
+    expect(outside, `${width} px`).toBe(0);
+    await expect(dialog.getByRole("button", { name: "Börja" })).toBeInViewport({ ratio: 1 });
+  }
+  await dialog.getByRole("button", { name: "Religion" }).click();
+  await dialog.getByLabel("Rubrik").fill("Hemlig rubrik");
+  await dialog.getByRole("button", { name: "Börja" }).click();
+  await draw(page, [100, 100], [300, 140]);
+  const sent: string[] = [];
+  await page.route("https://api.anthropic.com/**", (route) => {
+    sent.push(route.request().postData() ?? "");
+    return route.abort();
+  });
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  await expect.poll(() => sent.length).toBeGreaterThan(0);
+  expect(sent.join()).not.toMatch(/hemlig|religion/i);
+
+  // Bilden till handledaren saknar raden, men i dokumentet är den med.
+  const ink = await page.evaluate(async () => {
+    const path = "/src/tutor/snapshot.ts";
+    const { renderPageCanvas } = await import(path);
+    const dark = async (header?: string) => {
+      const c: HTMLCanvasElement = await renderPageCanvas({ id: "p", elements: [] }, { w: 794, h: 1123, scale: 1, grid: false, header });
+      return c.getContext("2d")!.getImageData(0, 0, 794, 26).data.filter((v, i) => i % 4 === 0 && v < 180).length;
+    };
+    return [await dark(), await dark("Religion · Hemlig rubrik")];
+  });
+  expect(ink[0]).toBe(0);
+  expect(ink[1]).toBeGreaterThan(100);
 });
 
 /** Blocket som det ligger sparat i webbläsarens databas (idb-keyval). */
@@ -3863,4 +3995,68 @@ test("K-LJUD-07: går mappen inte att nå försvinner blocket ändå ur appen n�
   await menuItem(page, "Radera block");
   await expect(page.getByLabel("Välj block").locator("option", { hasText: "Block med ljud" })).toHaveCount(0);
   await expect(page.getByText("Block med ljud är raderat här, men mappen Themat gick inte att nå.")).toBeVisible();
+});
+
+test("K-AMNE-06: utskrift väljer inget ämne åt eleven, och ett gammalt eget namn går att ta bort", async ({ page }) => {
+  await page.evaluate(() => (window.print = () => {}));
+  await draw(page, [100, 100], [300, 140]);
+  const blocks = page.getByLabel("Välj block");
+  const before = await blocks.locator("option").allTextContents();
+  await menuItem(page, "Spara");
+  const save = page.getByRole("dialog", { name: "Spara" });
+  await expect(save.getByLabel("Ämne")).toHaveValue("");
+  await save.getByRole("button", { name: "Skriv ut / PDF" }).click();
+  await expect(page.getByTestId("page-header")).toHaveCount(0);
+  expect(await blocks.locator("option").allTextContents()).toEqual(before);
+
+  // Väljer eleven ett ämne gäller det.
+  await menuItem(page, "Spara");
+  await save.getByLabel("Ämne").selectOption("matte");
+  await save.getByRole("button", { name: "Skriv ut / PDF" }).click();
+  await expect(page.getByTestId("page-header")).toHaveText(/^Matte · /);
+
+  // Ett block med ett eget namn från förr: namnet står kvar tills eleven tömmer rubriken.
+  await page.evaluate(async () => {
+    const path = "/src/store.ts";
+    const { useStore } = await import(path);
+    const { notebook, index } = useStore.getState();
+    const { drive: _, ...old } = notebook;
+    useStore.setState({ notebook: { ...old, title: "prov_260115" }, index });
+  });
+  await expect(page.getByTestId("page-header")).toHaveCount(0);
+  await menuItem(page, "Ämne och rubrik");
+  const dialog = page.getByRole("dialog", { name: "Ämne och rubrik" });
+  await expect(dialog.getByLabel("Rubrik")).toHaveValue("prov_260115");
+  await dialog.getByLabel("Rubrik").fill("");
+  await dialog.getByRole("button", { name: "Klar" }).click();
+  await expect(blocks.locator("option:checked")).toHaveText(/^Block \d/);
+});
+
+test("K-AMNE-07: ämnet som byts medan blocket sparas i Drive gäller", async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("themat.settings", JSON.stringify({ apiKey: "sk-ant-test", googleClientId: "test.apps.googleusercontent.com" })),
+  );
+  await page.reload();
+  const uploads = await mockGoogle(page);
+  // Uppladdningen dröjer tills ämnet har bytts.
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("https://www.googleapis.com/upload/**", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await draw(page, [100, 100], [300, 140]);
+  await menuItem(page, "Spara");
+  const save = page.getByRole("dialog", { name: "Spara" });
+  await save.getByLabel("Ämne").selectOption("matte");
+  await save.getByRole("button", { name: "Spara i Google Docs" }).click();
+  await menuItem(page, "Ämne och rubrik");
+  const dialog = page.getByRole("dialog", { name: "Ämne och rubrik" });
+  await dialog.getByRole("button", { name: "Fysik" }).click();
+  await dialog.getByLabel("Rubrik").fill("Fart");
+  await dialog.getByRole("button", { name: "Klar" }).click();
+  release();
+  await expect(page.getByRole("status").filter({ hasText: "Sparat i Google Drive" })).toBeVisible({ timeout: 15000 });
+  expect(uploads).toHaveLength(2);
+  await expect(page.getByTestId("page-header")).toHaveText(/^Fysik · Fart · /);
 });
