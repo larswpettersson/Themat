@@ -1162,6 +1162,31 @@ test("K-TOOLBAR-02: på smal skärm ligger menyerna helt inne på skärmen", asy
   expect(m.x + m.width).toBeLessThanOrEqual(700);
 });
 
+test("K-TOOLBAR-02: på telefonen går hela menyn Mer att nå, stående och liggande", async ({ page }) => {
+  for (const size of [{ width: 397, height: 640 }, { width: 760, height: 330 }]) {
+    await page.setViewportSize(size);
+    await page.locator("header.toolbar").getByRole("button", { name: "Mer", exact: true }).click();
+    const menu = page.getByRole("menu", { name: "Mer" });
+    const m = await boxOf(menu);
+    expect(m.y).toBeGreaterThanOrEqual(0);
+    expect(m.y + m.height).toBeLessThanOrEqual(size.height);
+    // Safari på iPhone klipper det som ligger i raden som scrollar, även när det är fast på skärmen.
+    expect(await menu.evaluate((el) => el.closest(".toolbar"))).toBeNull();
+    // Scrolla med hjulet, som ett finger: sista valet ska gå att få fram.
+    await menu.hover();
+    await page.mouse.wheel(0, 1000);
+    const last = page.getByRole("menuitem", { name: "Inställningar" });
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await last.click();
+    const dialog = page.getByRole("dialog", { name: "Inställningar" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("link", { name: "Skapa röst" }).scrollIntoViewIfNeeded();
+    await expect(dialog.getByRole("link", { name: "Skapa röst" })).toBeInViewport();
+    await page.screenshot({ path: `/tmp/o/inst-${size.width}.png` });
+    await dialog.getByRole("button", { name: "Avbryt" }).click();
+  }
+});
+
 test("K-HINT-04: äldre tips dämpas när nya kommer, och nästa fråga ser dem som AI:ns egna", async ({ page }) => {
   const bodies: string[] = [];
   let n = 0;
