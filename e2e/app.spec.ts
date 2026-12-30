@@ -3445,7 +3445,7 @@ test("K-LJUD-09: egen röst sparas utan telefonens bearbetning och med diskanten
     w.strict = false;
     navigator.mediaDevices.getUserMedia = async (c) => {
       w.asked.push(c!.audio);
-      if (w.strict && c!.audio !== true) throw new DOMException("", "OverconstrainedError");
+      if (w.strict && c!.audio !== true) throw Object.assign(new Error(), { name: "OverconstrainedError" });
       const ctx = new AudioContext();
       const out = ctx.createMediaStreamDestination();
       for (const hz of [1000, 13_000]) {

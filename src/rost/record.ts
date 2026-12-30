@@ -55,8 +55,8 @@ async function openMic(calm: boolean): Promise<MediaStream> {
       audio: { channelCount: 1, noiseSuppression: calm, autoGainControl: calm, echoCancellation: calm },
     });
   } catch (e) {
-    // En del headset klarar inte valen.
-    if (e instanceof DOMException && e.name === "OverconstrainedError") return navigator.mediaDevices.getUserMedia({ audio: true });
+    // En del headset klarar inte valen. Bara namnet jämförs: i en del webbläsare är felet ingen DOMException.
+    if ((e as Error | undefined)?.name === "OverconstrainedError") return navigator.mediaDevices.getUserMedia({ audio: true });
     throw e;
   }
 }
