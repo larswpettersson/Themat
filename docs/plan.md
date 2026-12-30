@@ -13,6 +13,7 @@
 | 5. Färgtema och semantiska färger | Färgerna ligger som variabler, och kontrasten kontrolleras i ett test | Inte byggt |
 | 6. Egna pennfärger | Eleven väljer själv tre pennor och får en varning för färger som är för ljusa | Valt, inte byggt |
 | 7. Helt utan AI | Ingen som saknar AI möter knappar som bara ger ett fel | Grunden fungerar, AI-knapparna syns ändå |
+| 8. Dela block och handledning på distans | Inte bestämt, se frågorna | Fundering |
 
 ## 1. Samma röst i alla miljöer
 
@@ -132,6 +133,20 @@ Kvar att lösa:
 - **AI-knapparna syns ändå:** Fråga handledaren, ? vid lassot, Föreslå ordning, Förslag och Nytt förslag. Utan nyckel ber de om en. Förslag: en inställning **Använd AI** som döljer dem.
 - **Att dela ett explanogram** går genom att spara blocket som fil och öppna det. Enklare delning är inte byggd.
 - **Diktering** använder webbläsarens taligenkänning (Google eller Apple). Att skriva går alltid.
+
+## 8. Dela block och handledning på distans
+
+Inte beslutat och inte byggt. Gäller främst webbtjänsten. Eleven är under 18, så vem som får se ett block är den viktigaste frågan.
+
+| Fråga | Förslag att utgå från |
+|---|---|
+| Vem får se ett block? | Bara eleven, tills eleven delar ett block med en namngiven vuxen som en vårdnadshavare eller skola har godkänt. Aldrig en öppen länk. |
+| Vad får mottagaren göra? | Läsa och svara med ett explanogram. Elevens skrift ändras inte. |
+| Hur avslutas en delning? | Eleven eller den vuxna tar bort den när som helst, och det syns vem som kan se blocket. |
+| Hur går handledning på distans till? | I efterhand: eleven delar, handledaren förklarar i ett explanogram, eleven spelar upp. Ingen videolänk eller samtidig redigering. |
+| Vad krävs först? | Inloggning och regler för samtidiga ändringar (del 2). |
+
+Det ska fungera helt utan AI ([princip 18](../DESIGNPRINCIPER.md)) och vara en knapp, **Dela**, snarare än flera val ([princip 8](../DESIGNPRINCIPER.md)). Redan i dag går det att spara ett block som fil och skicka den.
 
 ## Inte bestämt
 

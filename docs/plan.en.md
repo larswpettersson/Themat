@@ -13,6 +13,7 @@
 | 5. Colour theme and semantic colours | Colours are variables, and a test checks contrast | Not built |
 | 6. Your own pen colours | The student chooses three pens and is warned about colours that are too light | Chosen, not built |
 | 7. Entirely without AI | Nobody without AI meets buttons that only give an error | The basics work, the AI buttons still show |
+| 8. Sharing notebooks and tutoring at a distance | Not decided, see the questions | A thought |
 
 ## 1. The same voice everywhere
 
@@ -132,6 +133,20 @@ Left to solve:
 - **The AI buttons still show:** Ask the tutor, ? by the lasso, Suggest order, Suggestion and New suggestion. Without a key they ask for one. Proposal: a setting **Use AI** that hides them.
 - **Sharing an explanogram** works by saving the notebook as a file and opening it. Easier sharing is not built.
 - **Dictation** uses the browser's speech recognition (Google or Apple). Typing always works.
+
+## 8. Sharing notebooks and tutoring at a distance
+
+Not decided and not built. Mainly concerns the web service. The student is under 18, so who may see a notebook is the most important question.
+
+| Question | Proposal to start from |
+|---|---|
+| Who may see a notebook? | Only the student, until the student shares one notebook with a named adult approved by a guardian or the school. Never an open link. |
+| What may the recipient do? | Read and answer with an explanogram. The student's writing is not changed. |
+| How does sharing end? | The student or the adult removes it at any time, and it shows who can see the notebook. |
+| How does tutoring at a distance work? | Afterwards: the student shares, the tutor explains in an explanogram, the student plays it. No video link or simultaneous editing. |
+| What is needed first? | Sign-in and rules for concurrent changes (part 2). |
+
+It must work entirely without AI ([principle 18](../DESIGN-PRINCIPLES.md)) and be one button, **Share**, rather than several choices ([principle 8](../DESIGN-PRINCIPLES.md)). Today you can already save a notebook as a file and send it.
 
 ## Not decided
 
