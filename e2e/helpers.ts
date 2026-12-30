@@ -73,6 +73,10 @@ export async function checkOneRow(page: Page) {
     if (width >= 744) expect(hidden, `${width}`).toBe(0);
     const more = (await bar.getByRole("button", { name: "Mer", exact: true }).boundingBox())!;
     expect(more.x + more.width, `${width}`).toBeLessThanOrEqual(width);
+    // Frågetecknet ligger kvar bredvid Mer, utan att överlappa.
+    const help = (await bar.getByRole("button", { name: "Hjälp", exact: true }).boundingBox())!;
+    expect(help.x, `${width}`).toBeGreaterThanOrEqual(0);
+    expect(help.x + help.width, `${width}`).toBeLessThanOrEqual(more.x + 0.5);
   }
 }
 

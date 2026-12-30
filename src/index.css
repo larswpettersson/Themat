@@ -202,6 +202,13 @@ button.icon {
     background: #fafaf9;
     box-shadow: 0 0 0 3px #fafaf9, 6px 0 0 3px #fafaf9;
   }
+  /* Och frågetecknet bredvid, så att Hjälp går att hitta. */
+  .toolbar button[aria-label="Hjälp"] {
+    position: sticky;
+    right: var(--more-width, 38px);
+    z-index: 1;
+    box-shadow: 0 0 0 3px #fafaf9;
+  }
 }
 .color-dot {
   display: block;
@@ -331,6 +338,7 @@ button.icon {
 /* Rubriken och flikarna ligger still. Bara innehållet scrollar, så Stäng går alltid att nå. */
 .modal.help {
   width: min(900px, 100%);
+  overflow: hidden;
 }
 .help-head,
 .help-tabs,
@@ -346,8 +354,11 @@ button.icon {
 .help-body {
   flex: 0 1 auto;
   min-height: 0;
-  overflow-y: auto;
+  /* scroll och inte auto: Safari på iPad kan annars sluta rulla när fönstret görs smalare (delad skärm) med rutan öppen. */
+  overflow-y: scroll;
+  -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+  touch-action: pan-y;
   /* En skugga i nederkanten visar att det finns mer. iPad visar ingen scrollist. */
   background:
     linear-gradient(#fff, #fff) bottom / 100% 24px no-repeat local,

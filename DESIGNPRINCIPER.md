@@ -16,7 +16,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 
 ## 3. Lugn verktygsrad
 - På en vanlig Chromebook i liggande läge (**1366×768**) ryms alla ikoner på **en rad**, även när något är utfällt.
-- Raden är **alltid en rad**, på alla skärmar. Två rader täcker felmeddelandena, som fäster precis under den. På iPad kortas blockets namn, sparstatusen blir en ikon och Fråga visas utan text. På telefon scrollar raden i sidled, med Mer kvar längst till höger.
+- Raden är **alltid en rad**, på alla skärmar. Två rader täcker felmeddelandena, som fäster precis under den. På iPad kortas blockets namn, sparstatusen blir en ikon och Fråga visas utan text. På telefon scrollar raden i sidled, med Hjälp och Mer kvar längst till höger.
 - Ikoner dyker inte upp och försvinner beroende på läge. Samma knappar syns med alla verktyg.
 - Val öppnas i små menyer **över** sidan. De knuffar aldrig något i raden.
 - Det som är valt syns alltid på knappen: färgen som en prick, tjockleken som ett streck, zoomen som procent. Verktyg som ligger under Mer gör Mer-knappen markerad när de är valda.

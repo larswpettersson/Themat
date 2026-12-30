@@ -2294,6 +2294,17 @@ test("K-HELP-02: Stäng syns alltid i Hjälp, och allt innehåll går att nå p�
   }
 });
 
+test("K-HELP-02: Hjälp går att rulla även när fönstret görs smalt med rutan öppen", async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 1100 });
+  await page.getByRole("button", { name: "Hjälp", exact: true }).click();
+  const help = page.getByRole("dialog", { name: "Hjälp" });
+  await help.getByRole("button", { name: "Alla knappar" }).click();
+  await page.setViewportSize({ width: 375, height: 1100 });
+  await page.mouse.move(180, 600);
+  await page.mouse.wheel(0, 500);
+  await expect.poll(() => help.locator(".help-body").evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+});
+
 test("K-HELP-03: explanogrammet i Hjälp läses upp och visar att strecket blir rakt när pennan dröjer", async ({ page }) => {
   await fakeSpeech(page, [{ lang: "sv-SE", localService: true }]);
   await page.getByRole("button", { name: "Hjälp", exact: true }).click();
