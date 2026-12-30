@@ -179,6 +179,12 @@ Det här är en checklista, inte juridisk rådgivning.
 - All designdokumentation finns på **svenska och engelska**. Den svenska texten gäller om de skiljer sig, och båda ändras i samma pull request.
 - Appens texter är tills vidare bara på svenska.
 
+## 18. AI är en bonus
+- **Appen går att använda helt utan AI.** Skriva, rita, välja, spara och spela upp kräver varken API-nyckel eller AI.
+- **Explanogram går att skapa helt utan AI:** skriva, berätta med egen text, ordna stegen, spela upp och läsa in egen röst.
+- En person kan förklara i stället för handledaren: göra ett explanogram som eleven spelar upp efteråt.
+- AI är en stor bonus, men ingen funktion utan AI får förutsätta den.
+
 ## Att göra (beslutat, inte byggt)
 - **Dela explanogram.** Som video eller länk, och vem som gör och tittar (eleven, förälder, lärare). Utreds.
 - **Text och LaTeX i blocket.** Utöver bilder ska man kunna klistra in text och formler. Formatet får ett textelement (`text` eller `latex`). Handledarens anteckningar är redan text.

@@ -179,6 +179,12 @@ This is a checklist, not legal advice.
 - All design documentation exists in **Swedish and English**. The Swedish text applies if they differ, and both are changed in the same pull request.
 - The app's texts are in Swedish only for now.
 
+## 18. AI is a bonus
+- **The app can be used entirely without AI.** Writing, drawing, selecting, saving and playing need neither an API key nor AI.
+- **Explanograms can be created entirely without AI:** write, narrate in your own text, order the steps, play and record your own voice.
+- A person can explain instead of the tutor: make an explanogram that the student plays afterwards.
+- AI is a big bonus, but no non-AI function may depend on it.
+
 ## To do (decided, not built)
 - **Share explanograms.** As a video or link, and who makes and watches (the student, parent, teacher). Being investigated.
 - **Text and LaTeX in the notebook.** Besides images, you should be able to paste text and formulas. The format gets a text element (`text` or `latex`). The tutor's notes are already text.

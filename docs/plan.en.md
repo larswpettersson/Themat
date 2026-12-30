@@ -12,6 +12,7 @@
 | 4. Cut, copy, paste | Works with and without a keyboard, with no extra icons | Not built |
 | 5. Colour theme and semantic colours | Colours are variables, and a test checks contrast | Not built |
 | 6. Your own pen colours | The student chooses three pens and is warned about colours that are too light | Chosen, not built |
+| 7. Entirely without AI | Nobody without AI meets buttons that only give an error | The basics work, the AI buttons still show |
 
 ## 1. The same voice everywhere
 
@@ -119,6 +120,16 @@ The toolbar gets one more button. It fits on one row on an iPad down to a width 
 ### The code
 
 The colours are in `src/penColors.ts`. The pie menu finds pens by name today and should use their place instead. A test computes the contrast. The artifact needs trying, since the choice there may only last until the page is reloaded.
+
+## 7. Entirely without AI
+
+[Principle 18](../DESIGN-PRINCIPLES.md). Tried on `main` on 30 December 2026 in the web app without an API key and with everything outside the app blocked: writing, opening playback, narrating in your own text and listening work. Your own voice is recorded on the page `rost.html` (not part of that test).
+
+Left to solve:
+
+- **The AI buttons still show:** Ask the tutor, ? by the lasso, Suggest order, Suggestion and New suggestion. Without a key they ask for one. Proposal: a setting **Use AI** that hides them.
+- **Sharing an explanogram** works by saving the notebook as a file and opening it. Easier sharing is not built.
+- **Dictation** uses the browser's speech recognition (Google or Apple). Typing always works.
 
 ## Not decided
 
