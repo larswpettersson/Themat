@@ -1,19 +1,10 @@
 import { useState } from "react";
-import { fileName, SUBJECTS, yymmdd } from "../google/fileName";
+import { fileName } from "../google/fileName";
 import { useStore } from "../store";
+import { blockLabel, capital, linkFor, rememberSubject, subjectChoices } from "../subjects";
 import { ARTEFACT, GOOGLE } from "../platform";
 
-const LAST_SUBJECT = "themat.lastSubject";
-
-function safeGet(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-/** Spara blocket: välj ämne och namn, datumet sätts automatiskt. */
+/** Spara blocket: välj ämne och rubrik, datumet sätts automatiskt. */
 export function SaveDialog() {
   const open = useStore((s) => s.saveOpen);
   return open ? <SaveForm /> : null;
@@ -25,19 +16,15 @@ function SaveForm() {
     (s) => ARTEFACT || (GOOGLE && !!s.settings.googleClientId),
   );
   const { setSaveOpen, printAs, saveFile, saveToDrive } = useStore.getState();
-  const [subject, setSubject] = useState(
-    nb?.drive?.subject ?? safeGet(LAST_SUBJECT) ?? "matte",
-  );
-  const [name, setName] = useState(nb?.drive?.name ?? "uppgift");
-  const [date] = useState(() => nb?.drive?.date ?? yymmdd(new Date()));
-  const preview = fileName(subject, date, name);
-  const remember = () => {
-    try {
-      localStorage.setItem(LAST_SUBJECT, subject);
-    } catch {
-      /* ingen localStorage i artefakten */
-    }
-  };
+  const [start] = useState(() => {
+    const { index } = useStore.getState();
+    const { subject, name } = nb ? blockLabel(nb) : { subject: "", name: "" };
+    return { subject, name, choices: subjectChoices(index, subject), date: nb ? linkFor(nb, "", "").date : "" };
+  });
+  const [subject, setSubject] = useState(start.subject);
+  const [name, setName] = useState(start.name);
+  const preview = fileName(subject, start.date, name);
+  const remember = () => rememberSubject(subject);
 
   return (
     <div className="modal-backdrop" role="dialog" aria-label="Spara">
@@ -53,15 +40,16 @@ function SaveForm() {
         <label>
           Ämne
           <select value={subject} onChange={(e) => setSubject(e.target.value)}>
-            {SUBJECTS.map((s) => (
+            <option value="">Inget ämne</option>
+            {start.choices.map((s) => (
               <option key={s} value={s}>
-                {s}
+                {capital(s)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          Namn
+          Rubrik
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}

@@ -168,7 +168,8 @@ test("K-EXPL-08: på pekskärm visas att tangentbordets mikrofon ska användas",
     await page.mouse.move(box.x + 140, box.y + y + 5, { steps: 5 });
     await page.mouse.up();
   }
-  await page.getByRole("button", { name: "Spela upp" }).click();
+  // På telefonen ligger Spela upp överst under Mer.
+  await menuItem(page, "Spela upp");
   await page.getByRole("button", { name: "Berätta" }).click();
   await expect(page.getByTestId("recorder")).toContainText("på tangentbordet och berätta");
   // Rutan täcker aldrig det gula, och det ligger ovanför tangentbordet.

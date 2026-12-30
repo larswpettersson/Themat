@@ -10,6 +10,7 @@ import { strokePath } from "../ink";
 import { cueAt, visiblePoints } from "../explain/order";
 import { isPaused, isShowing, usePlayer } from "../explain/player";
 import { useStore } from "../store";
+import { headerOf } from "../subjects";
 import {
   clampCenter,
   edgeOffset,
@@ -33,6 +34,7 @@ import {
   GRID,
   GRID_COLOR,
   GRID_WIDTH,
+  HEADER_Y,
   HINT_COLOR,
   HINT_FONT_SIZE,
   HINT_LINE_HEIGHT,
@@ -545,6 +547,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const penColor = useStore((s) => s.penColor);
   const penSize = useStore((s) => s.penSize);
   const hintsDimmed = useStore((s) => s.hintsDimmed);
+  // Raden står bara överst på första sidan, som titeln på ett papper.
+  const header = useStore((s) => (index === 0 && s.notebook ? headerOf(s.notebook) : ""));
   const selectedId = useStore((s) => s.selectedId);
   const pendingLasso = useStore((s) => (s.lasso?.pageIndex === index ? s.lasso : null));
   /** Pekaren är över något som går att välja eller dra. */
@@ -1317,6 +1321,11 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
         </defs>
         <rect width={PAGE_W} height={PAGE_H} fill="#fff" />
         <rect width={PAGE_W} height={PAGE_H} fill={`url(#grid-${index})`} data-testid="grid" />
+        {header && (
+          <text x={GRID} y={HEADER_Y} className="page-header" data-testid="page-header">
+            {header}
+          </text>
+        )}
         {images.map((img) => (
           <ImageView
             key={img.id}

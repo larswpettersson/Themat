@@ -34,6 +34,7 @@ test("C-MOLN-01: blocken sparas på servern och finns kvar i en annan webbläsar
   // Nytt block, tillbaka till det första, och radera.
   put = saved(page);
   await menuItem(page, "Nytt block");
+  await page.getByRole("button", { name: "Hoppa över" }).click();
   await expect(strokes(page)).toHaveCount(0);
   await draw(page, 300);
   await put;

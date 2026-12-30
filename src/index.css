@@ -192,8 +192,33 @@ button.icon {
     font-size: 13px;
   }
 }
-/* Telefon och delad skärm: raden scrollar, men Mer ligger kvar längst till höger. */
+.toolbar .slot {
+  display: contents;
+}
+/* Som .toolbar > *: knapparna trycks aldrig ihop, de flyttar till Mer. */
+.toolbar .slot > * {
+  flex: none;
+}
+.toolbar .slot[hidden] {
+  display: none;
+}
+/* Knapparna som inte får plats i raden ligger överst under Mer. */
+.menu-overflow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  max-width: 240px;
+}
+.menu-overflow small {
+  white-space: nowrap;
+  font-size: 11px;
+}
+/* Telefon: får verktygen ändå inte plats scrollar raden, och Mer ligger kvar längst till höger. */
 @media (max-width: 760px) {
+  .toolbar select {
+    min-width: 64px;
+  }
   .toolbar .popover-root.end {
     position: sticky;
     right: 0;
@@ -315,6 +340,131 @@ button.icon {
   height: 30px;
   border: 1px solid var(--line);
   border-radius: 6px;
+}
+/* Blockets namn och procenten är bredare än en ikon. */
+.help-icon:has(small) {
+  width: auto;
+  min-width: 30px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.help-icon small {
+  max-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Rubriken och flikarna ligger still. Bara innehållet scrollar, så Stäng går alltid att nå. */
+.modal.help {
+  width: min(900px, 100%);
+  overflow: hidden;
+}
+.help-head,
+.help-tabs,
+.help-controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.help-head h2 {
+  flex: 1;
+}
+.help-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  /* scroll och inte auto: Safari på iPad kan annars sluta rulla när fönstret görs smalare (delad skärm) med rutan öppen. */
+  overflow-y: scroll;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  /* En skugga i nederkanten visar att det finns mer. iPad visar ingen scrollist. */
+  background:
+    linear-gradient(#fff, #fff) bottom / 100% 24px no-repeat local,
+    linear-gradient(transparent, rgb(0 0 0 / 0.14)) bottom / 100% 14px no-repeat scroll;
+}
+.help-body .help-list {
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 6px 16px;
+  margin: 6px 0 14px;
+  font-size: 14px;
+}
+.help-body .help-list li {
+  line-height: 1.3;
+}
+.help-clips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+}
+.help-clips button {
+  width: 100%;
+  height: 100%;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.help-clips button span {
+  flex: 1;
+}
+.help-clips strong {
+  display: block;
+}
+.help-clip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.help-clip > svg {
+  display: block;
+  /* Bilden, texten och knapparna ska få plats samtidigt. */
+  width: min(100%, 640px, calc((100dvh - 230px) * 1.8));
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.help-say {
+  min-height: 2.8em;
+  line-height: 1.4;
+  text-align: center;
+}
+.help-controls button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* Liggande telefon: texten och knapparna bredvid bilden. */
+@media (max-height: 480px) {
+  .help-clip {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-content: start;
+    justify-items: center;
+  }
+  .help-clip > svg {
+    grid-row: 1 / 3;
+    width: min(56vw, calc((100dvh - 125px) * 1.8));
+  }
+  .help-say {
+    align-self: end;
+  }
+  .help-controls {
+    align-self: start;
+  }
+}
+.help-zoom {
+  font-size: 14px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+.help-pie-text {
+  font-size: 9px;
+  font-weight: 600;
+  fill: var(--ink);
 }
 
 /* --- Status --- */
@@ -620,7 +770,32 @@ button.icon {
   touch-action: none;
   cursor: pointer;
 }
+/* Ämne, rubrik och datum överst på sidan. Under skriften, och pennan ritar över den. Samma som HEADER_FONT. */
+.page-header {
+  font: 13px system-ui, sans-serif;
+  fill: #6b7280;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
 /* --- Dialoger --- */
+.subjects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.subjects button {
+  min-height: 40px;
+}
+.subjects button.active,
+.subjects button.active:hover {
+  background: #ccfbf1;
+  font-weight: 600;
+}
+/* Under 16 px zoomar iPad in när man trycker i fältet. */
+.modal.subject input {
+  font-size: 16px;
+}
 .modal-backdrop {
   position: fixed;
   inset: 0;

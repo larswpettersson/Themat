@@ -25,7 +25,7 @@ Saker att kontrollera på en skol-Chromebook:
 
 ## Så används den
 
-Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DESIGNPRINCIPER.md)). Det som används sällan ligger under **Mer (⋯)**. Musen eller pennan som vilar över en knapp visar ett tips, och **Hjälp (?)** förklarar alla knappar.
+Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DESIGNPRINCIPER.md)). Det som används sällan ligger under **Mer (⋯)**. Musen eller pennan som vilar över en knapp visar ett tips, och **Hjälp (?)** visar korta explanogram om hur man gör (raka figurer, lassot, snabbmenyn, zoomen och explanogram) och förklarar alla knappar.
 
 | Verktyg | Vad det gör |
 |---|---|
@@ -51,13 +51,15 @@ Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DE
 | ▶ Spela upp | Spelar upp sidan som ett explanogram: steg för steg, med din egen handstil i rörelse. Bara det som står kvar spelas upp; det suddade och handledarens tips kommer inte med. Första gången är ordningen den du skrev i. **Föreslå ordning** låter handledaren ordna stegen logiskt (uppgift, figur, uträkning, svar) med korta rubriker. Sidan spelas där den ligger, med en rad längst ned: spela/paus, tidslinje, röst, hastighet (1×, 1,25×, 1,5× och 0,75×) och **Klar** (eller Esc). **Pausa för att lägga till något:** det som inte är uppspelat blir blekare, och det du skriver spelas upp precis där du pausade. Raden visar var du är. Sätter du pennan på sidan pausas det direkt. Berätta, Ordningen och Föreslå ordning finns när det är pausat. **Redigera explanogram** i menyn Mer öppnar pausat i slutet, med stegen bredvid. **Ordningen** visar stegen bredvid sidan: välj ett steg för att flytta det (pilar, eller dra i handtaget), byta rubrik eller ta bort det. Kryssa för flera, eller **Välj alla**. Ett borttaget steg döljs bara i uppspelningen och går att visa igen. Där kan du också skriva till handledaren hur ordningen ska ändras, eller ta bort hela förslaget. Ordningen sparas med sidan. |
 | Infoga text | Bara i artefakten, när explanogrammet är pausat. Ett verktyg som pennan och lassot: knappen är markerad medan det är valt, och en rad över sidan säger *Tryck där texten ska stå*. Tryck på platsen med penna, mus eller finger (med mus visar en streckad ram var texten hamnar), och beskriv vad som ska stå (även en lösning). Texten skrivs i sidans handstil och räknas aldrig som elevens arbete. Den spelas upp där man pausade, även om man går vidare medan svaret dröjer. Står man kvar är den markerad direkt, så att den går att dra eller radera, och när markeringen släpps är verktyget man hade tillbaka. Avbryt med ✕, Esc, knappen igen eller ett annat verktyg. |
 | Dämpa tips | Visar alla tips med 30 % opacitet. Äldre tips dämpas automatiskt när nya kommer. |
-| Spara (under Mer) | Välj ämne och namn. Filnamnet blir `ämne_ÅÅMMDD_namn`, till exempel `matte_261214_uppgift`. **Spara som fil** sparar blocket i appens format (`.themat.json`); i Filer-rutan kan du välja Google Drive. **Spara i Google Docs** lägger ett dokument i mappen *Themat* i Drive (syns när ett Google klient-ID är inlagt). **Skriv ut / PDF** öppnar utskriftsrutan med filnamnet ifyllt, och där kan du välja *Spara på Google Drive* eller *Spara som PDF*. |
+| Nytt block (under Mer) | Välj ämne, skriv en rubrik och tryck **Börja**. Ämnet du använde senast är redan valt. **Hoppa över** ger ett block utan ämne. Saknas ämnet: välj *Eget ämne*. Det blir en egen knapp så länge något block använder det. |
+| Ämne och rubrik (under Mer) | Ändrar ämne och rubrik på blocket som är öppet, även på äldre block. Ämne, rubrik och datumet då blocket började står på en liten rad överst på första sidan, även i utskrift och i dokumentet. Raden skickas inte till handledaren, och pennan skriver över den. **Välj block** visar blocken efter ämne, med det senaste först. |
+| Spara (under Mer) | Välj ämne och rubrik, om det inte redan är gjort. Står det *Inget ämne* får blocket inget ämne. Filnamnet blir `ämne_ÅÅMMDD_rubrik`, till exempel `matte_261214_uppgift`. **Spara som fil** sparar blocket i appens format (`.themat.json`); i Filer-rutan kan du välja Google Drive. **Spara i Google Docs** lägger ett dokument i mappen *Themat* i Drive (syns när ett Google klient-ID är inlagt). **Skriv ut / PDF** öppnar utskriftsrutan med filnamnet ifyllt, och där kan du välja *Spara på Google Drive* eller *Spara som PDF*. |
 | Från Drive (under Mer) | Öppnar ett block som sparats i Google Drive. Knappen syns när ett Google klient-ID är inlagt. |
 | Öppna fil (under Mer) | Öppnar ett block som sparats med *Spara som fil*. Det går också att dra in filen på sidan. |
 | Helskärm (under Mer) | Helskärm av/på. Behövs i surfplattläge, där tangentbordet är avstängt. Med tangentbord: tangenten med en ruta med hörn (ovanför 5) eller F11. |
 | Rotera (under Mer) | Vrider skärmen om enheten tillåter det, annars visas kortkommandot **Ctrl + Shift + ⟳** (uppdatera-tangenten). |
 
-Allt sparas automatiskt i webbläsaren (IndexedDB). Du kan ha flera block. *Radera block* under Mer raderar blocket, och × i sidans hörn raderar sidan (det går att ångra). Penndragen är lika tunna som handledarens text. Verktygsraden är alltid en rad: på iPad krymper den, och på telefon scrollar den i sidled.
+Allt sparas automatiskt i webbläsaren (IndexedDB). Du kan ha flera block. *Radera block* under Mer raderar blocket, och × i sidans hörn raderar sidan (det går att ångra). Penndragen är lika tunna som handledarens text. Verktygsraden är alltid en rad: på iPad krymper den, och får knapparna inte plats (telefon, delad skärm) flyttar de till en egen del överst under **Mer**.
 
 ### Mapp för blocken
 
@@ -100,9 +102,9 @@ Enhetens röst låter olika på olika enheter. En vuxen kan därför skapa färd
 3. Tryck **Godkänn och spara**. Blocket i webbappen på samma enhet har ljudet direkt.
 4. För en annan enhet: **Spara som fil**. För Themat i Claude sparas filen i mappen *Themat* i Google Drive. Radera sedan det gamla blocket utan ljud.
 
-Ljudet är MP3 i 32 kbit/s, ungefär 0,25 MB per minut. Spelaren visar att rösten är AI-genererad. Ändras texten efteråt läser enhetens röst tills ljudet har skapats på nytt; bara de ändrade fraserna behöver göras om.
+Ljudet med Kore är MP3 i 32 kbit/s, ungefär 0,25 MB per minut. Spelaren visar att rösten är AI-genererad. Ändras texten efteråt läser enhetens röst tills ljudet har skapats på nytt; bara de ändrade fraserna behöver göras om.
 
-**Egen röst:** välj *Min egen röst* vid sidan i steg 3. Tryck **Spela in**, läs meningen och tryck en gång till. Tystnaden före och efter klipps bort. Blir det fel spelar du in meningen igen; avbryts inspelningen är den gamla kvar. Ingen nyckel behövs. Ljudet görs om till MP3 på enheten med [lamejs](https://github.com/shijinyu/lamejs) (LGPL-3.0, licensen följer med bygget i `licenser/lamejs.txt`) och skickas inte till någon rösttjänst, men det följer med blocket när det sparas i Drive eller som fil. Inspelningen finns bara på webbsidan: för Themat i Claude flyttar du filen. Claude-appen på iPad och iPhone släpper inte fram mikrofonen. En sida har en röst i taget, så den nya ersätter den gamla när du godkänner. **Ta bort ljudet** tar bort det, och texten är kvar.
+**Egen röst:** välj *Min egen röst* vid sidan i steg 3. Tryck **Spela in**, läs meningen och tryck en gång till. Tystnaden före och efter klipps bort. Blir det fel spelar du in meningen igen; avbryts inspelningen är den gamla kvar. Ingen nyckel behövs. Spela in i ett tyst rum: rösten sparas som den låter. Är det stökigt kan du kryssa i **Dämpa bakgrundsljud**, men då låter rösten mer som i ett telefonsamtal. Ljudet görs om till MP3 på enheten (56 kbit/s, ungefär 0,5 MB per minut) med [lamejs](https://github.com/shijinyu/lamejs) (LGPL-3.0, licensen följer med bygget i `licenser/lamejs.txt`) och skickas inte till någon rösttjänst, men det följer med blocket när det sparas i Drive eller som fil. Inspelningen finns bara på webbsidan: för Themat i Claude flyttar du filen. Claude-appen på iPad och iPhone släpper inte fram mikrofonen. En sida har en röst i taget, så den nya ersätter den gamla när du godkänner. **Ta bort ljudet** tar bort det, och texten är kvar.
 
 **Nyckeln** (engångsinställning, kräver ett betalkonto hos Google):
 
@@ -182,7 +184,13 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-TASK-03 | Kamera öppnar en kameravy i appen (inte en filväljare) | e2e |
 | K-PAGE-02 | Sidan har ett svagt blått rutnät på 7 mm, som inte skickas med till Claude | e2e |
 | K-SET-01 | Modellen är fast Claude Haiku 5.5 | e2e |
-| K-SAVE-01 | Filnamnet är `ämne_ÅÅMMDD_namn` och säkert för Drive | enhet |
+| K-AMNE-01, K-AMNE-02 | Raden överst, datumet och listan efter ämne stämmer, även för äldre block och block där bara filnamnet är känt | enhet |
+| K-AMNE-03 | Nytt block frågar efter ämne och rubrik. De står överst på första sidan, under skriften, och i listan efter omladdning. Hoppa över och Avbryt fungerar | e2e |
+| K-AMNE-04, A-AMNE-01 | Ämne och rubrik går att ändra och ta bort, med eget ämne. Filnamnet följer med, även i Drive | e2e |
+| K-AMNE-05 | Rutan får plats på telefon och iPad. Ämne och rubrik skickas inte till handledaren, men är med i dokumentet | e2e |
+| K-AMNE-06 | Spara och utskrift väljer inget ämne åt eleven, och ett gammalt eget namn går att ta bort | e2e |
+| K-AMNE-07 | Ämne och rubrik som ändras medan blocket sparas i Drive gäller | e2e |
+| K-SAVE-01 | Filnamnet är `ämne_ÅÅMMDD_rubrik` och säkert för Drive | enhet |
 | K-SAVE-02 | Spara i Google Docs skapar dokument och JSON i mappen Themat (Google mockat) | e2e |
 | K-SAVE-03 | Från Drive öppnar ett sparat block (Google mockat) | e2e |
 | K-SAVE-04 | Utskrift med filnamnet som förslag | e2e |
@@ -204,13 +212,16 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-PIE-09 | Snabbmenyn öppnas även på den grå ytan: högerklick, ett stilla finger och en svajp i samma gest. Scrollning och en hand som vilar där medan man skriver öppnar den inte | e2e |
 | K-PIE-03 | På iPad öppnar ett stilla finger snabbmenyn; en penna som står still mitt i skrivandet gör det inte | e2e |
 | K-TOUCH-01 | Sidan tar själv emot beröring så att iOS gester (Scribble, långt tryck) inte tappar snabba streck; knappar i sidan och Bläddra fungerar | e2e |
-| K-TOOLBAR-03 | Verktygsraden är en rad på alla bredder och täcker inte felmeddelanden, allt ryms på iPad, och på telefon syns alltid Mer (webbappen och artefakten) | e2e |
+| K-TOOLBAR-03 | Verktygsraden är en rad på alla bredder och täcker inte felmeddelanden, allt ryms på iPad, och på smal skärm ligger det som inte får plats överst under Mer (webbappen och artefakten) | e2e |
 | K-TOOLBAR-04 | Menyn i raden vid lassot ligger inne på skärmen även längst ned | e2e |
 | K-TOOLBAR-01 | Verktygsraden ryms på en rad i 1366×768, samma knappar syns med alla verktyg och inget flyttas när en meny fälls ut (alla fyra versionerna) | e2e |
 | K-PEN-01 | Färg och tjocklek har egna knappar som visar valet och inte byter verktyg; snabbmenyns färger väljer pennan | e2e |
 | K-ZOOM-02 | Dubbeltryck med fingret zoomar mjukt till 200 % runt platsen, som står still under fingret | e2e |
 | K-ZOOM-01 | Lasso → Zooma anpassar eller ger vald procent, Zoom 100 % i snabbmenyn, två fingrar zoomar inte, dubbeltryck och dra zoomar (inte med penna), ett finger scrollar i sidled, Ctrl + hjul zoomar | e2e + enhet |
 | K-HELP-01 | Tips vid hovring med mus och penna men inte vid beröring; Hjälp förklarar varje knapp i raden och under Mer (alla fyra versionerna) | e2e |
+| K-HELP-02 | Hjälp ryms på iPad och telefon: Stäng syns alltid, och allt innehåll går att nå | e2e |
+| K-HELP-04 | Fokus följer med när en film öppnas och stängs, Tab stannar i rutan, och mikrofonen stängs av när Hjälp öppnas | e2e |
+| K-HELP-03 | Explanogrammen i Hjälp startar med ett tryck, med röst och undertext. De visar det som appen verkligen gör: samma tolkning av figurer som på sidan | enhet, e2e |
 | K-FORMAT-01 | Blocket sparas i det kompakta formatet (version 2) med tid för varje punkt, i webbläsaren och i Drive; version 1 läses fortfarande | enhet, e2e |
 | K-FORMAT-02 | Suddade drag finns kvar i filen med tidpunkt, och Ångra tar tillbaka dem | e2e |
 | K-EXPL-01 | Uppspelningen visar bara det som står kvar (inte det suddade), i skrivordning | enhet, e2e |
@@ -231,6 +242,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-LJUD-01, A-LJUD-01, U-LJUD-01 | Ljud som är sparat i förväg spelas i explanogrammet i stället för enhetens röst, i vald hastighet och efter omladdning. Stämmer texten inte längre med ljudet läser enhetens röst allt. Ljudet raderas med blocket. I artefakten ligger ljudet i en egen fil i Drive, som inte skickas om när blocket ändras | e2e |
 | K-LJUD-02 | En vuxen skapar ljudet på en egen sida (`rost.html`), lyssnar, gör om fraser och godkänner. Inget sparas före godkännandet, och nyckeln följer aldrig med i filen | e2e |
 | K-LJUD-08 | En vuxen kan läsa in explanogrammet själv på samma sida, en mening i taget, och göra om en mening eller ta bort ljudet. Inget skickas iväg. En avbruten inspelning ersätter aldrig den gamla, och en tyst sparas aldrig. Egen röst märks inte som AI | enhet, e2e |
+| K-LJUD-09 | Egen röst sparas utan enhetens brusreducering, ekodämpning och automatiska volym, och ljusa toner är kvar. Kryssrutan Dämpa bakgrundsljud slår på bearbetningen. Klarar mikrofonen inte valen används den ändå. En svag röst klipps ut även i ett rum med brus, och bara brus sparas inte | enhet, e2e |
 | K-LJUD-03, K-LJUD-04 | Ljudet följer med när blocket sparas som fil, i Google Drive eller i mappen, och två kopior av ett block delar aldrig ljudfil | enhet, e2e |
 | K-LJUD-05 | Godkänns ett ljud medan blocket är öppet i en annan flik behålls både ljudet och det som ritas där, även efter Ångra | e2e |
 | K-LJUD-06, K-LJUD-07 | En vilande sida hämtar nya ljud utan att laddas om, så att det nyss ritade är kvar. Går mappen inte att nå försvinner ett raderat block ändå ur appen | e2e |
