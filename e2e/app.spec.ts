@@ -1459,6 +1459,34 @@ test("K-SET-03: slås AI av medan handledaren tänker kommer inget svar, och det
   await expect(page.getByTestId("hint")).toHaveCount(1);
 });
 
+test("K-SET-03: slås AI av medan en ordning föreslås ändras inte ordningen, och det går att be igen", async ({ page }) => {
+  let answer = () => {};
+  let asked = 0;
+  await page.route("https://api.anthropic.com/**", async (route) => {
+    asked++;
+    if (asked === 1) await new Promise<void>((r) => (answer = r));
+    const steps = [{ title: "Svaret", regions: ["r2"] }, { title: "Uppgiften", regions: ["r1"] }];
+    await route.fulfill({ json: { ...mockReply([]), content: [{ type: "text", text: JSON.stringify({ steps, message: "" }) }] } });
+  });
+  await draw(page, [100, 100], [400, 100]);
+  await draw(page, [100, 500], [400, 500]);
+  const written = await page.locator('path[data-author="student"]').evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")!));
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  const suggest = page.getByRole("region", { name: "Spela upp" }).getByRole("button", { name: "Föreslå ordning" });
+  await suggest.click();
+  await expect.poll(() => asked).toBe(1);
+  await switchAi(page, false);
+  answer();
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  await expectPlayback(page, written);
+  await switchAi(page, true);
+  await expect(suggest).toHaveText("Föreslå ordning");
+  await suggest.click();
+  await expectPlayback(page, [written[1], written[0]]);
+});
+
 test("K-SET-03: rutan vid lassot döljs om det valda inte går att beskriva utan AI, och texten finns kvar", async ({ page }) => {
   await lassoAround(page, [[60, 60], [360, 60], [360, 200], [60, 200], [60, 62]]);
   const bar = page.getByTestId("selection-bar");
