@@ -2304,6 +2304,37 @@ test("K-HELP-03: explanogrammet i Hjälp läses upp och visar att strecket blir 
   await expect(help).toHaveCount(0);
 });
 
+test("K-HELP-04: fokus följer med i Hjälp, Tab stannar i rutan och mikrofonen stängs av", async ({ page }) => {
+  const opener = page.getByRole("button", { name: "Hjälp", exact: true });
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const help = page.getByRole("dialog", { name: "Hjälp" });
+  await expect(help.getByRole("button", { name: "Stäng", exact: true })).toBeFocused();
+  const film = help.getByRole("button", { name: /^Raka figurer/ });
+  await film.focus();
+  await page.keyboard.press("Enter");
+  await expect(help.getByRole("button", { name: "Pausa" })).toBeFocused();
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press(i % 2 ? "Shift+Tab" : "Tab");
+    expect(await page.evaluate(() => !!document.activeElement?.closest(".modal.help"))).toBe(true);
+  }
+  await help.getByRole("button", { name: "Alla", exact: true }).click();
+  await expect(film).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+});
+
+test("K-HELP-04: mikrofonen i Berätta stängs av när Hjälp öppnas", async ({ page }) => {
+  await fakeVoice(page);
+  await page.reload();
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  await page.getByRole("button", { name: "Berätta", exact: true }).click();
+  await page.getByRole("button", { name: "Tala in" }).click();
+  await expect(page.getByRole("button", { name: "Stäng av mikrofonen" })).toBeVisible();
+  await page.getByRole("button", { name: "Hjälp", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Tala in" })).toBeAttached();
+});
+
 /** Blocket som det ligger sparat i webbläsarens databas (idb-keyval). */
 async function storedNotebook(page: Page) {
   return page.evaluate(

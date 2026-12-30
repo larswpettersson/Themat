@@ -62,7 +62,8 @@ export function HelpClip({ clip, tl, onBack }: { clip: Clip; tl: Timeline; onBac
       <svg viewBox={`0 0 ${CLIP_W} ${CLIP_H}`} role="img" aria-label={clip.title}>
         <Scene clip={clip} tl={tl} t={t} playing={playing} />
       </svg>
-      <p className="help-say" data-testid="help-say">
+      {/* Med rösten på läses texten redan upp. */}
+      <p className="help-say" data-testid="help-say" aria-live={voice && !failed ? "off" : "polite"}>
         {cueAt(tl, t)?.text}
       </p>
       <div className="help-controls">

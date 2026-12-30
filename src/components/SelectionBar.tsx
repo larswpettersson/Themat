@@ -146,6 +146,11 @@ function Bar() {
   const [isListening, setIsListening] = useState(false);
 
   useEffect(() => () => listening.current?.stop(), []);
+  // Hjälpen har en egen röst, som mikrofonen inte ska höra.
+  const helpOpen = useStore((s) => s.helpOpen);
+  useEffect(() => {
+    if (helpOpen) listening.current?.stop();
+  }, [helpOpen]);
 
   // Under uppspelningen visas sidan som den växer fram, utan markering.
   const showing = usePlayer(isShowing);

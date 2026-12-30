@@ -212,6 +212,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-ZOOM-01 | Lasso → Zooma anpassar eller ger vald procent, Zoom 100 % i snabbmenyn, två fingrar zoomar inte, dubbeltryck och dra zoomar (inte med penna), ett finger scrollar i sidled, Ctrl + hjul zoomar | e2e + enhet |
 | K-HELP-01 | Tips vid hovring med mus och penna men inte vid beröring; Hjälp förklarar varje knapp i raden och under Mer (alla fyra versionerna) | e2e |
 | K-HELP-02 | Hjälp ryms på iPad och telefon: Stäng syns alltid, och allt innehåll går att nå | e2e |
+| K-HELP-04 | Fokus följer med när en film öppnas och stängs, Tab stannar i rutan, och mikrofonen stängs av när Hjälp öppnas | e2e |
 | K-HELP-03 | Explanogrammen i Hjälp startar med ett tryck, med röst och undertext. De visar det som appen verkligen gör: samma tolkning av figurer som på sidan | enhet, e2e |
 | K-FORMAT-01 | Blocket sparas i det kompakta formatet (version 2) med tid för varje punkt, i webbläsaren och i Drive; version 1 läses fortfarande | enhet, e2e |
 | K-FORMAT-02 | Suddade drag finns kvar i filen med tidpunkt, och Ångra tar tillbaka dem | e2e |

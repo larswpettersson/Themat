@@ -139,12 +139,12 @@ export const CLIPS: Clip[] = [
   {
     id: "zooma",
     title: "Zooma",
-    line: "Tryck två gånger, håll kvar och dra.",
+    line: "Med pennan framme: tryck två gånger och dra.",
     icon: ZoomIn,
     written: sum(110, 80, 34),
     steps: [
       {
-        say: "Tryck två gånger med fingret och håll kvar.",
+        say: "Har du skrivit med pennan, så tryck två gånger med fingret och håll kvar.",
         acts: [
           { id: "tryck", path: [[180, 70], [180, 70]], ms: 160, show: "none", by: "finger" },
           { id: "hall", path: [[180, 70], [180, 70]], ms: 900, stay: true, show: "none", by: "finger" },

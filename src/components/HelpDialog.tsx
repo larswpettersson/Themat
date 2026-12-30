@@ -1,6 +1,7 @@
 import { Play } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePlayer } from "../explain/player";
+import { useRecorder } from "../explain/recorder";
 import { readingPace, speakInClick } from "../explain/speaker";
 import type { Timeline } from "../explain/order";
 import { CLIPS, clipTimeline, type Clip } from "../help/clips";
@@ -37,13 +38,36 @@ function Help() {
   const close = useStore((s) => s.setHelpOpen);
   const [tab, setTab] = useState<"clips" | "buttons">("clips");
   const [shown, setShown] = useState<{ clip: Clip; tl: Timeline } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [opener] = useState(() => document.activeElement);
   useEffect(() => {
-    // Sidans eget explanogram ska inte tala samtidigt.
+    // Sidans eget explanogram ska inte tala samtidigt, och mikrofonen ska inte höra filmens röst.
     usePlayer.getState().pause();
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && close(false);
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [close]);
+    if (useRecorder.getState().listening) useRecorder.getState().toggleMic();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return close(false);
+      if (e.key !== "Tab") return;
+      // Tab går runt i rutan, inte vidare till knapparna bakom.
+      const all = [...box.current!.querySelectorAll<HTMLElement>("button:not(:disabled), [tabindex='0']")];
+      const at = all.indexOf(document.activeElement as HTMLElement);
+      e.preventDefault();
+      all[at < 0 ? 0 : (at + (e.shiftKey ? all.length - 1 : 1)) % all.length]?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    box.current!.querySelector<HTMLElement>("[data-close]")?.focus();
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+    };
+  }, [close, opener]);
+  /** Filmen som visades sist, så att Alla ger tillbaka fokus till dess knapp. */
+  const last = useRef<Clip["id"] | null>(null);
+  useEffect(() => {
+    const find = (q: string) => box.current?.querySelector<HTMLElement>(q)?.focus({ preventScroll: true });
+    if (shown) find(".help-controls .primary");
+    else if (last.current) find(`[data-clip="${last.current}"]`);
+    last.current = shown?.clip.id ?? null;
+  }, [shown]);
 
   const show = (clip: Clip) => {
     const tl = clipTimeline(clip, readingPace());
@@ -51,6 +75,7 @@ function Help() {
     setShown({ clip, tl });
   };
   const pick = (next: typeof tab) => {
+    last.current = null;
     setTab(next);
     setShown(null);
   };
@@ -62,10 +87,10 @@ function Help() {
       aria-label="Hjälp"
       onPointerDown={(e) => e.target === e.currentTarget && close(false)}
     >
-      <div className="modal help">
+      <div className="modal help" ref={box}>
         <div className="help-head">
           <h2>{shown?.clip.title ?? "Hjälp"}</h2>
-          <button autoFocus onClick={() => close(false)}>
+          <button data-close onClick={() => close(false)}>
             Stäng
           </button>
         </div>
@@ -80,7 +105,7 @@ function Help() {
           </div>
         )}
         {/* Rubriken och Stäng ligger still, bara det här scrollar. */}
-        <div className="help-body" key={tab}>
+        <div className="help-body" key={tab} tabIndex={tab === "buttons" ? 0 : undefined}>
           {tab === "buttons" ? (
             <>
               <h3>Verktygsraden</h3>
@@ -106,7 +131,7 @@ function Help() {
             <ul className="help-clips">
               {CLIPS.map((c) => (
                 <li key={c.id}>
-                  <button onClick={() => show(c)}>
+                  <button data-clip={c.id} onClick={() => show(c)}>
                     <c.icon size={24} strokeWidth={1.8} aria-hidden />
                     <span>
                       <strong>{c.title}</strong>
