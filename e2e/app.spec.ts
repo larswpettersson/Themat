@@ -1004,7 +1004,8 @@ test("K-LASSO-11: Duplicera gör en markerad kopia som går att dra, och Ångra 
   await page.mouse.click(...at(120, 300));
   await page.mouse.click(...at(250, 180));
   const before = await boxOf(strokes.nth(0));
-  await bar.getByRole("button", { name: "Duplicera" }).click();
+  await bar.getByRole("button", { name: "Klipp ut och kopiera" }).click();
+  await page.getByRole("menuitem", { name: "Duplicera" }).click();
   await expect(strokes).toHaveCount(6);
   await expect(picked).toHaveCount(2);
   await expect(strokes.nth(4)).toHaveClass(/picked/);
@@ -1026,6 +1027,104 @@ test("K-LASSO-11: Duplicera gör en markerad kopia som går att dra, och Ångra 
   await page.getByRole("button", { name: "Ångra" }).click();
   await page.getByRole("button", { name: "Ångra" }).click();
   await expect(strokes).toHaveCount(4);
+});
+
+/** Välj ett av valen Klipp ut, Kopiera eller Duplicera i raden under markeringen. */
+async function copyMenu(page: Page, name: "Klipp ut" | "Kopiera" | "Duplicera") {
+  await page.getByTestId("selection-bar").getByRole("button", { name: "Klipp ut och kopiera" }).click();
+  await page.getByRole("menuitem", { name }).click();
+}
+
+test("K-CLIP-01: klipp ut och tryck på en tom plats för att klistra in där", async ({ page }) => {
+  const { at, strokes, picked } = await graph(page);
+  await page.mouse.click(...at(120, 300));
+  await page.mouse.click(...at(250, 180));
+  await copyMenu(page, "Klipp ut");
+  await expect(strokes).toHaveCount(2);
+  const paste = page.getByTestId("paste-button");
+  await expect(paste).toHaveCount(0);
+
+  await page.mouse.click(...at(500, 700));
+  await paste.click();
+  await expect(paste).toHaveCount(0);
+  await expect(strokes).toHaveCount(4);
+  await expect(picked).toHaveCount(2);
+  // Mitten av det inklistrade hamnar där man tryckte.
+  const [a, b] = [await boxOf(strokes.nth(2)), await boxOf(strokes.nth(3))];
+  const middle = (Math.min(a.x, b.x) + Math.max(a.x + a.width, b.x + b.width)) / 2;
+  expect(Math.abs(middle - at(500, 700)[0])).toBeLessThan(6);
+
+  // Ångra tar först bort det inklistrade och sedan tillbaka det urklippta.
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(strokes).toHaveCount(2);
+  await page.getByRole("button", { name: "Ångra" }).click();
+  await expect(strokes).toHaveCount(4);
+});
+
+test("K-CLIP-02: kopiera med Ctrl+C och klistra in på en annan sida, även i ett annat block", async ({ page }) => {
+  await draw(page, [100, 100], [300, 140]);
+  const strokes = page.locator('path[data-author="student"]');
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "+ Ny sida" }).click();
+  const second = page.getByTestId("page").nth(1);
+  await second.scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Lasso", exact: true }).click();
+  const box = await boxOf(second);
+  await page.mouse.click(box.x + box.width / 2, box.y + 200);
+  await page.getByTestId("paste-button").click();
+  await expect(second.locator('path[data-author="student"]')).toHaveCount(1);
+  await expect(strokes).toHaveCount(2);
+
+  // Urklippet följer med till ett nytt block.
+  await menuItem(page, "Nytt block");
+  await page.getByRole("dialog").getByRole("button", { name: "Börja" }).click();
+  await expect(strokes).toHaveCount(0);
+  await menuItem(page, "Klistra in");
+  await expect(strokes).toHaveCount(1);
+});
+
+test("K-CLIP-03: Ctrl+X och Ctrl+V lägger tillbaka på samma plats, och ett tryck på Ctrl+V till flyttar kopian", async ({ page }) => {
+  await draw(page, [100, 100], [300, 140]);
+  const strokes = page.locator('path[data-author="student"]');
+  const before = await boxOf(strokes.first());
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+x");
+  await expect(strokes).toHaveCount(0);
+  await page.keyboard.press("Control+v");
+  await expect(strokes).toHaveCount(1);
+  expect(Math.abs((await boxOf(strokes.first())).y - before.y)).toBeLessThan(4);
+  await page.keyboard.press("Control+v");
+  await expect(strokes).toHaveCount(2);
+  expect(Math.abs((await boxOf(strokes.nth(1))).y - (await boxOf(strokes.nth(0))).y)).toBeGreaterThan(8);
+});
+
+test("K-CLIP-04: Klistra in under Mer är nedtonad tills något är kopierat, och knappen vid trycket försvinner", async ({ page }) => {
+  const { at, strokes } = await graph(page);
+  await page.getByRole("button", { name: "Mer", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Klistra in" })).toBeDisabled();
+  await page.getByRole("button", { name: "Mer", exact: true }).click();
+  await page.mouse.click(...at(500, 700));
+  await expect(page.getByTestId("paste-button")).toHaveCount(0);
+
+  await page.mouse.click(...at(120, 300));
+  await copyMenu(page, "Kopiera");
+  await expect(strokes).toHaveCount(4);
+  await page.mouse.click(...at(500, 700));
+  await expect(page.getByTestId("paste-button")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("paste-button")).toHaveCount(0);
+  // Esc lämnar lassot, som förut.
+  await page.getByRole("button", { name: "Lasso", exact: true }).click();
+  await page.mouse.click(...at(500, 700));
+  await page.getByRole("button", { name: "Penna 1" }).click();
+  await expect(page.getByTestId("paste-button")).toHaveCount(0);
+  // Från pennan: markeringen släpps och pennan är tillbaka.
+  await page.keyboard.press("Control+v");
+  await expect(strokes).toHaveCount(5);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Penna 1" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("K-LASSO-10: ett tryck mitt i en vald ring behåller markeringen, och bredvid släpper den", async ({ page }) => {
@@ -1105,7 +1204,7 @@ test("K-HINT-10: det som stämmer får ett R bredvid, och tipset går att ta bor
   const t = await boxOf(page.getByTestId("hint").locator("text"));
   await page.mouse.click(t.x + 10, t.y + t.height / 2);
   const bar = page.getByTestId("selection-bar");
-  await expect(bar.getByRole("button", { name: "Duplicera" })).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: "Klipp ut och kopiera" })).toHaveCount(0);
   await bar.getByRole("button", { name: "Radera" }).click();
   await expect(mark).toHaveCount(0);
 });

@@ -127,9 +127,15 @@ export default function App() {
   useEffect(() => {
     const onPaste = async (e: ClipboardEvent) => {
       const file = imageFromDataTransfer(e.clipboardData);
-      if (!file) return;
-      e.preventDefault();
       const s = useStore.getState();
+      if (!file) {
+        // Ingen bild utifrån: då gäller det som kopierats i appen.
+        if ((e.target as Element).closest?.("input, textarea, select, [role=dialog]") || !s.clipboard) return;
+        e.preventDefault();
+        if (!isShowing(usePlayer.getState())) s.paste();
+        return;
+      }
+      e.preventDefault();
       s.setPendingImage({
         src: await readAsDataUrl(file),
         pageIndex: s.activePage,
@@ -159,6 +165,11 @@ export default function App() {
         e.preventDefault();
         if (!isShowing(usePlayer.getState())) s.duplicateSelection();
       }
+      if ((e.ctrlKey || e.metaKey) && (k === "c" || k === "x") && s.selection && !window.getSelection()?.toString()) {
+        e.preventDefault();
+        if (!isShowing(usePlayer.getState())) (k === "c" ? s.copySelection : s.cutSelection)();
+      }
+      if (e.key === "Escape" && s.pasteAt) useStore.setState({ pasteAt: null });
       if (e.key === "Escape" && s.carry) s.cancelCarry();
       else if (e.key === "Escape" && s.tool === "lassoSelect") s.doneWithLasso();
       else if (e.key === "Escape") s.clearSelection();

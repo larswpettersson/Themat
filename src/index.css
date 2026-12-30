@@ -1218,6 +1218,41 @@ label.radio .hint-text {
   color: #991b1b;
 }
 
+/* Klistra in, vid platsen man tryckte på med lassot. */
+.paste-spot {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  translate: -50% -50%;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.paste-button {
+  position: absolute;
+  z-index: 6;
+  translate: -50% 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
+}
+.paste-button.above {
+  translate: -50% calc(-100% - 18px);
+}
+.menu-key {
+  margin-left: auto;
+  padding-left: 16px;
+  font: inherit;
+  font-size: 13px;
+  color: #57534e;
+}
+.menu-item:disabled {
+  opacity: 0.45;
+}
+
 /* --- Linjal --- */
 .ruler-band {
   fill: rgb(226 232 240 / 0.72);

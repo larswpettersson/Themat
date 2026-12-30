@@ -136,6 +136,7 @@ function MenuItem({
   label,
   onClick,
   checked,
+  disabled,
   close,
 }: {
   t?: ToolHelp;
@@ -143,6 +144,7 @@ function MenuItem({
   label?: string;
   onClick: () => void;
   checked?: boolean;
+  disabled?: boolean;
   close: () => void;
 }) {
   const Icon = icon ?? t?.icon;
@@ -150,6 +152,7 @@ function MenuItem({
     <button
       role="menuitem"
       className="menu-item"
+      disabled={disabled}
       onClick={() => {
         close();
         onClick();
@@ -492,6 +495,7 @@ export function Toolbar() {
             <MenuItem t={MORE.label} close={close} onClick={() => s.setSubjectOpen("edit")} />
             <MenuItem t={MORE.delete} close={close} onClick={deleteNotebook} />
             <hr />
+            <MenuItem t={MORE.paste} close={close} disabled={!s.clipboard} onClick={s.paste} />
             <MenuItem t={MORE.explain} close={close} onClick={s.editExplain} />
             <hr />
             {!ARTEFACT && <MenuItem t={MORE.save} close={close} onClick={() => s.setSaveOpen(true)} />}

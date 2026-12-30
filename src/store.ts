@@ -12,7 +12,7 @@ import { scaleArea, scaleEl } from "./resize";
 import { asShape, moveStroke } from "./shapes";
 import { placeHint } from "./hints/placement";
 import { studentRegions } from "./tutor/context";
-import { areaAround, areaOf, boxArea, textSpot, placeCopy, frameOf, strokesIn, tidyArea, without } from "./selection";
+import { areaAround, areaOf, boxArea, boxOf, textSpot, placeCopy, frameOf, strokesIn, tidyArea, without } from "./selection";
 import { activePhrases, describe, retold, sentences } from "./explain/narration";
 import type { DescribeOptions } from "./explain/describePrompt";
 import { usePlayer } from "./explain/player";
@@ -28,7 +28,7 @@ import * as folder from "./folder";
 import { ARTEFACT, CLOUD } from "./platform";
 import { UnreadableError } from "./lib/ports/storage";
 import { storage } from "./lib/storage";
-import { isInView } from "./zoom";
+import { isInView, visiblePart } from "./zoom";
 import { packNotebook, unpackNotebook, type SoundFile } from "./explain/soundFile";
 import type { Ruler } from "./ruler";
 import {
@@ -110,6 +110,58 @@ export interface Carry {
   dy: number;
   /** Sidan det hamnar på om man släpper nu. Lika med antalet sidor: en ny sida sist. */
   to: number;
+}
+
+/** Det som ligger på urklipp, när man kopierar. Bara så att en äldre bild där inte klistras in i stället. */
+const CLIP_MARK = "Kopierat i Themat";
+
+function markSystemClipboard() {
+  // Utan lov att skriva gäller urklippet i appen ändå.
+  void navigator.clipboard?.writeText(CLIP_MARK).catch(() => {});
+}
+
+type Copyable = StrokeEl | ImageEl;
+
+/** Det valda som går att kopiera. Handledarens tips hör till det de beskriver och kopieras inte. */
+function copyable(page: Page, ids: string[]): Copyable[] {
+  const picked = new Set(ids);
+  return page.elements.filter((e): e is Copyable => picked.has(e.id) && e.type !== "hint");
+}
+
+/**
+ * Lägg kopior av from på sidan, (dx, dy) från originalen. Står explanogrammet
+ * öppet på sidan hamnar de där man pausade. Ger blocket, kopiornas id och vad
+ * som ska göras när blocket är sparat i tillståndet.
+ */
+function addCopies(notebook: Notebook, pageIndex: number, from: Copyable[], dx: number, dy: number) {
+  const page = notebook.pages[pageIndex];
+  let t0 = Date.now();
+  const newId = new Map(from.map((e) => [e.id, uid()]));
+  const copies = from.map((e): Copyable => {
+    const id = newId.get(e.id)!;
+    if (e.type === "image") return { ...e, id, meta: { ...e.meta, createdAt: t0 }, box: { ...e.box, x: e.box.x + dx, y: e.box.y + dy } };
+    const el: StrokeEl = {
+      ...moveStroke(e, dx, dy),
+      id,
+      meta: { ...e.meta, createdAt: t0 },
+      t0,
+    };
+    t0 += (e.times?.at(-1) ?? 200) + 100;
+    return el;
+  });
+  const next = mapPage(notebook, pageIndex, (els) => [...els, ...copies]);
+  const strokes = copies.flatMap((e) => (e.type === "stroke" ? [e.id] : []));
+  const player = usePlayer.getState();
+  const inPlayer = player.page === pageIndex && strokes.length > 0;
+  if (inPlayer) {
+    next.pages[pageIndex].explain = player.parts
+      ? addToStep(page, currentStep(player, resolve(page)), ...strokes)
+      : insertAfter(page, pausedAt(player.tl, player.t).after, ...strokes);
+  }
+  const land = () => {
+    if (inPlayer && !player.parts) usePlayer.setState({ land: { id: strokes[strokes.length - 1] } });
+  };
+  return { next, newId, ids: copies.map((e) => e.id), land };
 }
 
 /** Sidan det dras från, om blocket och sidan finns kvar. */
@@ -208,6 +260,10 @@ interface State {
   selection: Selection | null;
   /** Det valda dras just nu. Blocket sparas först när det har släppts. */
   carry: Carry | null;
+  /** Det som klippts ut eller kopierats. Finns kvar när man byter block, men inte när sidan laddas om. */
+  clipboard: Copyable[] | null;
+  /** Platsen man tryckte på med lassot, där knappen Klistra in visas. */
+  pasteAt: { pageIndex: number; x: number; y: number } | null;
   /** Snabbmenyn (cirkelmeny) vid långt tryck eller högerklick, i skärmkoordinater. */
   /** holdBy: fingret som håller knappen Snabbmeny. Menyn stängs när det släpps. */
   pie: { x: number; y: number; holdBy?: number } | null;
@@ -299,6 +355,13 @@ interface State {
   deleteSelection(): void;
   /** Kopiera den valda skriften och de valda bilderna. Kopian läggs bredvid och är markerad. */
   duplicateSelection(): void;
+  copySelection(): void;
+  /** Kopiera det valda och ta bort det. */
+  cutSelection(): void;
+  /** Klistra in och välj det. Utan plats: där originalet låg om den syns, annars mitt i det som syns av sidan. */
+  paste(): void;
+  /** Visa knappen Klistra in vid (x, y), om det finns något att klistra in. */
+  offerPaste(pageIndex: number, x: number, y: number): void;
   /** Välj en plats på sidan, för att infoga text eller fråga där. */
   selectPoint(pageIndex: number, x: number, y: number): void;
   clearSelection(): void;
@@ -430,6 +493,8 @@ export const useStore = create<State>()((set, get) => ({
   future: [],
   selection: null,
   carry: null,
+  clipboard: null,
+  pasteAt: null,
   pie: null,
   ruler: null,
   tool: "pen",
@@ -881,45 +946,72 @@ export const useStore = create<State>()((set, get) => ({
     const page = selection && notebook?.pages[selection.pageIndex];
     if (!page) return;
     const { pageIndex } = selection;
-    const picked = new Set(selection.ids);
-    // Handledarens tips hör till det de beskriver och kopieras inte.
-    const from = page.elements.filter((e): e is StrokeEl | ImageEl => picked.has(e.id) && e.type !== "hint");
+    const from = copyable(page, selection.ids);
     if (!from.length) return;
     const [dx, dy] = placeCopy(page.elements, from);
-    let t0 = Date.now();
-    const newId = new Map(from.map((e) => [e.id, uid()]));
-    const copies = from.map((e): StrokeEl | ImageEl => {
-      const id = newId.get(e.id)!;
-      if (e.type === "image") return { ...e, id, meta: { ...e.meta, createdAt: t0 }, box: { ...e.box, x: e.box.x + dx, y: e.box.y + dy } };
-      const el: StrokeEl = {
-        ...moveStroke(e, dx, dy),
-        id,
-        meta: { ...e.meta, createdAt: t0 },
-        t0,
-      };
-      t0 += (e.times?.at(-1) ?? 200) + 100;
-      return el;
-    });
     get().checkpoint();
-    const next = mapPage(notebook, pageIndex, (els) => [...els, ...copies]);
-    const strokes = copies.flatMap((e) => (e.type === "stroke" ? [e.id] : []));
-    const player = usePlayer.getState();
-    const inPlayer = player.page === pageIndex && strokes.length > 0;
-    if (inPlayer) {
-      next.pages[pageIndex].explain = player.parts
-        ? addToStep(page, currentStep(player, resolve(page)), ...strokes)
-        : insertAfter(page, pausedAt(player.tl, player.t).after, ...strokes);
-    }
+    const { next, newId, ids, land } = addCopies(notebook, pageIndex, from, dx, dy);
     const areas = selection.areas.flatMap((area, i) => {
       const owner = selection.owners[i];
       if (owner !== null && !newId.has(owner)) return [];
       return [{ area: area.map(([x, y]) => [x + dx, y + dy] as [number, number]), owner: owner && newId.get(owner)! }];
     });
-    set({
-      notebook: next,
-      selection: { ...selection, ids: copies.map((e) => e.id), areas: areas.map((a) => a.area), owners: areas.map((a) => a.owner) },
-    });
-    if (inPlayer && !player.parts) usePlayer.setState({ land: { id: strokes[strokes.length - 1] } });
+    set({ notebook: next, selection: { ...selection, ids, areas: areas.map((a) => a.area), owners: areas.map((a) => a.owner) } });
+    land();
+  },
+
+  copySelection() {
+    const { notebook, selection } = get();
+    const page = selection && notebook?.pages[selection.pageIndex];
+    const from = page ? copyable(page, selection.ids) : [];
+    if (!from.length) return;
+    markSystemClipboard();
+    set({ clipboard: from });
+  },
+
+  cutSelection() {
+    const { notebook, selection } = get();
+    const page = selection && notebook?.pages[selection.pageIndex];
+    const from = page ? copyable(page, selection.ids) : [];
+    if (!from.length) return;
+    get().copySelection();
+    get().checkpoint();
+    const gone = new Set(from.map((e) => e.id));
+    // Lassot är kvar, så att ett tryck på platsen dit det ska visar Klistra in.
+    set({ notebook: erasePage(notebook!, selection!.pageIndex, (e) => gone.has(e.id)), selection: null });
+  },
+
+  paste() {
+    get().cancelCarry();
+    const { notebook, clipboard, pasteAt, activePage, tool } = get();
+    const pageIndex = pasteAt?.pageIndex ?? activePage;
+    const page = notebook?.pages[pageIndex];
+    if (!page || !clipboard) return;
+    usePlayer.getState().edit();
+    const box = clipboard.map(boxOf).reduce(unionBox);
+    let to: [number, number];
+    if (pasteAt) to = snapInside(box, pasteAt.x - box.x - box.w / 2, pasteAt.y - box.y - box.h / 2);
+    else {
+      const view = visiblePart(pageIndex);
+      const seen = !view || (box.x < view.x + view.w && box.x + box.w > view.x && box.y < view.y + view.h && box.y + box.h > view.y);
+      const taken = page.elements.some((e) => e.type !== "hint" && boxesOverlap(boxOf(e), box));
+      to = view && !seen
+        ? snapInside(box, view.x + view.w / 2 - box.x - box.w / 2, view.y + view.h / 2 - box.y - box.h / 2)
+        : taken
+          ? placeCopy(page.elements, clipboard)
+          : [0, 0];
+    }
+    get().checkpoint();
+    const { next, ids, land } = addCopies(notebook, pageIndex, clipboard, ...to);
+    set({ notebook: next, pasteAt: null, selection: null, activePage: pageIndex });
+    get().selectIds(pageIndex, ids, true);
+    // Kom man från pennan är den tillbaka när markeringen släpps.
+    if (tool !== "lassoSelect") set((s) => ({ selection: s.selection && { ...s.selection, back: tool } }));
+    land();
+  },
+
+  offerPaste(pageIndex, x, y) {
+    if (get().clipboard && get().tool === "lassoSelect") set({ pasteAt: { pageIndex, x, y } });
   },
 
   selectPoint(pageIndex, x, y) {
@@ -1714,4 +1806,10 @@ useStore.subscribe((s, prev) => {
       }
     }
   }, 400);
+});
+
+// Knappen Klistra in hör till trycket. Allt annat man gör tar bort den.
+useStore.subscribe((s, prev) => {
+  if (s.pasteAt && s.pasteAt === prev.pasteAt && (s.tool !== prev.tool || s.selection !== prev.selection || s.notebook !== prev.notebook))
+    useStore.setState({ pasteAt: null });
 });

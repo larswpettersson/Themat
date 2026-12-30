@@ -88,7 +88,7 @@ export function Popover({
   // Fokus till det valda (eller första) alternativet när menyn öppnas.
   useEffect(() => {
     if (!open) return;
-    const items = menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem], button");
+    const items = menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled), button:not(:disabled)");
     const checked = menu.current?.querySelector<HTMLElement>('[aria-checked="true"]');
     (checked ?? items?.[0])?.focus({ preventScroll: true });
   }, [open]);
@@ -104,7 +104,7 @@ export function Popover({
     }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
-    const items = [...(menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]") ?? [])];
+    const items = [...(menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)") ?? [])];
     const i = items.indexOf(document.activeElement as HTMLElement);
     const next = items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length];
     next?.focus();

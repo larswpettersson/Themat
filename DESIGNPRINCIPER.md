@@ -109,10 +109,10 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - En enda ordning per sida och en knapp (▶), inget val mellan "verklig" och "AI".
 
 ## 13. Markera först, välj sedan
-- Det finns ett enda lasso. Det är det enda sättet att peka ut en del av sidan. **Lassot väljer och anpassar.** Det skapar inget nytt, men det valda går att duplicera.
+- Det finns ett enda lasso. Det är det enda sättet att peka ut en del av sidan. **Lassot väljer och anpassar.** Det skapar inget nytt, men det valda går att kopiera, flytta och duplicera.
 - Skrift ringas in, eller väljs **ett streck i taget med ett tryck**. Det behövs när något annat står tätt intill. Ett tryck till tar bort strecket. Förklaringsrutor och bilder väljs alltid med ett tryck, så att de inte följer med av misstag.
 - **Markeringen visar precis det som är valt:** formen man ritade är kvar, och de valda dragen får en svag blå kant. En nästan rak ram eller ellips rättas till, men aldrig så att annan skrift väljs. En handpekare visar vad som går att ta i.
-- När något är inringat kommer en rad under det med det man kan göra: **?** (fråga), **Skriv en fråga eller beskrivning** (tangentbord eller handskrift), **Säg en fråga**, **Zooma**, **Välj alla**, **Duplicera** och **Radera**. Efteråt är pennan tillbaka.
+- När något är inringat kommer en rad under det med det man kan göra: **?** (fråga), **Skriv en fråga eller beskrivning** (tangentbord eller handskrift), **Säg en fråga**, **Zooma**, **Välj alla**, **Klipp ut och kopiera** (med Klipp ut, Kopiera och Duplicera) och **Radera**. Efteråt är pennan tillbaka. **Klistra in** visas där man trycker med lassot på en tom plats, och ligger alltid under Mer.
 - Raden ligger alltid helt inne på skärmen, även när det inringade når kanten.
 
 - Fler inringningar **läggs till**. Ett tryck bredvid släpper allt. **Välj alla** tar hela sidan.

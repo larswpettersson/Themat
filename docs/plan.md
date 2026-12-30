@@ -6,16 +6,18 @@
 
 | Del | Klart när | Läge |
 |---|---|---|
-| 1. Samma röst i alla miljöer | Ett explanogram låter likadant i Claude-appen på iPad, i artefakten på dator och i webbappen | Byggt (PR 16 och 18), inte provat med en riktig Google-nyckel |
+| 1. Samma röst i alla miljöer | Ett explanogram låter likadant i Claude-appen på iPad, i artefakten på dator och i webbappen | Byggt (PR 16 och 18), inte provat med en riktig Google-nyckel. Pausat |
 | 2. Arkitekturbeskrivning | `docs/arkitektur.md` beskriver alla fem versionerna och webbtjänsten | Inte påbörjad |
 | 3. Dra mellan sidor | Skrift och bilder går att dra till en annan sida | Klart (PR 21) |
-| 4. Klipp ut, kopiera, klistra in | Fungerar med och utan tangentbord, utan fler ikoner | Inte byggt |
+| 4. Klipp ut, kopiera, klistra in | Fungerar med och utan tangentbord, utan fler ikoner | Klart |
 | 5. Färgtema och semantiska färger | Färgerna ligger som variabler, och kontrasten kontrolleras i ett test | Inte byggt |
 | 6. Egna pennfärger | Eleven väljer själv tre pennor och får en varning för färger som är för ljusa | Valt, inte byggt |
 | 7. Helt utan AI | Ingen som saknar AI möter knappar som bara ger ett fel | Grunden fungerar, AI-knapparna syns ändå |
 | 8. Handledning på distans | Två personer kan prata vid samma block, och det blir ett explanogram | Undersöks, inget beslutat |
 
 ## 1. Samma röst i alla miljöer
+
+**Pausat 30 december 2026.** Att prova Skapa röst och få färdigt ljud att spelas får vänta.
 
 Ljudet skapas en gång, granskas av en vuxen och sparas med explanogrammet. Alla miljöer spelar samma ljudfil. Claudes röst finns på dator men inte i Claude-appen på iPad, och går inte att spara som fil.
 
@@ -46,7 +48,7 @@ Klart. Beteendet står i [designprinciperna, princip 13](../DESIGNPRINCIPER.md).
 
 ## 4. Klipp ut, kopiera och klistra in
 
-Noll nya ikoner i raden. **Duplicera** blir en meny med Klipp ut, Kopiera och Duplicera. **Klistra in** visas där man tryckt, när det finns något att klistra in.
+Klart. Noll nya ikoner i raden. **Duplicera** blir en meny med Klipp ut, Kopiera och Duplicera. **Klistra in** visas där man tryckt, när det finns något att klistra in.
 
 ![Menyn, knappen Klistra in och en uträkning som dras till nästa sida](bilder/klipp-ut-och-klistra-in.png)
 
