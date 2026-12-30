@@ -208,6 +208,17 @@ button.icon {
     width: 68px;
   }
 }
+/* 320 punkter (de minsta telefonerna): även då ska Gör om synas. */
+@media (max-width: 359px) {
+  .toolbar button.icon {
+    width: 30px;
+    height: 34px;
+  }
+  .toolbar select {
+    width: 50px;
+    padding-inline: 2px;
+  }
+}
 .toolbar .slash {
   flex: none;
   width: 1px;

@@ -68,7 +68,7 @@ export async function checkOneRow(page: Page) {
   const bar = page.locator("header.toolbar");
   const functions = ["Linjal", "Fråga handledaren", "Dämpa tips", "Zoom", "Spela upp", "Hjälp"];
   const fixed = ["Välj block", "Penna 1", "Penna 2", "Penna 3", "Sudd", "Lasso", "Ångra", "Gör om", "Mer"];
-  for (const width of [1100, 1024, 1000, 901, 820, 768, 744, 507, 375]) {
+  for (const width of [1100, 1024, 1000, 901, 820, 768, 744, 507, 375, 320]) {
     await page.setViewportSize({ width, height: 800 });
     expect((await bar.boundingBox())!.height, `${width}`).toBeLessThanOrEqual(56);
     // Ingenting ligger utanför skärmen: det som inte får plats är flyttat till Mer. Raden mäts om strax efter.

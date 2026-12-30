@@ -10,6 +10,10 @@ describe("K-TOOLBAR-05: knapparna efter avdelaren", () => {
     expect(parseSlots('{"order":["ask","nyss","ask"]}').order.slice(0, 2)).toEqual(["ask", "play"]);
   });
 
+  it("släpper tider som inte är tal", () => {
+    expect(parseSlots('{"used":{"play":"x","help":null,"ask":3}}').used).toEqual({ ask: 3 });
+  });
+
   it("en knapp under Mer byter plats med den som använts längst sedan", () => {
     const hidden = start.order.slice(2);
     const a = touchSlot(start, "play", hidden, 1);
