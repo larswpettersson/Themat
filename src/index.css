@@ -223,6 +223,12 @@ button.icon {
   left: 0;
   z-index: 30;
   min-width: 180px;
+  /* Liggande telefon: hela menyn får inte plats, så den scrollar. */
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   display: flex;
   flex-direction: column;
   padding: 4px;
@@ -282,8 +288,6 @@ button.icon {
 /* --- Hjälp --- */
 .modal.help {
   width: min(640px, 100%);
-  max-height: calc(100dvh - 32px);
-  overflow-y: auto;
 }
 .modal h3 {
   margin: 6px 0 0;
@@ -729,7 +733,8 @@ button.icon {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 20;
+  /* Över menyerna (30), som ligger direkt i sidan. */
+  z-index: 35;
   background: rgb(0 0 0 / 0.4);
   display: flex;
   align-items: center;
@@ -741,6 +746,10 @@ button.icon {
   border-radius: 12px;
   padding: 20px;
   width: min(480px, 100%);
+  /* Telefon: rutan får inte plats, så den scrollar i stället för att sticka ut. */
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
