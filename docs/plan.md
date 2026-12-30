@@ -74,14 +74,7 @@ Themat får profilen i [HFA-DS designprinciper, avsnitt 3.4](https://github.com/
 
 ### Förslag: så guidar appen till semantiska färger
 
-Inte beslutat. Eleven väljer alltid själv.
-
-1. Varje färdig färg har en föreslagen innebörd som visas i färgpaletten: **svart** och **blå** för att skriva och räkna, **röd** för det viktiga eller det man rättat, **grön** för svaret, **orange** och **lila** för att visa vad som hör ihop.
-2. Texten är en rad under den valda färgen. Inga rutor att stänga och inga spärrar.
-3. Ett explanogram i Hjälp visar samma uträkning med och utan meningsfulla färger.
-4. Senare kan eleven eller en vuxen skriva egna innebörder för sina färger.
-
-Börja med 1 och 2, och prova med en elev innan mer byggs.
+Inte beslutat. Eleven väljer alltid själv. Appen guidar genom de färdiga färgerna och genom varningen för för ljusa färger. Den visar ingen innebörd för varje färg, eftersom det ger mer att ta ställning till ([princip 8](../DESIGNPRINCIPER.md)).
 
 ## 6. Egna pennfärger
 
@@ -95,7 +88,7 @@ Tre pennor i raden, och samma pennor på samma platser i snabbmenyn. Eleven väl
 
 Är sudden eller lassot valt öppnar paletten den senast använda pennan. Rutan har sex färdiga färger, fyra platser för egna färger och **Återställ**. Valet sparas på enheten, och det som redan är skrivet behåller sin färg.
 
-En egen färg väljs helt fritt, i en färgväljare eller med **RGB**- eller **HSV**-värden. Appen ändrar aldrig färgen själv: är den ljus visas en varning, och eleven väljer.
+En egen färg väljs helt fritt i en färgväljare. **RGB**- och **HSV**-värden ligger bakom **Värden**, så att de inte stör den som bara vill byta färg. Appen ändrar aldrig färgen själv: är den ljus visas en varning, och eleven väljer.
 
 ![Tre pennor och en palettknapp i verktygsraden, och rutan som paletten öppnar](bilder/fargpalett.png)
 
@@ -106,11 +99,11 @@ En egen färg väljs helt fritt, i en färgväljare eller med **RGB**- eller **H
 - De färdiga är svart, blå, röd, grön, orange och lila. Alla har minst 5,0:1 mot vitt. Colin Ware sätter rött, grönt, gult, blått, svart och vitt först för färgkodning ([Information Visualization, kapitel 4](https://courses.grainger.illinois.edu/cs519/fa2017/InfoVisPerceptionForDesign-Chapter4.pdf)). Vitt syns inte på papperet och gult är för ljust.
 - En egen färg under 4,5:1 ger en varning med **Använd ändå** och **Gör mörkare**.
 - Turkos går inte att välja, inte heller en färg nära den.
-- Varje färg har ett namn för skärmläsare och snabbmenyns kvitto. Är två pennor nästan lika säger rutan det.
+- Varje färg har ett namn för skärmläsare och snabbmenyns kvitto.
 
 ### Fundering: överstrykningspenna
 
-Inte beslutat, och kanske överkurs. Med ett **alfavärde** (genomskinlighet) kan en färg bli en överstrykningspenna.
+Inte beslutat, och kanske överkurs. Den blir i så fall ett eget verktyg längre fram. Med ett **alfavärde** (genomskinlighet) kan en färg bli en överstrykningspenna.
 
 - Den behöver en mycket bred spets, ungefär lika hög som en textrad.
 - Den ska ligga under skriften, så att svart förblir svart.
@@ -132,4 +125,4 @@ Färgerna finns i `src/penColors.ts`. Snabbmenyn letar i dag upp pennorna på na
 - Appens namn. Themat används tills vidare.
 - Vilken röst som ska läsa explanogrammen.
 - Om enhetens röst ska läsa tipsen även på dator.
-- Om appen ska föreslå innebörder för färgerna (del 5).
+- Om appen ska visa en innebörd för varje färg (del 5). Förslaget är nej.

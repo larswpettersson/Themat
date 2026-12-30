@@ -66,6 +66,7 @@ Themat is a handwritten notebook for a student in lower secondary school, with a
 - The bubble can be moved aside with a finger. What it describes stays, and a line leads there.
 
 ## 8. Simplicity before more options
+- **Few but effective functions.** Complexity is kept low. Choosing should be easy, and the student should not get stuck in cumbersome functions. What only some need is one step away and does not disturb the others.
 - Everything can be undone. What is deleted can be restored (the Drive trash in the artifact).
 - Notebooks are saved in one place per version, automatically. The student should not have to think about saving.
 

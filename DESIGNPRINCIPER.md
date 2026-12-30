@@ -66,6 +66,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Bubblan går att flytta undan med fingret. Det den beskriver ligger kvar, och en linje går dit.
 
 ## 8. Enkelt före fler val
+- **Få men effektiva funktioner.** Komplexiteten hålls låg. Det ska vara lätt att välja, och eleven ska inte fastna i omständliga funktioner. Det som bara vissa behöver ligger ett steg bort och stör inte de andra.
 - Allt går att ångra. Det som raderas går att hämta tillbaka (Drive-papperskorgen i artefakten).
 - Blocken sparas på ett ställe per version, automatiskt. Eleven ska inte behöva tänka på att spara.
 

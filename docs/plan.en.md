@@ -74,14 +74,7 @@ Themat gets the brand profile in [HFA-DS design principles, section 3.4](https:/
 
 ### Proposal: how the app guides towards semantic colours
 
-Not decided. The student always chooses.
-
-1. Each ready colour has a suggested meaning, shown in the palette: **black** and **blue** for writing and calculating, **red** for what matters or what you corrected, **green** for the answer, **orange** and **purple** for showing what belongs together.
-2. The text is one line under the chosen colour. No boxes to close and nothing blocked.
-3. An explanogram in Help shows the same calculation with and without meaningful colours.
-4. Later, the student or an adult can write their own meanings.
-
-Start with 1 and 2, and try it with a student before building more.
+Not decided. The student always chooses. The app guides through the ready colours and the warning for colours that are too light. It shows no meaning for each colour, since that gives more to take a stand on ([principle 8](../DESIGN-PRINCIPLES.md)).
 
 ## 6. Your own pen colours
 
@@ -95,7 +88,7 @@ Three pens in the toolbar, and the same pens in the same places in the pie menu.
 
 With the eraser or lasso selected, the palette opens for the last used pen. The panel has six ready colours, four places for your own and **Återställ** (Reset). The choice is saved on the device, and what is already written keeps its colour.
 
-Your own colour is chosen completely freely, in a colour picker or with **RGB** or **HSV** values. The app never changes the colour by itself: if it is light a warning is shown, and the student chooses.
+Your own colour is chosen completely freely in a colour picker. **RGB** and **HSV** values are behind **Values**, so they do not disturb someone who only wants to change colour. The app never changes the colour by itself: if it is light a warning is shown, and the student chooses.
 
 ![Three pens and a palette button in the toolbar, and the panel the palette opens](bilder/fargpalett.png)
 
@@ -106,11 +99,11 @@ Your own colour is chosen completely freely, in a colour picker or with **RGB** 
 - The ready colours are black, blue, red, green, orange and purple. All have at least 5.0:1 against white. Colin Ware puts red, green, yellow, blue, black and white first for colour coding ([Information Visualization, chapter 4](https://courses.grainger.illinois.edu/cs519/fa2017/InfoVisPerceptionForDesign-Chapter4.pdf)). White does not show on paper and yellow is too light.
 - Your own colour below 4.5:1 gives a warning with **Use anyway** and **Make darker**.
 - Turquoise cannot be chosen, nor a colour close to it.
-- Each colour has a name for screen readers and the pie menu's receipt. If two pens are nearly alike, the panel says so.
+- Each colour has a name for screen readers and the pie menu's receipt.
 
 ### A thought: highlighter
 
-Not decided, and perhaps more than is needed. With an **alpha value** (transparency) a colour can become a highlighter.
+Not decided, and perhaps more than is needed. If built, it becomes a tool of its own later. With an **alpha value** (transparency) a colour can become a highlighter.
 
 - It needs a very wide tip, about as tall as a line of text.
 - It should lie under the writing, so that black stays black.
@@ -132,4 +125,4 @@ The colours are in `src/penColors.ts`. The pie menu finds pens by name today and
 - The app's name. Themat is used for now.
 - Which voice reads the explanograms.
 - Whether the device voice should read hints on computers too.
-- Whether the app should suggest meanings for colours (part 5).
+- Whether the app should show a meaning for each colour (part 5). The proposal is no.
