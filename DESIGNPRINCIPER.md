@@ -26,6 +26,7 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 - Bara det som behövs för enkla anteckningar syns. Det som används sällan ligger under **Mer (⋯)**.
 - Varje ikon har ett tips vid hovring med mus eller penna, men inget tips vid beröring, och finns med i **Hjälp (?)**.
 - Namn, ikoner och hjälptexter har en enda källa (`src/components/toolHelp.ts`), så att knappar, tips och Hjälp alltid stämmer.
+- **Hjälp visar hellre än beskriver.** Korta explanogram visar det som är svårt att förklara med ord, till exempel att dröja med pennspetsen. Varje knapp har en enda kort mening; detaljerna står i README. Stäng går alltid att nå, och går det att scrolla syns det.
 
 ## 5. Följ ritappars vanor
 - Verktyg (penna, sudd, lasso) är skilda från egenskaper (färg, tjocklek). Att byta färg byter inte verktyg.
@@ -143,9 +144,9 @@ Genomgång av koden på `main` 2026-12-28. ✅ finns, 🟡 finns delvis, ❌ sak
 | Ålderskontroll, så att bara avsedda användare kommer in | ❌ | Den som har en nyckel kan använda appen. Ingen fråga om ålder eller vuxen. | En ruta för den vuxna när nyckeln läggs in: "Jag är över 18 och ansvarar för hur nyckeln används". Säljs tjänsten: konton som skapas av vårdnadshavare eller skola. |
 | Filtrering av olämpligt innehåll | 🟡 | Handledaren är styrd till korta ledtrådar och fast svarsformat, och ett nekat svar ger ett vänligt besked. Ingen av prompterna säger vad som gäller för olämpligt innehåll eller en elev som mår dåligt, och svaret kontrolleras inte. | Ett gemensamt trygghetsavsnitt i alla fyra prompterna (tips, ordning, beskrivning, Infoga text). Fråga Anthropic efter deras systemprompt för barnsäkerhet. Ett fält i svaret som säger att eleven kan behöva hjälp, så att appen visar sin egen fasta text. |
 | Uppföljning och rapportering | ❌ | Ett tips går att ta bort men inte att rapportera. Tipsen sparas i blocket. | **Rapportera** i pratbubblan, som skapar en text att granska och själv skicka till en vuxen. En server med loggar behövs först om tjänsten säljs. |
-| Vägledning för elever om säker användning | ❌ | Hjälp förklarar knapparna, inte att AI:n kan ha fel eller vad man inte bör skriva. | En kort del i Hjälp: *Så fungerar AI-handledaren*. Den kan ha fel, räkna själv, skriv inget privat, prata med en vuxen. |
+| Vägledning för elever om säker användning | ❌ | Hjälp säger att AI:n kan ha fel, men inte vad man inte bör skriva. | En kort del i Hjälp: *Så fungerar AI-handledaren*. Den kan ha fel, räkna själv, skriv inget privat, prata med en vuxen. |
 | Följa lagar om barn och personuppgifter, och säga det öppet | ❌ | README beskriver var data sparas. Det finns ingen integritetstext i appen. | En integritetssida i appen: vad, varför, till vem och hur länge. Se *Lagar* nedan. |
-| Tala om att det är en AI | 🟡 | Knappen heter "Fråga handledaren" och Hjälp säger inte att det är en AI. Inställningar nämner Claude, men dit går eleven sällan. | "AI-handledaren" i tipset på knappen och i Hjälp, en liten AI-märkning i pratbubblan och ett besked före första frågan. |
+| Tala om att det är en AI | 🟡 | Knappen heter "Fråga handledaren". Hjälp säger att det är en AI, men inte knappen. Inställningar nämner Claude, men dit går eleven sällan. | "AI-handledaren" i tipset på knappen, en liten AI-märkning i pratbubblan och ett besked före första frågan. |
 
 **Det som redan skyddar:** inget skickas förrän eleven trycker, handledaren ger inte svaret, AI:ns text är märkt i blocket, tips går att ta bort, elevens ljud sparas aldrig, uppläsning är av från början och blocken ligger på enheten eller i egen Drive.
 

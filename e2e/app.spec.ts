@@ -2206,6 +2206,47 @@ test("K-HELP-01: tips vid hovring (inte vid beröring) och Hjälp förklarar all
   await checkHelpCoversAll(page);
 });
 
+test("K-HELP-02: Stäng syns alltid i Hjälp, och allt innehåll går att nå på iPad och telefon", async ({ page }) => {
+  await page.getByRole("button", { name: "Hjälp", exact: true }).click();
+  const help = page.getByRole("dialog", { name: "Hjälp" });
+  const inside = async (name: string | RegExp) => {
+    const b = await boxOf(help.getByRole("button", { name }));
+    const { width, height } = page.viewportSize()!;
+    expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, `${name} ${width}×${height}`).toBe(true);
+  };
+  for (const [width, height] of [[1180, 745], [820, 1106], [390, 664], [852, 330]]) {
+    await page.setViewportSize({ width, height });
+    await help.getByRole("button", { name: "Alla knappar" }).click();
+    await inside("Stäng");
+    const last = help.locator(".help-list li").last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await inside("Stäng");
+    await help.getByRole("button", { name: "Se hur man gör" }).click();
+    await help.getByRole("button", { name: /^Raka figurer/ }).click();
+    for (const name of ["Stäng", "Alla", "Pausa"]) await inside(new RegExp(`^${name}$`));
+    await help.getByRole("button", { name: "Alla", exact: true }).click();
+  }
+});
+
+test("K-HELP-03: explanogrammet i Hjälp läses upp och visar att strecket blir rakt när pennan dröjer", async ({ page }) => {
+  await fakeSpeech(page, [{ lang: "sv-SE", localService: true }]);
+  await page.getByRole("button", { name: "Hjälp", exact: true }).click();
+  const help = page.getByRole("dialog", { name: "Hjälp" });
+  await help.getByRole("button", { name: /^Raka figurer/ }).click();
+  expect(await spoken(page)).toEqual(["Lyfter du pennan direkt blir böjen kvar som du ritade den."]);
+  await expect(help.getByTestId("help-say")).toContainText("Lyfter du pennan direkt");
+  await expect(help.getByTestId("help-hold")).toBeVisible({ timeout: 15_000 });
+  await expect(help.locator('[data-id="rak-rak"]')).toBeVisible();
+  await expect(help.locator('[data-id="kvar"]')).toBeVisible();
+  await help.getByRole("button", { name: "Pausa" }).click();
+  const said = await help.getByTestId("help-say").innerText();
+  await page.waitForTimeout(500);
+  await expect(help.getByTestId("help-say")).toHaveText(said);
+  await page.keyboard.press("Escape");
+  await expect(help).toHaveCount(0);
+});
+
 /** Blocket som det ligger sparat i webbläsarens databas (idb-keyval). */
 async function storedNotebook(page: Page) {
   return page.evaluate(

@@ -82,6 +82,7 @@ export async function checkHelpCoversAll(page: Page) {
   await page.getByRole("button", { name: "Hjälp", exact: true }).click();
   const help = page.getByRole("dialog", { name: "Hjälp" });
   await expect(help).toBeVisible();
+  await help.getByRole("button", { name: "Alla knappar" }).click();
   const text = await help.innerText();
   for (const n of names) expect(text, `Hjälp saknar "${n}"`).toContain(n);
   await page.keyboard.press("Escape");
