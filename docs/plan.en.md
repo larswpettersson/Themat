@@ -95,6 +95,8 @@ Three pens in the toolbar, and the same pens in the same places in the pie menu.
 
 With the eraser or lasso selected, the palette opens for the last used pen. The panel has six ready colours, four places for your own and **Återställ** (Reset). The choice is saved on the device, and what is already written keeps its colour.
 
+Your own colour is chosen completely freely, in a colour picker or with **RGB** or **HSV** values. The app never changes the colour by itself: if it is light a warning is shown, and the student chooses.
+
 ![Three pens and a palette button in the toolbar, and the panel the palette opens](bilder/fargpalett.png)
 
 ### Colours and contrast
@@ -105,6 +107,15 @@ With the eraser or lasso selected, the palette opens for the last used pen. The 
 - Your own colour below 4.5:1 gives a warning with **Use anyway** and **Make darker**.
 - Turquoise cannot be chosen, nor a colour close to it.
 - Each colour has a name for screen readers and the pie menu's receipt. If two pens are nearly alike, the panel says so.
+
+### A thought: highlighter
+
+Not decided, and perhaps more than is needed. With an **alpha value** (transparency) a colour can become a highlighter.
+
+- It needs a very wide tip, about as tall as a line of text.
+- It should lie under the writing, so that black stays black.
+- Contrast is judged between the writing and the blended colour under it, not between the highlight and the paper. On yellow at 40 %, black has 11:1, blue 5.2:1 and red 5.0:1, but green only 3.9:1.
+- File format, eraser, lasso, playback and printing need trying with transparent strokes.
 
 ### Room in the toolbar
 

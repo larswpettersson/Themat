@@ -95,6 +95,8 @@ Tre pennor i raden, och samma pennor på samma platser i snabbmenyn. Eleven väl
 
 Är sudden eller lassot valt öppnar paletten den senast använda pennan. Rutan har sex färdiga färger, fyra platser för egna färger och **Återställ**. Valet sparas på enheten, och det som redan är skrivet behåller sin färg.
 
+En egen färg väljs helt fritt, i en färgväljare eller med **RGB**- eller **HSV**-värden. Appen ändrar aldrig färgen själv: är den ljus visas en varning, och eleven väljer.
+
 ![Tre pennor och en palettknapp i verktygsraden, och rutan som paletten öppnar](bilder/fargpalett.png)
 
 ### Färger och kontrast
@@ -105,6 +107,15 @@ Tre pennor i raden, och samma pennor på samma platser i snabbmenyn. Eleven väl
 - En egen färg under 4,5:1 ger en varning med **Använd ändå** och **Gör mörkare**.
 - Turkos går inte att välja, inte heller en färg nära den.
 - Varje färg har ett namn för skärmläsare och snabbmenyns kvitto. Är två pennor nästan lika säger rutan det.
+
+### Fundering: överstrykningspenna
+
+Inte beslutat, och kanske överkurs. Med ett **alfavärde** (genomskinlighet) kan en färg bli en överstrykningspenna.
+
+- Den behöver en mycket bred spets, ungefär lika hög som en textrad.
+- Den ska ligga under skriften, så att svart förblir svart.
+- Kontrasten bedöms mellan skriften och den blandade färgen under, inte mellan överstrykningen och papperet. På gult med 40 % har svart 11:1, blått 5,2:1 och rött 5,0:1, men grönt bara 3,9:1.
+- Filformat, sudd, lasso, uppspelning och utskrift behöver provas med genomskinliga drag.
 
 ### Plats i raden
 
