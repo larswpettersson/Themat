@@ -52,6 +52,16 @@ export interface ToolHelp {
   help: string;
   /** Visas bara i vissa versioner. */
   when?: boolean;
+  /** Behöver AI: döljs när Använd AI är av. */
+  ai?: boolean;
+  /** Det som är annorlunda när AI är av. */
+  plain?: Partial<Pick<ToolHelp, "label" | "tip" | "help">>;
+}
+
+/** Knappen som den är med eller utan AI. null: den visas inte. */
+export function shownAs(t: ToolHelp, ai: boolean): ToolHelp | null {
+  if (t.when === false || (t.ai && !ai)) return null;
+  return !ai && t.plain ? { ...t, ...t.plain } : t;
 }
 
 export const TOOLS = {
@@ -101,6 +111,7 @@ export const TOOLS = {
     icon: Hand,
     tip: "Räck upp handen: handledaren tittar på sidan",
     help: "En AI tittar på sidan och ger en ledtråd, aldrig svaret. Den kan ha fel.",
+    ai: true,
   },
   dim: {
     label: "Dämpa tips",
@@ -121,6 +132,7 @@ export const TOOLS = {
     help: ARTEFACT
       ? "Visar sidan som ett explanogram. Pausa för att skriva till, berätta, ordna stegen eller infoga text."
       : "Visar sidan som ett explanogram. Pausa för att skriva till, berätta eller ordna stegen.",
+    plain: { help: "Visar sidan som ett explanogram. Pausa för att skriva till, berätta eller ordna stegen." },
   },
   help: { label: "Hjälp", icon: CircleHelp, tip: "Hjälp", help: "Visar den här rutan." },
   more: { label: "Mer", icon: Ellipsis, tip: "Mer", help: "Det som används mer sällan." },
@@ -183,7 +195,7 @@ export const MORE = {
     help: "Vrid skärmen ett kvarts varv.",
     when: !ARTEFACT,
   },
-  settings: { label: "Inställningar", icon: Settings, tip: "Inställningar", help: "Nyckel, röst och sparande." },
+  settings: { label: "Inställningar", icon: Settings, tip: "Inställningar", help: "AI, röst och sparande." },
 } satisfies Record<string, ToolHelp>;
 
 export const GESTURES: { what: string; how: string }[] = [
@@ -201,12 +213,14 @@ export const SELECTION = {
     icon: CircleHelp,
     tip: "Fråga handledaren om det inringade",
     help: "Ger en ledtråd om bara det valda.",
+    ai: true,
   },
   write: {
     label: "Skriv en fråga eller beskrivning",
     icon: Keyboard,
     tip: "Skriv en fråga eller lägg till en beskrivning",
     help: "Skriv med tangentbordet eller pennan.",
+    plain: { label: "Skriv en beskrivning", tip: "Lägg till en beskrivning" },
   },
   explain: {
     label: "Lägg till beskrivning",
@@ -219,6 +233,7 @@ export const SELECTION = {
     icon: Mic,
     tip: "Säg din fråga",
     help: "Ljudet går till webbläsarens taltjänst.",
+    plain: { label: "Säg en beskrivning", tip: "Säg din beskrivning" },
     when: GOOGLE,
   },
   zoom: {

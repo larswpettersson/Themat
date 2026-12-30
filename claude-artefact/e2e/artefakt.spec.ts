@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { checkCalmToolbar, checkHelpCoversAll, checkOneRow, menuItem, moreItems } from "../../e2e/helpers.ts";
+import { checkCalmToolbar, checkHelpCoversAll, checkNoAi, checkOneRow, menuItem, moreItems, switchAi } from "../../e2e/helpers.ts";
 import { deviceVoice, listen, soundBlockJson, spySound } from "../../e2e/soundBlock";
 
 // Artefaktversionen med en låtsad window.claude: sample (handledaren), db och
@@ -205,6 +205,8 @@ test.describe("med Claude", () => {
     await menuItem(page, "Inställningar");
     const dlg = page.getByRole("dialog", { name: "Inställningar" });
     await expect(dlg.getByText("Claude API-nyckel")).toHaveCount(0);
+    // K-SET-03: AI är på från början, och knappen saknar nyckelfält.
+    await expect(dlg.getByRole("switch", { name: "Använd AI" })).toBeChecked();
     await expect(dlg.getByText("Google klient-ID")).toHaveCount(0);
     await expect(dlg.getByRole("link", { name: "papperskorgen i Google Drive" })).toHaveAttribute(
       "href",
@@ -699,6 +701,32 @@ test.describe("med Claude", () => {
     await expect(player).toHaveAttribute("data-ended", "true", { timeout: 15_000 });
     const played = await page.getByTestId("explain-page").locator("path[data-id]").evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")));
     expect(played).toEqual([ids[0], ids[2], ids[3], ids[4], ids[1]]);
+  });
+
+  test("K-SET-03: Använd AI av döljer Fråga handledaren, Föreslå ordning och Infoga text", async ({ page }) => {
+    await menuItem(page, "Inställningar");
+    const dialog = page.getByRole("dialog", { name: "Inställningar" });
+    await dialog.getByRole("switch", { name: "Använd AI" }).click();
+    await expect(dialog).not.toContainText("nyckel");
+    await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+    await checkNoAi(page);
+    await menuItem(page, "Redigera explanogram");
+    await expect(page.getByRole("button", { name: "Berätta" })).toBeVisible();
+    for (const name of ["Infoga text", "Föreslå ordning", "Nytt förslag"]) await expect(page.getByRole("button", { name })).toHaveCount(0);
+  });
+
+  test("K-SET-03: rutan Infoga text stängs om AI slås av", async ({ page }) => {
+    await draw(page, [100, 120], [120, 150]);
+    await menuItem(page, "Redigera explanogram");
+    await page.getByRole("button", { name: "Infoga text" }).click();
+    const box = (await page.getByTestId("page").first().boundingBox())!;
+    await page.mouse.click(box.x + 300, box.y + 250);
+    const dialog = page.getByRole("dialog", { name: "Infoga text" });
+    await dialog.getByRole("textbox").fill("x = 2");
+    await switchAi(page, false);
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId("selection-bar")).toHaveCount(0);
+    await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
   });
 
   test("A-HAND-02: Infoga text fungerar på en tom sida", async ({ page }) => {

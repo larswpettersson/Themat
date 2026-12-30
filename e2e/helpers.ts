@@ -64,9 +64,9 @@ export async function checkCalmToolbar(page: Page) {
  * K-TOOLBAR-03: raden är en rad på alla bredder. På iPad (från 744) ryms alla
  * knappar utan att scrolla. Smalare än så scrollar raden, och Mer syns ändå.
  */
-export async function checkOneRow(page: Page) {
+export async function checkOneRow(page: Page, ai = true) {
   const bar = page.locator("header.toolbar");
-  const functions = ["Ångra", "Gör om", "Linjal", "Fråga handledaren", "Dämpa tips", "Zoom", "Spela upp", "Hjälp"];
+  const functions = ["Ångra", "Gör om", "Linjal", ...(ai ? ["Fråga handledaren", "Dämpa tips"] : []), "Zoom", "Spela upp", "Hjälp"];
   for (const width of [1100, 1024, 1000, 901, 820, 768, 744, 507, 375]) {
     await page.setViewportSize({ width, height: 800 });
     expect((await bar.boundingBox())!.height, `${width}`).toBeLessThanOrEqual(56);
@@ -82,8 +82,29 @@ export async function checkOneRow(page: Page) {
     await expect(menu).toHaveCount(0);
     for (const name of functions) expect([...inBar, ...inMore].filter((n) => n === name), `${name} ${width}`).toHaveLength(1);
     if (width >= 744) expect(inMore, `${width}`).toEqual([]);
-    else expect(inMore.length, `${width}`).toBeGreaterThan(0);
+    else if (ai || width < 507) expect(inMore.length, `${width}`).toBeGreaterThan(0);
   }
+}
+
+/** Slå av eller på Använd AI i Inställningar. */
+export async function switchAi(page: Page, on: boolean) {
+  await menuItem(page, "Inställningar");
+  const dialog = page.getByRole("dialog", { name: "Inställningar" });
+  await dialog.getByRole("switch", { name: "Använd AI" }).setChecked(on);
+  await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+/** K-SET-03: ingen AI-knapp i raden, och Hjälp nämner bara det som finns. */
+export async function checkNoAi(page: Page) {
+  await expect(page.getByRole("button", { name: /Fråga|Dämpa tips/ })).toHaveCount(0);
+  await checkHelpCoversAll(page);
+  await page.getByRole("button", { name: "Hjälp", exact: true }).click();
+  const help = page.getByRole("dialog", { name: "Hjälp" });
+  await help.getByRole("button", { name: "Alla knappar" }).click();
+  await expect(help).toContainText("Lägg till beskrivning");
+  await expect(help).not.toContainText(/Fråga|En AI tittar|infoga text/);
+  await page.keyboard.press("Escape");
 }
 
 /** K-HELP-01: Hjälp förklarar varje knapp i raden och under Mer, och Esc stänger. */

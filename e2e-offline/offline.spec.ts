@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { checkCalmToolbar, checkHelpCoversAll, menuItem, moreItems } from "../e2e/helpers.ts";
+import { checkCalmToolbar, checkHelpCoversAll, checkNoAi, menuItem, moreItems } from "../e2e/helpers.ts";
 import { execSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -52,6 +52,7 @@ test("K-TOOLBAR-01 / K-HELP-01: lugn verktygsrad på en rad, och Hjälp förklar
   await expect(page.getByTestId("page").first()).toBeVisible();
   await checkCalmToolbar(page);
   await checkHelpCoversAll(page);
+  await checkNoAi(page); // K-SET-03: ingen nyckel
 });
 
 test("A-HAND-01: Infoga text finns inte, eleven skriver själv", async ({ page }) => {

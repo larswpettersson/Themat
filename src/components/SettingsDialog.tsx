@@ -1,6 +1,7 @@
 import { Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { folderSupported } from "../folder";
+import { hasAi, NEEDS_KEY } from "../settings";
 import { useStore } from "../store";
 import { EFFORT_OPTIONS, MODEL_LABEL } from "../tutor/prompt";
 import { ARTEFACT, CLOUD, GOOGLE } from "../platform";
@@ -20,7 +21,23 @@ function SettingsForm() {
   const folder = useStore((s) => s.folder);
   const { connectFolder, reconnectFolder, disconnectFolder } =
     useStore.getState();
+  const [ai, setAi] = useState(hasAi(settings));
   const [apiKey, setApiKey] = useState(settings.apiKey);
+  const [forget, setForget] = useState(false);
+  /** Bara den här knappen tar bort nyckeln, aldrig ett tomt fält. */
+  const forgetKey = (
+    <button
+      type="button"
+      className="link-button"
+      onClick={() => {
+        setForget(true);
+        setApiKey("");
+        setAi(false);
+      }}
+    >
+      Ta bort nyckeln
+    </button>
+  );
   const [effort, setEffort] = useState(settings.effort);
   const [googleClientId, setGoogleClientId] = useState(settings.googleClientId);
   const [readAloud, setReadAloud] = useState(settings.readAloud);
@@ -33,6 +50,7 @@ function SettingsForm() {
         onSubmit={(e) => {
           e.preventDefault();
           save({
+            ai,
             apiKey: apiKey.trim(),
             effort,
             googleClientId: googleClientId.trim(),
@@ -42,63 +60,81 @@ function SettingsForm() {
         }}
       >
         <h2>Inställningar</h2>
-        {!ARTEFACT && !CLOUD && (
-          <>
-            <label>
-              Claude API-nyckel
-              <input
-                type="password"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder="sk-ant-…"
-                autoComplete="off"
-              />
-            </label>
+        <label className="switch">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={ai}
+            onChange={(e) => {
+              setAi(e.target.checked);
+              if (!e.target.checked && !apiKey.trim() && !forget) setApiKey(settings.apiKey);
+            }}
+          />
+          <strong>Använd AI</strong>
+        </label>
+        {ai ? (
+          <div className="ai-settings">
+            {NEEDS_KEY && (
+              <>
+                <label>
+                  Claude API-nyckel
+                  <input
+                    type="password"
+                    value={apiKey}
+                    onChange={(e) => {
+                      e.target.setCustomValidity("");
+                      setApiKey(e.target.value);
+                    }}
+                    onInvalid={(e) => e.currentTarget.setCustomValidity("AI behöver en nyckel. Slå annars av Använd AI.")}
+                    placeholder="sk-ant-…"
+                    autoComplete="off"
+                    required
+                    pattern=".*\S.*"
+                    // Fältet visas tomt bara när AI just har slagits på.
+                    autoFocus={!apiKey}
+                  />
+                </label>
+                <p className="hint-text">
+                  Nyckeln sparas bara i den här webbläsaren och skickas direkt till Anthropic. Sätt en månadsgräns för
+                  kostnaden i Anthropic Console.{" "}
+                  {settings.apiKey && !forget && forgetKey}
+                </p>
+              </>
+            )}
+            <fieldset className="effort">
+              <legend>Hur länge handledaren tänker</legend>
+              {EFFORT_OPTIONS.map((o) => (
+                <label key={o.value} className="radio">
+                  <input type="radio" name="effort" value={o.value} checked={effort === o.value} onChange={() => setEffort(o.value)} />
+                  <strong>{o.label}</strong> <span className="hint-text">{o.help}</span>
+                </label>
+              ))}
+            </fieldset>
             <p className="hint-text">
-              Nyckeln sparas bara i den här webbläsaren och skickas direkt till
-              Anthropic. Sätt en månadsgräns för kostnaden i Anthropic Console.
+              {ARTEFACT
+                ? "Handledaren körs på ditt Claude-konto. Snabb använder den snabbaste modellen; Mellan och Noggrann en större som tänker längre. Frågorna räknas mot kontots användning."
+                : `Modell: ${MODEL_LABEL}, den billigaste. Varje fråga kostar ungefär ett par öre, lite mer om den tänker länge.`}
             </p>
-          </>
-        )}
-        <fieldset className="effort">
-          <legend>Hur länge handledaren tänker</legend>
-          {EFFORT_OPTIONS.map((o) => (
-            <label key={o.value} className="radio">
-              <input
-                type="radio"
-                name="effort"
-                value={o.value}
-                checked={effort === o.value}
-                onChange={() => setEffort(o.value)}
-              />
-              <strong>{o.label}</strong>{" "}
-              <span className="hint-text">{o.help}</span>
+            <label className="radio">
+              <input type="checkbox" checked={readAloud} onChange={(e) => setReadAloud(e.target.checked)} />
+              <strong>Läs upp tips automatiskt</strong>{" "}
+              <span className="hint-text">
+                {ARTEFACT
+                  ? "Med rösten nedan. Högtalarknappen i bubblan läser upp tipset igen."
+                  : GOOGLE
+                    ? "Med webbläsarens röst. Högtalarknappen i bubblan läser upp tipset igen."
+                    : "Bara med en röst som finns på enheten; inget skickas iväg. Högtalarknappen i bubblan läser upp tipset igen."}
+              </span>
             </label>
-          ))}
-        </fieldset>
-        {ARTEFACT ? (
-          <p className="hint-text">
-            Handledaren körs på ditt Claude-konto. Snabb använder den snabbaste
-            modellen; Mellan och Noggrann en större som tänker längre. Frågorna
-            räknas mot kontots användning.
-          </p>
+          </div>
         ) : (
           <p className="hint-text">
-            Modell: {MODEL_LABEL}, den billigaste. Varje fråga kostar ungefär
-            ett par öre, lite mer om den tänker länge.
+            Handledaren och AI-förslagen är dolda. Allt annat fungerar som vanligt.
+            {NEEDS_KEY &&
+              settings.apiKey &&
+              (apiKey.trim() ? <> Nyckeln finns kvar till nästa gång. {forgetKey}</> : " Nyckeln tas bort när du sparar.")}
           </p>
         )}
-        <label className="radio">
-          <input type="checkbox" checked={readAloud} onChange={(e) => setReadAloud(e.target.checked)} />
-          <strong>Läs upp tips automatiskt</strong>{" "}
-          <span className="hint-text">
-            {ARTEFACT
-              ? "Med rösten nedan. Högtalarknappen i bubblan läser upp tipset igen."
-              : GOOGLE
-              ? "Med webbläsarens röst. Högtalarknappen i bubblan läser upp tipset igen."
-              : "Bara med en röst som finns på enheten; inget skickas iväg. Högtalarknappen i bubblan läser upp tipset igen."}
-          </span>
-        </label>
         <VoicePicker value={voice} onChange={setVoice} />
         {ARTEFACT ? (
           <DriveDiagnostics />

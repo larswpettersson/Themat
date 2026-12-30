@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { checkCalmToolbar, checkHelpCoversAll, fakeSpeech, menuItem, moreItems, spoken } from "../e2e/helpers.ts";
+import { checkCalmToolbar, checkHelpCoversAll, checkNoAi, fakeSpeech, menuItem, moreItems, spoken } from "../e2e/helpers.ts";
 import { listen, soundBlock, spySound } from "../e2e/soundBlock.ts";
 
 // Webbappen utan Google: inga Google-knappar eller -inställningar, och blocken
@@ -36,6 +36,10 @@ test("U-UI-01: inga Google-funktioner", async ({ page }) => {
 
   await menuItem(page, "Inställningar");
   const settings = page.getByRole("dialog", { name: "Inställningar" });
+  // Utan nyckel är AI av (K-SET-03).
+  await expect(page.getByRole("button", { name: "Fråga handledaren" })).toHaveCount(0);
+  await expect(settings.getByText("Claude API-nyckel")).toHaveCount(0);
+  await settings.getByRole("switch", { name: "Använd AI" }).click();
   await expect(settings.getByText("Claude API-nyckel")).toBeVisible();
   await expect(settings).not.toContainText("Google");
   await expect(settings.getByRole("link", { name: "ladda ner Themat.html" })).toHaveAttribute("href", "./Themat.html");
@@ -52,8 +56,8 @@ test("U-UI-02: ingen röstfråga (ljudet skulle gå till Google eller Apple)", a
   for (const [x, y] of loop.slice(1)) await page.mouse.move(box.x + x * k, box.y + y * k, { steps: 5 });
   await page.mouse.up();
   const bar = page.getByTestId("selection-bar");
-  await expect(bar.getByRole("button", { name: "Skriv en fråga" })).toBeVisible();
-  await expect(bar.getByRole("button", { name: "Säg en fråga" })).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: "Skriv en beskrivning" })).toBeVisible();
+  await expect(bar.getByRole("button", { name: /^Säg/ })).toHaveCount(0);
 });
 
 test("U-UI-03: tips läses bara upp med en röst som finns på enheten", async ({ page }) => {
@@ -119,6 +123,7 @@ test("U-STORE-01: blocket sparas i webbläsaren, i en egen databas", async ({ pa
 test("K-TOOLBAR-01 / K-HELP-01: lugn verktygsrad på en rad, och Hjälp förklarar alla knappar", async ({ page }) => {
   await checkCalmToolbar(page);
   await checkHelpCoversAll(page);
+  await checkNoAi(page); // ingen nyckel
 });
 
 test("K-EXPL-08: ingen mikrofon, men beskrivningen går att skriva del för del", async ({ page }) => {

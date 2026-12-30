@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { yymmdd } from "../src/google/fileName.ts";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { checkCalmToolbar, checkOneRow, checkHelpCoversAll, fakeSpeech, fakeVoice, hear, said, menuItem, spoken } from "./helpers.ts";
+import { checkCalmToolbar, checkOneRow, checkHelpCoversAll, checkNoAi, switchAi, fakeSpeech, fakeVoice, hear, said, menuItem, spoken } from "./helpers.ts";
 import { deviceVoice, kore, listen, played, soundBlock, soundBlockJson, spySound, storedKeys } from "./soundBlock.ts";
 
 /** Elementets ruta. Väntar tills sidan har ritats klart (annars null direkt efter laddning). */
@@ -1329,6 +1329,202 @@ test("K-SET-01: inställningarna visar fast modell, inget modellval", async ({ p
   const dialog = page.getByRole("dialog", { name: "Inställningar" });
   await expect(dialog).toContainText("Claude Haiku 5.5");
   await expect(dialog.locator("select")).toHaveCount(0);
+});
+
+test("K-SET-03: Använd AI av döljer nyckeln och AI-knapparna, valet gäller efter omladdning och nyckeln finns kvar", async ({ page }) => {
+  await draw(page, [100, 100], [300, 140]);
+  const ask = page.getByRole("button", { name: "Fråga handledaren" });
+  await expect(ask).toBeVisible();
+  await menuItem(page, "Inställningar");
+  const dialog = page.getByRole("dialog", { name: "Inställningar" });
+  const ai = dialog.getByRole("switch", { name: "Använd AI" });
+  const key = dialog.getByLabel("Claude API-nyckel");
+  await expect(ai).toBeChecked();
+  await expect(key).toHaveValue("sk-ant-test");
+  await ai.click();
+  await expect(key).toHaveCount(0);
+  await expect(dialog.getByRole("radio", { name: /Noggrann/ })).toHaveCount(0);
+  await expect(dialog).toContainText("Nyckeln finns kvar");
+  await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Dämpa tips" })).toHaveCount(0);
+
+  await page.waitForTimeout(700);
+  // beforeEach skriver inställningarna vid varje laddning: behåll det som sparades.
+  const saved = (await page.evaluate(() => localStorage.getItem("themat.settings")))!;
+  await page.addInitScript((v) => localStorage.setItem("themat.settings", v), saved);
+  await page.reload();
+  await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
+  await expect(ask).toHaveCount(0);
+
+  // Hjälp nämner inte det som är dolt.
+  await page.getByRole("button", { name: "Hjälp", exact: true }).click();
+  const help = page.getByRole("dialog", { name: "Hjälp" });
+  await help.getByRole("button", { name: "Alla knappar" }).click();
+  await expect(help).toContainText("Lägg till beskrivning");
+  await expect(help).not.toContainText(/Fråga|handledaren tittar|Skriv en fråga/);
+  await page.keyboard.press("Escape");
+
+  // Lassot: en egen beskrivning går att skriva, också med Enter, men inte att fråga.
+  await lassoAround(page, [[60, 60], [360, 60], [360, 200], [60, 200], [60, 62]]);
+  const bar = page.getByTestId("selection-bar");
+  await expect(bar.getByRole("button", { name: /Fråga|fråga/ })).toHaveCount(0);
+  await bar.getByRole("button", { name: "Skriv en beskrivning" }).click();
+  await expect(bar.getByRole("button", { name: "Lägg till beskrivning" })).toBeDisabled();
+  await bar.getByLabel("Din beskrivning").fill("Ett streck");
+  await bar.getByLabel("Din beskrivning").press("Enter");
+  await expect(page.getByRole("region", { name: "Spela upp" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Föreslå ordning" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Nytt förslag" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Berätta" })).toBeVisible();
+  await page.getByRole("button", { name: "Berätta" }).click();
+  await expect(page.getByTestId("recorder")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Förslag" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Stäng uppspelningen" }).click();
+  await expect(page.getByRole("region", { name: "Spela upp" })).toHaveCount(0);
+
+  // På igen: samma nyckel.
+  await menuItem(page, "Inställningar");
+  await expect(ai).not.toBeChecked();
+  await ai.click();
+  await expect(key).toHaveValue("sk-ant-test");
+  await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+  await expect(ask).toBeVisible();
+});
+
+test("K-SET-03: utan nyckel är AI av, och på går inte att spara utan nyckel", async ({ page }) => {
+  await menuItem(page, "Inställningar");
+  const dialog = page.getByRole("dialog", { name: "Inställningar" });
+  const ai = dialog.getByRole("switch", { name: "Använd AI" });
+  await dialog.getByRole("button", { name: "Ta bort nyckeln" }).click();
+  await expect(ai).not.toBeChecked();
+  await expect(dialog).toContainText("Nyckeln tas bort när du sparar.");
+  await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Fråga handledaren" })).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("themat.settings"))).not.toContain("sk-ant");
+
+  await menuItem(page, "Inställningar");
+  await ai.click();
+  const key = dialog.getByLabel("Claude API-nyckel");
+  await expect(key).toBeFocused();
+  for (const empty of ["", "  "]) {
+    await key.fill(empty);
+    await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+    await expect(dialog).toBeVisible();
+  }
+  await key.fill("sk-ant-ny");
+  await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Fråga handledaren" })).toBeVisible();
+});
+
+test("K-SET-03: tips som redan finns går att dämpa när AI är av", async ({ page }) => {
+  await page.route("https://api.anthropic.com/**", (route) =>
+    route.fulfill({ json: mockReply([{ text: "Hej", target: { x: 10, y: 10, w: 50, h: 50 }, markup: "none" }]) }),
+  );
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  await expect(page.getByTestId("hint")).toHaveCount(1);
+  await menuItem(page, "Inställningar");
+  const dialog = page.getByRole("dialog", { name: "Inställningar" });
+  await dialog.getByRole("switch", { name: "Använd AI" }).click();
+  await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+  await expect(page.getByTestId("hint")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Dämpa tips" })).toBeVisible();
+});
+
+test("K-SET-03: verktygsraden är en rad på alla bredder även utan AI, och Hjälp stämmer", async ({ page }) => {
+  await switchAi(page, false);
+  await checkNoAi(page);
+  await checkOneRow(page, false);
+});
+
+test("K-SET-03: slås AI av medan handledaren tänker kommer inget svar, och det går att fråga igen", async ({ page }) => {
+  let answer = () => {};
+  let asked = 0;
+  await page.route("https://api.anthropic.com/**", async (route) => {
+    asked++;
+    if (asked === 1) await new Promise<void>((r) => (answer = r));
+    await route.fulfill({ json: mockReply([{ text: `Svar ${asked}`, target: { x: 10, y: 10, w: 50, h: 50 }, markup: "none" }]) });
+  });
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  await expect.poll(() => asked).toBe(1);
+  await switchAi(page, false);
+  await expect(page.getByText("Handledaren tittar på din sida…")).toHaveCount(0);
+  answer();
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId("hint")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await switchAi(page, true);
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  await expect(page.getByTestId("hint")).toHaveCount(1);
+});
+
+test("K-SET-03: slås AI av medan en ordning föreslås ändras inte ordningen, och det går att be igen", async ({ page }) => {
+  let answer = () => {};
+  let asked = 0;
+  await page.route("https://api.anthropic.com/**", async (route) => {
+    asked++;
+    if (asked === 1) await new Promise<void>((r) => (answer = r));
+    const steps = [{ title: "Svaret", regions: ["r2"] }, { title: "Uppgiften", regions: ["r1"] }];
+    await route.fulfill({ json: { ...mockReply([]), content: [{ type: "text", text: JSON.stringify({ steps, message: "" }) }] } });
+  });
+  await draw(page, [100, 100], [400, 100]);
+  await draw(page, [100, 500], [400, 500]);
+  const written = await page.locator('path[data-author="student"]').evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")!));
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  const suggest = page.getByRole("region", { name: "Spela upp" }).getByRole("button", { name: "Föreslå ordning" });
+  await suggest.click();
+  await expect.poll(() => asked).toBe(1);
+  await switchAi(page, false);
+  answer();
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  await expectPlayback(page, written);
+  await switchAi(page, true);
+  await expect(suggest).toHaveText("Föreslå ordning");
+  await suggest.click();
+  await expectPlayback(page, [written[1], written[0]]);
+});
+
+test("K-SET-03: rutan vid lassot döljs om det valda inte går att beskriva utan AI, och texten finns kvar", async ({ page }) => {
+  await lassoAround(page, [[60, 60], [360, 60], [360, 200], [60, 200], [60, 62]]);
+  const bar = page.getByTestId("selection-bar");
+  await bar.getByRole("button", { name: /^Skriv en fråga/ }).click();
+  await bar.getByRole("textbox").fill("Vad är det här?");
+  await switchAi(page, false);
+  await expect(bar).toBeVisible();
+  await expect(bar.getByRole("textbox")).toHaveCount(0);
+  await switchAi(page, true);
+  await expect(bar.getByRole("textbox")).toHaveValue("Vad är det här?");
+});
+
+test("K-SET-03: nyckeln raderas bara med Ta bort nyckeln, som finns även när AI är av", async ({ page }) => {
+  const dialog = page.getByRole("dialog", { name: "Inställningar" });
+  const ai = dialog.getByRole("switch", { name: "Använd AI" });
+  const key = dialog.getByLabel("Claude API-nyckel");
+  const save = dialog.getByRole("button", { name: "Spara", exact: true });
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("themat.settings")!).apiKey as string);
+
+  await menuItem(page, "Inställningar");
+  await dialog.getByRole("button", { name: "Ta bort nyckeln" }).click();
+  await dialog.getByRole("button", { name: "Avbryt" }).click();
+  expect(await stored()).toBe("sk-ant-test");
+
+  await menuItem(page, "Inställningar");
+  await key.fill("");
+  await save.click();
+  expect(await key.evaluate((e: HTMLInputElement) => e.validationMessage)).toContain("AI behöver en nyckel");
+  await ai.click();
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  expect(await stored()).toBe("sk-ant-test");
+
+  await menuItem(page, "Inställningar");
+  await dialog.getByRole("button", { name: "Ta bort nyckeln" }).click();
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  expect(await stored()).toBe("");
 });
 
 test("K-SET-02: valet Noggrann skickas som effort high, Snabb är standard", async ({ page }) => {

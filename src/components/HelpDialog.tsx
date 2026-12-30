@@ -6,10 +6,12 @@ import { readingPace, speakInClick } from "../explain/speaker";
 import type { Timeline } from "../explain/order";
 import { CLIPS, clipTimeline, type Clip } from "../help/clips";
 import { HelpClip } from "../help/HelpClip";
+import { hasAi } from "../settings";
 import { useStore } from "../store";
 import { entryOf, entryText } from "../subjects";
+import { canDim } from "./canDim";
 import { SizeLine } from "./icons";
-import { GESTURES, MORE, SELECTION, TOOLS, type ToolHelp } from "./toolHelp";
+import { GESTURES, MORE, SELECTION, shownAs, TOOLS, type ToolHelp } from "./toolHelp";
 
 /** Knappar som inte visar sin ikon i raden ritas här som de ser ut där, så att man känner igen dem. */
 function Look({ t }: { t: ToolHelp }) {
@@ -31,10 +33,12 @@ function Look({ t }: { t: ToolHelp }) {
 }
 
 function Rows({ items }: { items: ToolHelp[] }) {
+  const ai = useStore((s) => hasAi(s.settings));
+  const dim = useStore(canDim);
   return (
     <ul className="help-list">
       {items
-        .filter((t) => t.when !== false)
+        .flatMap((t) => (t === TOOLS.dim && !dim ? [] : (shownAs(t, ai) ?? [])))
         .map((t) => (
           <li key={t.label}>
             <span className="help-icon" aria-hidden>

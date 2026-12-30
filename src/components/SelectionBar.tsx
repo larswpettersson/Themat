@@ -5,11 +5,12 @@ import { unionBox } from "../geometry";
 import { handleBounds } from "../shapes";
 import { isShowing, usePlayer } from "../explain/player";
 import { ARTEFACT } from "../platform";
+import { hasAi } from "../settings";
 import { useStore } from "../store";
 import { PAGE_H, PAGE_W } from "../types";
 import { viewRect, zoomToBox } from "../zoom";
 import { Popover } from "./Popover";
-import { SELECTION, type ToolHelp } from "./toolHelp";
+import { SELECTION, shownAs, type ToolHelp } from "./toolHelp";
 
 const PAD = 6; // markeringsrutan ritas 6 sidpixlar utanför det markerade
 
@@ -139,6 +140,7 @@ function InsertText() {
 function Bar() {
   const { selection, elements, box, ref } = usePlaced();
   const thinking = useStore((s) => s.tutor.kind === "thinking");
+  const ai = useStore((s) => hasAi(s.settings));
   const [asking, setAsking] = useState(false);
   const [question, setQuestion] = useState("");
   const [speechError, setSpeechError] = useState<string | null>(null);
@@ -151,6 +153,9 @@ function Bar() {
   useEffect(() => {
     if (helpOpen) listening.current?.stop();
   }, [helpOpen]);
+  useEffect(() => {
+    if (!ai) listening.current?.stop();
+  }, [ai]);
 
   // Under uppspelningen visas sidan som den växer fram, utan markering.
   const showing = usePlayer(isShowing);
@@ -166,6 +171,7 @@ function Bar() {
   const copyable = elements?.some((e) => e.type !== "hint" && selection.ids.includes(e.id)) ?? false;
 
   const send = () => {
+    if (!ai) return written ? explain() : undefined;
     listening.current?.stop();
     void s().askTutor(lasso, question.trim() || undefined);
   };
@@ -173,7 +179,7 @@ function Bar() {
   const explain = () => {
     listening.current?.stop();
     if (question.trim()) s().addDescription(lasso, question);
-    else void s().describeSelection(lasso);
+    else if (ai) void s().describeSelection(lasso);
   };
   const zoomTo = (z?: number) => {
     const { pageIndex } = selection;
@@ -197,7 +203,7 @@ function Bar() {
       },
     );
     if (!l) {
-      setSpeechError("Röstinmatning finns inte här. Skriv frågan i stället.");
+      setSpeechError("Röstinmatning finns inte här. Skriv i stället.");
       return;
     }
     listening.current = l;
@@ -214,9 +220,10 @@ function Bar() {
       onPointerDown={(e) => e.stopPropagation()}
     >
       <div className="selbar-row">
-        <BarButton t={SELECTION.ask} disabled={thinking} onClick={() => void s().askTutor(lasso)} />
-        <BarButton t={SELECTION.write} active={asking} onClick={() => setAsking((a) => !a)} />
-        {canSpeak() && <BarButton t={SELECTION.speak} active={isListening} disabled={thinking} onClick={speak} />}
+        {ai && <BarButton t={SELECTION.ask} disabled={thinking} onClick={() => void s().askTutor(lasso)} />}
+        {/* Utan AI finns ingen att fråga, och bara skrift går att beskriva. */}
+        {(ai || written) && <BarButton t={shownAs(SELECTION.write, ai)!} active={asking} onClick={() => setAsking((a) => !a)} />}
+        {(ai || written) && canSpeak() && <BarButton t={shownAs(SELECTION.speak, ai) ?? SELECTION.speak} active={isListening} disabled={thinking} onClick={speak} />}
         <Popover label={SELECTION.zoom.label} tip={SELECTION.zoom.tip} trigger={<SELECTION.zoom.icon size={20} strokeWidth={1.8} aria-hidden />} menuLabel="Zooma" inline>
           {(close) => (
             <>
@@ -253,7 +260,8 @@ function Bar() {
           }}
         />
       </div>
-      {asking && (
+      {/* Slås AI av med rutan öppen finns inget att göra med texten om inget är skrivet för hand. */}
+      {asking && (ai || written) && (
         <form
           className="selbar-ask"
           onSubmit={(e) => {
@@ -262,8 +270,8 @@ function Bar() {
           }}
         >
           <textarea
-            aria-label="Din fråga eller beskrivning"
-            placeholder="Skriv en fråga eller en beskrivning"
+            aria-label={ai ? "Din fråga eller beskrivning" : "Din beskrivning"}
+            placeholder={ai ? "Skriv en fråga eller en beskrivning" : "Skriv en beskrivning"}
             rows={2}
             autoFocus
             value={question}
@@ -288,12 +296,14 @@ function Bar() {
             <button type="button" onClick={() => setAsking(false)}>
               Avbryt
             </button>
-            <button type="button" className="selbar-write" disabled={(thinking && !question.trim()) || !written} data-tip={SELECTION.explain.tip} onClick={explain}>
+            <button type="button" className="selbar-write" disabled={((thinking || !ai) && !question.trim()) || !written} data-tip={SELECTION.explain.tip} onClick={explain}>
               <SELECTION.explain.icon size={18} strokeWidth={1.8} aria-hidden /> {SELECTION.explain.label}
             </button>
-            <button type="submit" className="primary" disabled={thinking || !question.trim()}>
-              Fråga
-            </button>
+            {ai && (
+              <button type="submit" className="primary" disabled={thinking || !question.trim()}>
+                Fråga
+              </button>
+            )}
           </div>
         </form>
       )}
