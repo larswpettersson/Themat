@@ -114,15 +114,11 @@ Inte beslutat, och kanske överkurs. Den blir i så fall ett eget verktyg längr
 
 ### Plats i raden
 
-De tre pennorna, sudd, lasso, ångra och gör om ska alltid ligga i raden. Förslaget är att paletten hör till den fasta gruppen, direkt efter pennorna. Ordningen i övrigt ska vara så beständig som möjligt.
-
-Raden får en knapp mer. Den ryms på en rad på iPad ned till 768 punkters bredd. På 744 punkter saknas 4 punkter. Får knapparna inte plats flyttar de i dag till en del överst under Mer, med ångra och gör om sist (PR 23). På en smal telefon måste de också få flytta, eller så behöver raden göra plats på annat sätt.
-
-**Förslag:** blocknamnet i raden visar högst åtta bokstäver och tre punkter. Listan som öppnas visar rubriken och datumet, grupperat efter ämne (PR 25).
+Byggt. Blocket, tre pennor, palett, sudd, lasso, ångra och gör om ligger still. Efter ett rakt streck kommer resten så långt det får plats, snabbmenyns knapp bland dem. Väljer man något under Mer byter det plats med den knapp som använts längst sedan. På telefoner smalare än 400 punkter är knapparna 34 punkter, och paletten viker: rutan öppnas med ett tryck på den valda pennan. Blocknamnet är högst två knappar brett. Sparstatusen ligger under Mer, med en röd prick vid fel.
 
 ### Koden
 
-Färgerna finns i `src/penColors.ts`. Snabbmenyn letar i dag upp pennorna på namnet och ska i stället gå på plats. Ett test räknar kontrasten. Artefakten behöver provas, eftersom valet där kanske bara gäller tills sidan laddas om.
+Färgerna finns i `src/penColors.ts`, ordningen efter avdelaren i `src/toolbarSlots.ts` och rutan i `src/components/PenPanel.tsx`. Valet sparas i webbläsarens `localStorage`. Det behöver provas i artefakten, eftersom valet där kanske bara gäller tills sidan laddas om.
 
 ## 7. Helt utan AI
 

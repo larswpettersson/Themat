@@ -245,8 +245,8 @@ async function askHint(page: Page, markup = "underline") {
 test("K-HINT-08: krysset i hörnet tar bort pratbubblan i alla verktyg, och Ångra tar tillbaka den", async ({ page }) => {
   await askHint(page);
   const hint = page.getByTestId("hint");
-  for (const tool of ["Penna", "Sudd", "Lasso"]) {
-    await page.getByRole("button", { name: tool, exact: true }).click();
+  for (const tool of ["Penna 1", "Sudd", "Lasso"]) {
+    await page.getByRole("button", { name: new RegExp(`^${tool}`) }).click();
     const c = await boxOf(page.getByTestId("hint-remove"));
     const touch = await fingers(page);
     await touch("touchStart", c.x + c.width / 2, c.y + c.height / 2);
@@ -290,7 +290,7 @@ test("K-TASK-04: tryck på bilden med lassot och dra i ett hörn med fingret fö
   const img = page.getByTestId("task-image").locator("image");
   // Den nya bilden har handtag direkt. Med pennan är de borta, och ett tryck med lassot tar fram dem.
   await expect(page.getByTestId("image-handle-se")).toHaveCount(1);
-  await page.getByRole("button", { name: "Penna", exact: true }).click();
+  await page.getByRole("button", { name: /^Penna 1/ }).click();
   await expect(page.getByTestId("image-handle-se")).toHaveCount(0);
   await page.getByRole("button", { name: "Lasso", exact: true }).click();
   const a = await boxOf(img);
@@ -633,8 +633,8 @@ test("K-LASSO-01: ring in och tryck ? så skickas bara det inringade som fokus, 
   expect(ctxText).not.toContain("Elevens fråga");
   // Lasson ritade inget eget drag, och pennan är vald igen.
   await expect(page.locator('path[data-author="student"]')).toHaveCount(2);
-  await expect(page.getByRole("button", { name: "Penna", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "Färg: Svart" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Penna 1/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Penna 1: Svart" })).toBeVisible();
 });
 
 test("K-LASSO-03: flera inringningar läggs ihop, Välj alla tar allt, och frågan gäller bara det markerade", async ({ page }) => {
@@ -700,7 +700,7 @@ test("K-LASSO-02: skriv en fråga om det inringade, och raden ligger på skärme
   await field.press("Enter");
   await expect(page.getByTestId("hint")).toHaveCount(1);
   expect(body).toContain("Varför blir det tolv?");
-  await expect(page.getByRole("button", { name: "Penna", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /^Penna 1/ })).toHaveAttribute("aria-pressed", "true");
 });
 
 /** Text ovanpå en förklaringsruta, med en bild bredvid. Ger rutornas plats på sidan. */
@@ -711,7 +711,7 @@ async function overlap(page: Page) {
   const b = await boxOf(page.getByTestId("hint-bubble"));
   const x = (b.x - svg.x) / k;
   const y = (b.y - svg.y) / k;
-  await page.getByRole("button", { name: "Penna", exact: true }).click();
+  await page.getByRole("button", { name: /^Penna 1/ }).click();
   await draw(page, [x + 20, y + 15], [x + 70, y + 15]);
   await draw(page, [x + 90, y + 15], [x + 140, y + 15]);
   return { x, y, w: b.width / k, h: b.height / k, at: (px: number, py: number): [number, number] => [svg.x + px * k, svg.y + py * k] };
@@ -807,7 +807,7 @@ test("K-LASSO-07: en nästan rak ram blir en rektangel, men inte om den då väl
   await expect(page.locator("path.picked")).toHaveCount(1);
   await page.keyboard.press("Escape");
   // Ett streck i en liten grop i kanten: rektangeln skulle ta med det.
-  await page.getByRole("button", { name: "Penna", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Penna 1/ })).toHaveAttribute("aria-pressed", "true");
   await draw(page, [235, 205], [265, 205]);
   await lassoAround(page, [[100, 100], [400, 100], [400, 220], [280, 220], [275, 190], [225, 190], [220, 220], [100, 220], [100, 104]]);
   await expect(page.locator("path.picked")).toHaveCount(1);
@@ -1143,9 +1143,9 @@ test("K-HINT-05: sudda över ett tips tar bort det, och lasso + Radera gör det 
 
 test("K-TOOLBAR-02: på smal skärm ligger menyerna helt inne på skärmen", async ({ page }) => {
   await page.setViewportSize({ width: 700, height: 800 });
-  for (const name of ["Mer", "Färg", "Tjocklek"]) {
-    await page.locator("header.toolbar").getByRole("button", { name: new RegExp(`^${name}`) }).click();
-    const menu = page.getByRole("menu", { name });
+  for (const [name, role] of [["Mer", "menu"], ["Färg och tjocklek", "dialog"]] as const) {
+    await page.locator("header.toolbar").getByRole("button", { name, exact: true }).click();
+    const menu = page.getByRole(role, { name });
     await expect(menu).toBeVisible();
     const m = await boxOf(menu);
     expect(m.x, name).toBeGreaterThanOrEqual(0);
@@ -1189,8 +1189,8 @@ test("K-TOOLBAR-02: på telefonen går hela menyn Mer att nå, stående och ligg
 
 test("K-TOOLBAR-02: Tab ur menyn utgår från knappen, och menyn hamnar varken i utskriften eller ovanpå en ruta", async ({ page }) => {
   const bar = page.locator("header.toolbar");
-  const button = bar.getByRole("button", { name: /^Färg/ });
-  const menu = page.getByRole("menu", { name: "Färg" });
+  const button = bar.getByRole("button", { name: "Mer", exact: true });
+  const menu = page.getByRole("menu", { name: "Mer" });
   await button.click();
   await expect(menu).toBeVisible();
   await page.keyboard.press("Shift+Tab");
@@ -1200,7 +1200,6 @@ test("K-TOOLBAR-02: Tab ur menyn utgår från knappen, och menyn hamnar varken i
   await expect(menu).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(menu).toHaveCount(0);
-  await expect(bar.getByRole("button", { name: /^Tjocklek/ })).toBeFocused();
 
   await button.click();
   await page.emulateMedia({ media: "print" });
@@ -1249,7 +1248,7 @@ test("K-TASK-01: inklistrad bild blir en låst uppgift med author=task", async (
   }, TINY_PNG);
   await expect(page.getByRole("dialog", { name: "Beskär uppgiften" })).toBeVisible();
   await page.getByRole("button", { name: "Använd hela" }).click();
-  await page.getByRole("button", { name: "Penna", exact: true }).click();
+  await page.getByRole("button", { name: /^Penna 1/ }).click();
   const task = page.getByTestId("task-image");
   await expect(task).toHaveAttribute("data-author", "task");
 
@@ -1383,8 +1382,7 @@ test("K-PIE-01: snabbmenyn öppnas med högerklick/långt tryck och väljer med 
   await expect(menu).toBeVisible();
   await menu.getByRole("menuitem", { name: "Penna Röd" }).click();
   await expect(menu).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Penna", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "Färg: Röd" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Penna 3: Röd" })).toHaveAttribute("aria-pressed", "true");
 
   // Esc stänger utan val.
   await page.mouse.click(cx, cy, { button: "right" });
@@ -1603,7 +1601,7 @@ test("K-LASSO-13: pennan och fingret drar också till nästa sida", async ({ pag
     await expect(on(1)).toHaveCount(1);
     await expect(on(0)).toHaveCount(0);
     if (type === "touch") {
-      await page.getByRole("button", { name: "Penna", exact: true }).click();
+      await page.getByRole("button", { name: /^Penna 1/ }).click();
       await page.evaluate(() => indexedDB.databases().then((dbs) => dbs.forEach((d) => indexedDB.deleteDatabase(d.name!))));
       await page.reload();
       await expect(pages).toHaveCount(1);
@@ -2065,7 +2063,9 @@ test("K-TOOLBAR-03: en rad på alla bredder, och felmeddelandet syns under den",
   await page.route("https://api.anthropic.com/**", (route) => route.fulfill({ status: 500, json: {} }));
   await page.setViewportSize({ width: 700, height: 800 });
   await draw(page, [100, 100], [300, 140]);
-  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  // På 700 ligger Fråga under Mer.
+  await page.getByRole("button", { name: "Mer", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Fråga handledaren" }).click();
   const error = page.getByRole("alert");
   await expect(error).toBeVisible({ timeout: 20_000 });
   await page.evaluate(() => window.scrollTo(0, 600));
@@ -2076,11 +2076,13 @@ test("K-TOOLBAR-03: en rad på alla bredder, och felmeddelandet syns under den",
   await expect.poll(async () => (await boxOf(error)).y).toBeGreaterThanOrEqual(100);
 });
 
-test("K-PEN-01: färg och tjocklek har egna knappar som visar valet och inte byter verktyg", async ({ page }) => {
-  const color = page.getByRole("button", { name: /^Färg/ });
-  const size = page.getByRole("button", { name: /^Tjocklek/ });
-  await expect(color).toHaveAccessibleName("Färg: Svart");
-  await expect(size).toHaveAccessibleName("Tjocklek: Mellan");
+test("K-PEN-01: tre pennor med egen färg och tjocklek, och valet finns kvar efter omladdning", async ({ page }) => {
+  const pen = (n: number) => page.getByRole("button", { name: new RegExp(`^Penna ${n}:`) });
+  const panel = page.getByRole("dialog", { name: "Färg och tjocklek" });
+  const palette = page.getByRole("button", { name: "Färg och tjocklek", exact: true });
+  await expect(pen(1)).toHaveAccessibleName("Penna 1: Svart");
+  await expect(pen(2)).toHaveAccessibleName("Penna 2: Blå");
+  await expect(pen(3)).toHaveAccessibleName("Penna 3: Röd");
 
   // Ett streck i mellan för att jämföra med.
   await draw(page, [100, 200], [400, 200]);
@@ -2088,35 +2090,83 @@ test("K-PEN-01: färg och tjocklek har egna knappar som visar valet och inte byt
   const thickness = (i: number) => strokes.nth(i).evaluate((p) => (p as SVGPathElement).getBBox().height);
   const thin = await thickness(0);
 
-  // Byt färg och tjocklek med suddet valt: suddet är kvar.
+  // Paletten ändrar den senast valda pennan utan att byta verktyg.
   await page.getByRole("button", { name: "Sudd" }).click();
-  await color.click();
-  const menu = page.getByRole("menu", { name: "Färg" });
-  await expect(menu.getByRole("menuitemradio", { name: "Svart" })).toHaveAttribute("aria-checked", "true");
-  await menu.getByRole("menuitemradio", { name: "Blå" }).click();
-  await expect(menu).toHaveCount(0);
-  await expect(color).toHaveAccessibleName("Färg: Blå");
-  await size.click();
-  await page.getByRole("menu", { name: "Tjocklek" }).getByRole("menuitemradio", { name: "Tjock" }).click();
-  await expect(size).toHaveAccessibleName("Tjocklek: Tjock");
+  await palette.click();
+  await panel.getByRole("button", { name: "Grön" }).click();
+  await panel.getByRole("button", { name: "Tjock" }).click();
+  await expect(pen(1)).toHaveAccessibleName("Penna 1: Grön");
   await expect(page.getByRole("button", { name: "Sudd" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
 
-  // Pennan ritar blått och tjockt.
-  await page.getByRole("button", { name: "Penna", exact: true }).click();
+  // Ett tryck tar pennan, ett till öppnar rutan för just den.
+  await pen(1).click();
+  await expect(panel).toHaveCount(0);
   await draw(page, [100, 400], [400, 400]);
-  await expect(strokes).toHaveCount(2);
-  await expect(strokes.nth(1)).toHaveAttribute("fill", "#1d4ed8");
+  await expect(strokes.nth(1)).toHaveAttribute("fill", "#15803d");
   expect(await thickness(1)).toBeGreaterThan(thin * 1.4);
+  await pen(1).click();
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
 
-  // Snabbmenyns "Penna Röd" ger penna i rött, och tjockleken är kvar.
-  await page.getByRole("button", { name: "Sudd" }).click();
-  const svg = page.getByTestId("page").first();
-  const box = await boxOf(svg);
+  // Snabbmenyns röda penna är penna 3, med sin egen tjocklek.
+  const box = await boxOf(page.getByTestId("page").first());
   await page.mouse.click(box.x + 500, box.y + 600, { button: "right" });
+  // Snabbmenyns pennor ser ut som i raden, med färg och tjocklek.
+  const first = page.getByRole("menuitem", { name: "Penna Grön" }).locator(".pen-mark i");
+  await expect(first).toHaveCSS("background-color", "rgb(21, 128, 61)");
+  expect((await boxOf(first)).height).toBeGreaterThan(5);
   await page.getByRole("menu", { name: "Snabbmeny" }).getByRole("menuitem", { name: "Penna Röd" }).click();
-  await expect(page.getByRole("button", { name: "Penna", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(color).toHaveAccessibleName("Färg: Röd");
-  await expect(size).toHaveAccessibleName("Tjocklek: Tjock");
+  await expect(pen(3)).toHaveAttribute("aria-pressed", "true");
+
+  await page.reload();
+  await expect(pen(1)).toHaveAccessibleName("Penna 1: Grön");
+  await palette.click();
+  await panel.getByRole("button", { name: "Återställ" }).click();
+  await expect(pen(1)).toHaveAccessibleName("Penna 1: Svart");
+});
+
+test("K-PEN-02: egen färg väljs fritt, en ljus ger en varning och turkos går inte att välja", async ({ page }) => {
+  const pen = page.getByRole("button", { name: /^Penna 1:/ });
+  await page.getByRole("button", { name: "Färg och tjocklek", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Färg och tjocklek" });
+  await panel.getByRole("button", { name: "Lägg till egen färg 1" }).click();
+  await panel.getByLabel("Egen färg", { exact: false }).locator("visible=true").last().fill("#facc15");
+  await expect(panel.getByRole("alert")).toContainText("ljus");
+  await panel.getByRole("button", { name: "Gör mörkare" }).click();
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  // Det man skriver under Värden står kvar, och fältet går att tömma.
+  await panel.getByText("Värden").click();
+  const h = panel.getByLabel("H", { exact: true });
+  await h.fill("");
+  await expect(h).toHaveValue("");
+  await h.pressSequentially("17");
+  await expect(h).toHaveValue("17");
+  await panel.locator('input[type="color"]').fill("#0f766e");
+  await expect(panel.getByRole("button", { name: "Använd", exact: true })).toBeDisabled();
+  await panel.locator('input[type="color"]').fill("#facc15");
+  await panel.getByRole("button", { name: "Använd ändå" }).click();
+  await expect(pen).toHaveAccessibleName("Penna 1: Egen färg");
+  await expect(panel.getByRole("button", { name: "Egen färg 1" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("K-TOOLBAR-05: det man väljer under Mer kommer in efter avdelaren, och pennorna ligger still", async ({ page }) => {
+  await page.setViewportSize({ width: 507, height: 800 });
+  const bar = page.locator("header.toolbar");
+  const play = bar.getByRole("button", { name: "Spela upp" });
+  await expect(play).toBeVisible();
+  const before = (await boxOf(bar.getByRole("button", { name: "Gör om" }))).x;
+  await bar.getByRole("button", { name: "Mer", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Linjal" }).click();
+  await expect(bar.getByRole("button", { name: "Linjal" })).toBeVisible();
+  await expect(play).toBeHidden();
+  expect((await boxOf(bar.getByRole("button", { name: "Gör om" }))).x).toBe(before);
+  // Bläddra syns i raden när det är valt.
+  await bar.getByRole("button", { name: "Mer", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Bläddra" }).or(page.getByRole("menuitem", { name: "Bläddra" })).click();
+  await expect(bar.getByRole("button", { name: "Bläddra" })).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(bar.getByRole("button", { name: "Bläddra" })).toBeVisible();
 });
 
 test("K-ZOOM-01: zooma med lassot, dubbeltryck och dra, Ctrl + hjul, och tillbaka till 100 %", async ({ page }) => {
@@ -2139,7 +2189,7 @@ test("K-ZOOM-01: zooma med lassot, dubbeltryck och dra, Ctrl + hjul, och tillbak
   expect(stroke.y).toBeGreaterThan(0);
   expect(stroke.y + stroke.height).toBeLessThan(vp.height);
   await expect(page.getByTestId("selection-bar")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Penna", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /^Penna 1/ })).toHaveAttribute("aria-pressed", "true");
 
   // Zoom 100 % i snabbmenyn.
   await page.mouse.click(vp.width / 2, vp.height / 2, { button: "right" });
@@ -2271,7 +2321,6 @@ test("K-HELP-01: tips vid hovring (inte vid beröring) och Hjälp förklarar all
   await page.getByRole("button", { name: "Hjälp", exact: true }).click();
   await page.getByRole("button", { name: "Alla knappar" }).click();
   const row = (name: string) => page.locator(".help-list li").filter({ has: page.locator("strong", { hasText: new RegExp(`^${name}$`) }) }).locator(".help-icon");
-  await expect(row("Färg").locator(".color-dot")).toBeVisible();
   await expect(row("Zoom")).toHaveText("100 %");
   await expect(row("Välj block")).toHaveText("Mitt block");
 });
@@ -2892,7 +2941,7 @@ test("K-EXPL-16: Redigera explanogram öppnar pausat i slutet, och ett steg i or
   await panel.getByRole("button", { name: "Steg 1", exact: true }).click();
   await expect(faded).toHaveCount(1);
   await expect(player.getByTestId("explain-where")).toContainText("Pausad i steg 1 av 2.");
-  await page.getByRole("button", { name: "Penna", exact: true }).click();
+  await page.getByRole("button", { name: /^Penna 1/ }).click();
   await draw(page, [350, 100], [400, 100]);
   await expect(faded).toHaveCount(1);
   const [a, b, x] = await strokes.evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")!));

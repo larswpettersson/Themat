@@ -1,7 +1,8 @@
 import { Eraser, LassoSelect, Redo2, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore } from "../store";
-import { PEN_COLORS } from "../penColors";
+import { colorLabel } from "../penColors";
+import { PenMark } from "./icons";
 import { zoomAt } from "../zoom";
 import { useGreyPress } from "./useGreyPress";
 
@@ -101,22 +102,23 @@ function Pie({ x, y, holdBy, onChosen }: { x: number; y: number; holdBy?: number
   /** Nära skärmens kant ligger menyn en bit från fingret. */
   const moved = Math.hypot(cx - x, cy - y) > DEAD / 2;
 
-  const pen = (label: string): Item => {
-    const p = PEN_COLORS.find((c) => c.label === label)!;
+  // Samma pennor på samma platser som i raden, med den färg eleven valt.
+  const pen = (index: number): Item => {
+    const { color, size } = s.pens.pens[index];
     return {
-      key: p.color,
-      label: `Penna ${p.label}`,
-      content: <span className="pie-swatch" style={{ background: p.color }} />,
-      active: s.tool === "pen" && s.penColor === p.color,
-      run: () => s.setPen(p.color),
+      key: `pen${index}`,
+      label: `Penna ${colorLabel(color)}`,
+      content: <PenMark size={size} color={color} />,
+      active: s.tool === "pen" && s.penIndex === index,
+      run: () => s.setPen(index),
     };
   };
   // Åtta fasta platser som väderstreck, medurs från norr (designprincip 6):
   // pennorna upptill, Ångra till vänster (bakåt), Gör om till höger (framåt),
   // Sudd nedåt, lasso och zoom 100 % snett nedåt. En plats betyder alltid samma sak.
   const items: Item[] = [
-    pen("Svart"), // N
-    pen("Röd"), // NO
+    pen(0), // N
+    pen(2), // NO
     { key: "redo", label: "Gör om", content: <Redo2 size={22} />, active: false, disabled: s.future.length === 0, run: s.redo }, // O
     {
       key: "zoom",
@@ -135,7 +137,7 @@ function Pie({ x, y, holdBy, onChosen }: { x: number; y: number; holdBy?: number
       run: () => s.setTool("lassoSelect"),
     }, // SV
     { key: "undo", label: "Ångra", content: <Undo2 size={22} />, active: false, disabled: s.history.length === 0, run: s.undo }, // V
-    pen("Blå"), // NV
+    pen(1), // NV
   ];
   const n = SLOTS;
   const angleOf = (i: number) => (i / n) * Math.PI * 2; // 0 = rakt upp, medurs

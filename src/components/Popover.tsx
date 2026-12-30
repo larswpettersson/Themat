@@ -15,6 +15,9 @@ export function Popover({
   align = "start",
   className = "icon",
   inline = false,
+  dialog = false,
+  pressed,
+  onTrigger,
   children,
 }: {
   label: string;
@@ -25,6 +28,11 @@ export function Popover({
   className?: string;
   /** Menyn ligger kvar bredvid knappen, för rader som själva följer med sidan. */
   inline?: boolean;
+  /** Rutan har fält att tabba mellan och är ingen meny. */
+  dialog?: boolean;
+  pressed?: boolean;
+  /** false: trycket gjorde något annat, öppna inte. */
+  onTrigger?: () => boolean;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -80,12 +88,13 @@ export function Popover({
   // Fokus till det valda (eller första) alternativet när menyn öppnas.
   useEffect(() => {
     if (!open) return;
-    const items = menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]");
+    const items = menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem], button");
     const checked = menu.current?.querySelector<HTMLElement>('[aria-checked="true"]');
     (checked ?? items?.[0])?.focus({ preventScroll: true });
   }, [open]);
 
   const onMenuKey = (e: React.KeyboardEvent) => {
+    if (dialog) return;
     if (e.key === "Tab") {
       // Menyn ligger sist i sidan, så Tab ska utgå från knappen: bakåt stannar på den, framåt går till nästa.
       if (e.shiftKey) e.preventDefault();
@@ -102,7 +111,7 @@ export function Popover({
   };
 
   const list = open && (
-    <div ref={menu} className="popover no-print" role="menu" aria-label={menuLabel} onKeyDown={onMenuKey}>
+    <div ref={menu} className="popover no-print" role={dialog ? "dialog" : "menu"} aria-label={menuLabel} onKeyDown={onMenuKey}>
       {children(() => setOpen(false))}
     </div>
   );
@@ -112,10 +121,11 @@ export function Popover({
       <button
         className={`${className}${open ? " open" : ""}`}
         aria-label={label}
-        aria-haspopup="menu"
+        aria-haspopup={dialog ? "dialog" : "menu"}
+        aria-pressed={pressed}
         aria-expanded={open}
         data-tip={open ? undefined : tip}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open || !onTrigger || onTrigger()) && setOpen(!open)}
       >
         {trigger}
       </button>

@@ -10,6 +10,7 @@ export const GOOGLE: boolean = true;
 export const CLOUD: boolean = false;
 
 export { SaveStatus } from "./SaveStatus";
+export { useSaveError } from "./useSaveError";
 
 export function confirmDialog(message: string): Promise<boolean> {
   return new Promise((resolve) => {

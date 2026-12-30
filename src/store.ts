@@ -1,3 +1,4 @@
+import { defaultPens, isHex, isTeal, PEN_SIZES, type Pens, type PenSetup } from "./penColors";
 import { create } from "zustand";
 import { boundsOf, boxesOverlap, clusterBoxes, strokeHit, unionBox } from "./geometry";
 import { measureHintText } from "./measure";
@@ -148,6 +149,40 @@ function loadSettings(): Settings {
 }
 
 const initialSettings = loadSettings();
+
+const PENS_KEY = "themat.pens";
+
+function loadPens(): Pens {
+  const d = defaultPens();
+  try {
+    const saved = JSON.parse(localStorage.getItem(PENS_KEY) ?? "{}") as Partial<Pens>;
+    return {
+      pens: d.pens.map((p, i) => {
+        const q = saved.pens?.[i];
+        return {
+          color: q && isHex(q.color) && !isTeal(q.color) ? q.color : p.color,
+          size: PEN_SIZES.some((s) => s.size === q?.size) ? q!.size : p.size,
+        };
+      }),
+      custom: d.custom.map((_, i) => {
+        const c = saved.custom?.[i];
+        return isHex(c) && !isTeal(c) ? c : null;
+      }),
+    };
+  } catch {
+    return d;
+  }
+}
+
+function savePens(pens: Pens) {
+  try {
+    localStorage.setItem(PENS_KEY, JSON.stringify(pens));
+  } catch {
+    /* utan localStorage gäller valet tills sidan laddas om */
+  }
+}
+
+const initialPens = loadPens();
 preferVoice(initialSettings.voice);
 
 export type TutorStatus = { kind: "idle" } | { kind: "thinking"; doing?: "write" | "describe" } | { kind: "error"; message: string };
@@ -192,6 +227,9 @@ interface State {
   lasso: Lasso | null;
   penColor: string;
   penSize: number;
+  /** De tre pennorna och de egna färgerna. penColor och penSize är den valda pennans. */
+  pens: Pens;
+  penIndex: number;
   /** Zoomnivå för sidorna: 1 = anpassad efter bredden. Sparas inte. */
   zoom: number;
   /** Har en riktig penna använts? Då ignoreras fingrar/handflata vid ritning. */
@@ -227,11 +265,12 @@ interface State {
 
   setTool(t: Tool): void;
   /** Snabbmenyns genväg: penna i en viss färg. */
-  setPen(color: string): void;
+  /** Ta pennan på plats 0–2. */
+  setPen(index: number): void;
   /** Byter bara färg; verktyget är kvar. */
-  setPenColor(color: string): void;
-  /** Byter bara tjocklek; verktyget är kvar. */
-  setPenSize(size: number): void;
+  editPen(index: number, change: Partial<PenSetup>): void;
+  setCustomColor(slot: number, color: string): void;
+  resetPens(): void;
   setZoom(z: number): void;
   setPenSeen(): void;
   setActivePage(i: number): void;
@@ -402,8 +441,10 @@ export const useStore = create<State>()((set, get) => ({
   tool: "pen",
   prevTool: "pen",
   lasso: null,
-  penColor: "#1f2937",
-  penSize: 2,
+  penColor: initialPens.pens[0].color,
+  penSize: initialPens.pens[0].size,
+  pens: initialPens,
+  penIndex: 0,
   zoom: 1,
   penSeen: false,
   hintsDimmed: false,
@@ -608,12 +649,29 @@ export const useStore = create<State>()((set, get) => ({
       prevTool: tool === "lassoSelect" && s.tool !== "lassoSelect" ? s.tool : s.prevTool,
     }));
   },
-  setPen: (penColor) => {
+  setPen: (penIndex) => {
     usePlayer.getState().edit();
-    set({ penColor, tool: "pen", selectedId: null, selection: null });
+    const { color, size } = get().pens.pens[penIndex];
+    set({ penIndex, penColor: color, penSize: size, tool: "pen", selectedId: null, selection: null });
   },
-  setPenColor: (penColor) => set({ penColor }),
-  setPenSize: (penSize) => set({ penSize }),
+  editPen: (index, change) => {
+    const { pens, penIndex } = get();
+    const next = { ...pens, pens: pens.pens.map((p, i) => (i === index ? { ...p, ...change } : p)) };
+    savePens(next);
+    set({ pens: next, ...(index === penIndex && { penColor: next.pens[index].color, penSize: next.pens[index].size }) });
+  },
+  setCustomColor: (slot, color) => {
+    const { pens } = get();
+    const next = { ...pens, custom: pens.custom.map((c, i) => (i === slot ? color : c)) };
+    savePens(next);
+    set({ pens: next });
+  },
+  resetPens: () => {
+    const next = defaultPens();
+    savePens(next);
+    const { color, size } = next.pens[get().penIndex];
+    set({ pens: next, penColor: color, penSize: size });
+  },
   setZoom: (z) => {
     const zoom = Math.round(Math.min(ZOOM_MAX, Math.max(1, z)) * 100) / 100;
     if (zoom !== get().zoom) set({ zoom });

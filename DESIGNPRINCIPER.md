@@ -18,11 +18,11 @@ Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handl
 
 ## 3. Lugn verktygsrad
 - På en vanlig Chromebook i liggande läge (**1366×768**) ryms alla ikoner på **en rad**, även när något är utfällt.
-- Raden är **alltid en rad**, på alla skärmar. Två rader täcker felmeddelandena, som fäster precis under den. På iPad kortas blockets namn, sparstatusen blir en ikon och Fråga visas utan text. Får knapparna inte plats (telefon, delad skärm) flyttar de som inte är verktyg till en egen del överst under **Mer**, hellre än att raden scrollas: det som ligger utanför skärmen hittas inte.
-- Ikoner dyker inte upp och försvinner beroende på läge. Samma knappar syns med alla verktyg.
+- Raden är **alltid en rad**, på alla skärmar. Två rader täcker felmeddelandena, som fäster precis under den. Blockets namn står längst till vänster, högst två knappar brett. Sparstatusen ligger under Mer, och en röd prick på Mer visar att något inte är sparat. Får knapparna inte plats (telefon, delad skärm) flyttar de som inte är verktyg till en egen del överst under **Mer**, hellre än att raden scrollas: det som ligger utanför skärmen hittas inte.
+- **Det viktigaste ligger still.** Blocket, tre pennor, palett, sudd, lasso, ångra och gör om har fasta platser. Efter ett rakt streck kommer resten. Platserna där ändras bara när man väljer något under Mer: det byter plats med den knapp som använts längst sedan. Att bara byta verktyg flyttar inget.
 - **Ordningen kommer av sig själv.** Appen frågar efter ämne och rubrik när ett block börjar, sätter datumet och sorterar. Frågan går alltid att hoppa över, och ett ämne visas som text, aldrig bara som färg.
 - Val öppnas i små menyer **över** sidan. De knuffar aldrig något i raden.
-- Det som är valt syns alltid på knappen: färgen som en prick, tjockleken som ett streck, zoomen som procent. Verktyg som ligger under Mer gör Mer-knappen markerad när de är valda.
+- Det som är valt syns alltid på knappen: pennans färg och tjocklek som ett streck under pennan, zoomen som procent. Verktyg som ligger under Mer gör Mer-knappen markerad när de är valda.
 - Fält som byter text (till exempel sparstatus) har fast bredd.
 
 ## 4. Få ikoner, och alla förklarade
