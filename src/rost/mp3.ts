@@ -13,6 +13,8 @@ const WINDOW = RATE / 50; // 20 ms
 const PAD = RATE * 0.15;
 /** Svagare än så är inget tal, bara brus. Lågt, eftersom mikrofonen inte förstärker rösten själv. */
 const FLOOR = 0.003;
+/** Från den här styrkan är det tal. Svagare än så kan det vara en fläkt, som låter jämnt hela tiden. */
+const SURE = 0.01;
 
 /** Talet i inspelningen, utan tystnad i början och slutet. null = ingenting hördes. */
 export function trimSpeech(samples: Float32Array): Float32Array | null {
@@ -24,9 +26,11 @@ export function trimSpeech(samples: Float32Array): Float32Array | null {
     levels.push(Math.sqrt(sum / (end - i)));
   }
   const loudest = levels.reduce((a, b) => Math.max(a, b), 0);
-  if (loudest < FLOOR) return null;
-  // En svag konsonant i början är mycket svagare än vokalerna.
-  const limit = Math.max(FLOOR / 2, loudest * 0.05);
+  /** Bruset i rummet: det hörs också i pauserna. */
+  const noise = [...levels].sort((a, b) => a - b)[Math.floor(levels.length / 10)] ?? 0;
+  if (loudest < FLOOR || (loudest < SURE && loudest < noise * 3)) return null;
+  // En svag konsonant i början är mycket svagare än vokalerna, men starkare än bruset.
+  const limit = Math.max(FLOOR / 2, loudest * 0.05, Math.min(noise * 2, loudest * 0.2));
   const first = levels.findIndex((l) => l >= limit);
   const last = levels.findLastIndex((l) => l >= limit);
   return samples.slice(Math.max(0, first * WINDOW - PAD), Math.min(samples.length, (last + 1) * WINDOW + PAD));

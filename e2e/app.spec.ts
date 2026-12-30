@@ -3521,6 +3521,21 @@ test("K-LJUD-09: egen röst sparas utan telefonens bearbetning och med diskanten
   for (const r of ratios) expect(r).toBeGreaterThan(0.5);
 });
 
+test("K-LJUD-09: en nekad mikrofon ger rätt råd, vilken sorts fel webbläsaren än ger", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error(), { name: "NotAllowedError" }));
+  });
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock(false));
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(1000);
+  await page.goto("/rost.html");
+  await page.getByLabel("Block i webbappen på den här enheten").selectOption({ label: "Block med ljud" });
+  const section = page.getByRole("region", { name: "Sida 1" });
+  await section.getByRole("radio", { name: "Min egen röst" }).check();
+  await section.getByRole("button", { name: /^Spela in/ }).first().click();
+  await expect(section.getByRole("alert")).toContainText("Mikrofonen är inte tillåten.");
+});
+
 /** Två sidor som delar ett ljud. */
 function twoPages() {
   const nb = JSON.parse(soundBlockJson());

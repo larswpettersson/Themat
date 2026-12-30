@@ -27,6 +27,28 @@ suite("en inläst mening (K-LJUD-08)", () => {
     expect(toPcm(weak).reduce((m, s) => Math.max(m, Math.abs(s)), 0)).toBeGreaterThan(28_000);
   });
 
+  /** Jämnt brus, som en fläkt, med en ton eller tystnad i mitten. */
+  const inNoise = (noise: number, level: number) => {
+    let seed = 1;
+    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+    return tone(1, level ? 1 : 0, 1, level).map((s, i) => (level && i >= RATE && i < 2 * RATE ? s : 0) + noise * Math.sqrt(3) * random());
+  };
+
+  it("en svag röst klipps ut även när en fläkt låter", () => {
+    expect(trimSpeech(inNoise(0.002, 0.05))!.length / RATE).toBeCloseTo(1.3, 1);
+    expect(trimSpeech(inNoise(0.004, 0.08))!.length / RATE).toBeCloseTo(1.3, 1);
+  });
+
+  it("bara brus är inget tal", async () => {
+    for (const noise of [0.002, 0.004, 0.008]) await expect(encode(inNoise(noise, 0))).rejects.toThrow("Inget hördes");
+  });
+
+  it("svaga ljud i början av en mening är kvar", () => {
+    const quiet = tone(1, 0.4, 0, 0.02);
+    const loud = tone(0, 1, 1, 0.3);
+    expect(trimSpeech(Float32Array.from([...quiet, ...loud]))!.length / RATE).toBeGreaterThan(1.5);
+  });
+
   it("svagt och starkt tal blir lika starkt, utan att slå i taket", () => {
     const peak = (level: number) => toPcm(tone(0, 0.5, 0, level)).reduce((m, s) => Math.max(m, Math.abs(s)), 0);
     expect(peak(0.2)).toBeCloseTo(peak(1), -2);

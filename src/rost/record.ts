@@ -37,7 +37,7 @@ const session = (type: "play-and-record" | "playback") => {
 let free: Promise<void> = Promise.resolve();
 
 function micError(e: unknown): Error {
-  const name = e instanceof DOMException ? e.name : "";
+  const name = (e as Error | undefined)?.name;
   if (name === "NotAllowedError" || name === "SecurityError")
     return new Error("Mikrofonen är inte tillåten. Tillåt den för webbplatsen i webbläsarens inställningar och försök igen.");
   if (name === "NotFoundError") return new Error("Ingen mikrofon hittades.");
