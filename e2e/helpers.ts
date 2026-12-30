@@ -66,17 +66,23 @@ export async function checkCalmToolbar(page: Page) {
  */
 export async function checkOneRow(page: Page) {
   const bar = page.locator("header.toolbar");
+  const functions = ["Ångra", "Gör om", "Linjal", "Fråga handledaren", "Dämpa tips", "Zoom", "Spela upp", "Hjälp"];
   for (const width of [1100, 1024, 1000, 901, 820, 768, 744, 507, 375]) {
     await page.setViewportSize({ width, height: 800 });
     expect((await bar.boundingBox())!.height, `${width}`).toBeLessThanOrEqual(56);
-    const hidden = await bar.evaluate((el) => el.scrollWidth - el.clientWidth);
-    if (width >= 744) expect(hidden, `${width}`).toBe(0);
+    // Ingenting ligger utanför skärmen: det som inte får plats är flyttat till Mer. Raden mäts om strax efter.
+    await expect.poll(() => bar.evaluate((el) => el.scrollWidth - el.clientWidth), { message: `${width}` }).toBe(0);
     const more = (await bar.getByRole("button", { name: "Mer", exact: true }).boundingBox())!;
     expect(more.x + more.width, `${width}`).toBeLessThanOrEqual(width);
-    // Frågetecknet ligger kvar bredvid Mer, utan att överlappa.
-    const help = (await bar.getByRole("button", { name: "Hjälp", exact: true }).boundingBox())!;
-    expect(help.x, `${width}`).toBeGreaterThanOrEqual(0);
-    expect(help.x + help.width, `${width}`).toBeLessThanOrEqual(more.x + 0.5);
+    const inBar = (await toolbarNames(page)).map((n) => n.split(":")[0]);
+    await bar.getByRole("button", { name: "Mer", exact: true }).click();
+    const menu = page.getByRole("menu", { name: "Mer" });
+    const inMore = await menu.locator(".menu-overflow button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")!));
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    for (const name of functions) expect([...inBar, ...inMore].filter((n) => n === name), `${name} ${width}`).toHaveLength(1);
+    if (width >= 744) expect(inMore, `${width}`).toEqual([]);
+    else expect(inMore.length, `${width}`).toBeGreaterThan(0);
   }
 }
 

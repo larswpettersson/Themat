@@ -192,8 +192,33 @@ button.icon {
     font-size: 13px;
   }
 }
-/* Telefon och delad skärm: raden scrollar, men Mer ligger kvar längst till höger. */
+.toolbar .slot {
+  display: contents;
+}
+/* Som .toolbar > *: knapparna trycks aldrig ihop, de flyttar till Mer. */
+.toolbar .slot > * {
+  flex: none;
+}
+.toolbar .slot[hidden] {
+  display: none;
+}
+/* Knapparna som inte får plats i raden ligger överst under Mer. */
+.menu-overflow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  max-width: 240px;
+}
+.menu-overflow small {
+  white-space: nowrap;
+  font-size: 11px;
+}
+/* Telefon: får verktygen ändå inte plats scrollar raden, och Mer ligger kvar längst till höger. */
 @media (max-width: 760px) {
+  .toolbar select {
+    min-width: 64px;
+  }
   .toolbar .popover-root.end {
     position: sticky;
     right: 0;
@@ -201,13 +226,6 @@ button.icon {
     border-radius: 8px;
     background: #fafaf9;
     box-shadow: 0 0 0 3px #fafaf9, 6px 0 0 3px #fafaf9;
-  }
-  /* Och frågetecknet bredvid, så att Hjälp går att hitta. */
-  .toolbar button[aria-label="Hjälp"] {
-    position: sticky;
-    right: var(--more-width, 38px);
-    z-index: 1;
-    box-shadow: 0 0 0 3px #fafaf9;
   }
 }
 .color-dot {

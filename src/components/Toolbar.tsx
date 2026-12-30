@@ -1,7 +1,7 @@
 import { Camera, Check, Image, Minimize } from "lucide-react";
 import { toggleRulerOnActivePage } from "./rulerToggle";
 import { ARTEFACT, confirmDialog, GOOGLE, promptDialog, SaveStatus } from "../platform";
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { readAsDataUrl } from "../images";
 import { toggleFullscreen, useIsFullscreen } from "../fullscreen";
 import { rotateScreen } from "../rotate";
@@ -225,6 +225,21 @@ function SizeButton() {
 
 const Sep = (): ReactNode => <span className="sep" aria-hidden />;
 
+/**
+ * Får allt inte plats i raden flyttar de här knapparna till en egen del överst
+ * under Mer, i den här ordningen. Verktygen (penna, färg, sudd, lasso …) ligger
+ * alltid kvar. En ny knapp i raden som får flytta läggs till här.
+ */
+const OVERFLOW = ["dim", "zoom", "insert", "ruler", "play", "help", "ask", "redo", "undo"] as const;
+type Over = (typeof OVERFLOW)[number];
+
+/** Plats i raden för en knapp som kan flytta in under Mer. */
+const Slot = ({ name, children }: { name: Over; children: ReactNode }) => (
+  <span className="slot" data-over={name}>
+    {children}
+  </span>
+);
+
 export function Toolbar() {
   const s = useStore();
   const playing = usePlayer((p) => p.page !== null);
@@ -256,8 +271,32 @@ export function Toolbar() {
     void confirmDialog(msg).then((ok) => ok && void s.deleteNotebook());
   };
 
-  // Statusrutorna fäster precis under raden, hur hög den än är.
   const bar = useRef<HTMLElement>(null);
+  const [over, setOver] = useState<Over[]>([]);
+  // Flytta knappar till Mer tills raden får plats. Mäts om när raden ändrar storlek.
+  const thinking = s.tutor.kind === "thinking";
+  useLayoutEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const fit = () => {
+      el.querySelectorAll<HTMLElement>("[data-over]").forEach((slot) => (slot.hidden = false));
+      const out: Over[] = [];
+      for (const name of OVERFLOW) {
+        if (el.scrollWidth <= el.clientWidth) break;
+        const slot = el.querySelector<HTMLElement>(`[data-over="${name}"]`);
+        if (!slot) continue;
+        slot.hidden = true;
+        out.push(name);
+      }
+      setOver((old) => (old.join() === out.join() ? old : out));
+    };
+    fit();
+    const seen = new ResizeObserver(fit);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [thinking]);
+
+  // Statusrutorna fäster precis under raden, hur hög den än är.
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el) return;
@@ -267,6 +306,55 @@ export function Toolbar() {
     seen.observe(el);
     return () => seen.disconnect();
   }, []);
+
+  const togglePlayer = () => (playing ? s.closeExplain() : s.openExplain());
+
+  /** En knapp som flyttat in under Mer. Ångra och Gör om lämnar menyn öppen, så att man kan trycka flera gånger. */
+  const moved = (name: Over, close: () => void): ReactNode[] => {
+    const item = (label: string, icon: ReactNode, run: () => void, more: { active?: boolean; disabled?: boolean; stay?: boolean } = {}) => (
+      <button
+        key={label}
+        role="menuitem"
+        className={`icon${more.active ? " active" : ""}`}
+        aria-label={label}
+        data-tip={label}
+        disabled={more.disabled}
+        onClick={() => {
+          if (!more.stay) close();
+          run();
+        }}
+      >
+        {icon}
+      </button>
+    );
+    const icon = (Icon: IconType) => <Icon size={20} strokeWidth={1.8} aria-hidden />;
+    const tool = (t: ToolHelp, run: () => void, more?: Parameters<typeof item>[3]) => item(t.label, icon(t.icon), run, more);
+    switch (name) {
+      case "undo":
+        return [tool(TOOLS.undo, s.undo, { disabled: s.history.length === 0, stay: true })];
+      case "redo":
+        return [tool(TOOLS.redo, s.redo, { disabled: s.future.length === 0, stay: true })];
+      case "ruler":
+        return [tool(TOOLS.ruler, toggleRulerOnActivePage, { active: !!s.ruler })];
+      case "insert":
+        return ARTEFACT
+          ? [tool(TOOLS.insert, pickImage)]
+          : [
+              item("Ta foto", icon(Camera), () => ("mediaDevices" in navigator ? s.setCameraOpen(true) : pickImage())),
+              item("Välj bild", icon(Image), pickImage),
+            ];
+      case "ask":
+        return [tool(TOOLS.ask, () => void s.askTutor(), { disabled: thinking })];
+      case "dim":
+        return [tool(TOOLS.dim, s.toggleDimAll, { active: s.hintsDimmed })];
+      case "zoom":
+        return [item(TOOLS.zoom.label, <small>{Math.round(s.zoom * 100)} %</small>, () => zoomAt(1), { active: s.zoom > 1 })];
+      case "play":
+        return [tool(TOOLS.play, togglePlayer, { active: playing, disabled: !nb })];
+      case "help":
+        return [tool(TOOLS.help, () => s.setHelpOpen(true))];
+    }
+  };
 
   return (
     <header ref={bar} className="toolbar no-print">
@@ -292,10 +380,17 @@ export function Toolbar() {
       <ToolButton tool="eraser" t={TOOLS.eraser} />
       <ToolButton tool="lassoSelect" t={TOOLS.lassoSelect} />
       <Sep />
-      <IconButton t={TOOLS.undo} onClick={s.undo} disabled={s.history.length === 0} />
-      <IconButton t={TOOLS.redo} onClick={s.redo} disabled={s.future.length === 0} />
+      <Slot name="undo">
+        <IconButton t={TOOLS.undo} onClick={s.undo} disabled={s.history.length === 0} />
+      </Slot>
+      <Slot name="redo">
+        <IconButton t={TOOLS.redo} onClick={s.redo} disabled={s.future.length === 0} />
+      </Slot>
       <Sep />
-      <IconButton t={TOOLS.ruler} active={!!s.ruler} onClick={toggleRulerOnActivePage} />
+      <Slot name="ruler">
+        <IconButton t={TOOLS.ruler} active={!!s.ruler} onClick={toggleRulerOnActivePage} />
+      </Slot>
+      <Slot name="insert">
       {ARTEFACT ? (
         <IconButton t={TOOLS.insert} onClick={pickImage} />
       ) : (
@@ -318,9 +413,11 @@ export function Toolbar() {
           )}
         </Popover>
       )}
+      </Slot>
       <input ref={fileInput} type="file" accept="image/*" hidden onChange={onFile} data-testid="file-input" />
       {!ARTEFACT && <CameraDialog onFallback={pickImage} />}
       <Sep />
+      <Slot name="ask">
       <button
         className="ask"
         aria-label={TOOLS.ask.label}
@@ -331,13 +428,17 @@ export function Toolbar() {
         <TOOLS.ask.icon size={18} strokeWidth={2} aria-hidden />
         <span className="ask-text">{s.tutor.kind === "thinking" ? "Tänker…" : "Fråga"}</span>
       </button>
-      <IconButton t={TOOLS.dim} active={s.hintsDimmed} onClick={s.toggleDimAll} />
+      </Slot>
+      <Slot name="dim">
+        <IconButton t={TOOLS.dim} active={s.hintsDimmed} onClick={s.toggleDimAll} />
+      </Slot>
       <span className="grow" />
       {ARTEFACT && (
         <span className="save-slot">
           <SaveStatus />
         </span>
       )}
+      <Slot name="zoom">
       <button
         className={`zoom${s.zoom > 1 ? " active" : ""}`}
         aria-label={TOOLS.zoom.label}
@@ -346,13 +447,13 @@ export function Toolbar() {
       >
         {Math.round(s.zoom * 100)} %
       </button>
-      <IconButton
-        t={TOOLS.play}
-        disabled={!nb}
-        active={playing}
-        onClick={() => (playing ? s.closeExplain() : s.openExplain())}
-      />
-      <IconButton t={TOOLS.help} onClick={() => s.setHelpOpen(true)} />
+      </Slot>
+      <Slot name="play">
+        <IconButton t={TOOLS.play} disabled={!nb} active={playing} onClick={togglePlayer} />
+      </Slot>
+      <Slot name="help">
+        <IconButton t={TOOLS.help} onClick={() => s.setHelpOpen(true)} />
+      </Slot>
       <Popover
         label={TOOLS.more.label}
         tip={TOOLS.more.tip}
@@ -364,6 +465,14 @@ export function Toolbar() {
       >
         {(close) => (
           <>
+            {over.length > 0 && (
+              <>
+                <div className="menu-overflow" role="group" aria-label="Får inte plats i raden">
+                  {[...over].reverse().flatMap((name) => moved(name, close))}
+                </div>
+                <hr />
+              </>
+            )}
             <MenuItem t={MORE.newNotebook} close={close} onClick={s.createNotebook} />
             <MenuItem
               t={MORE.rename}

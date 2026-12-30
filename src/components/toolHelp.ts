@@ -187,11 +187,11 @@ export const MORE = {
 } satisfies Record<string, ToolHelp>;
 
 export const GESTURES: { what: string; how: string }[] = [
-  { what: "Scrolla", how: "Med fingret, när du har skrivit med pennan." },
+  { what: "Scrolla", how: "Med fingret, när du har skrivit med pennan. Utan penna: välj Bläddra under Mer." },
   { what: "Ändra storlek", how: "Tryck på bilden eller figuren med lassot och dra i ett handtag." },
   { what: "Flytta ett tips", how: "Dra pratbubblan med fingret. Krysset tar bort den." },
   { what: "Zooma med mus", how: "Ctrl + hjul." },
-  { what: "Fler knappar på telefonen", how: "Dra verktygsraden i sidled." },
+  { what: "Smal skärm", how: "Knappar som inte får plats i raden ligger överst under Mer (⋯)." },
 ];
 
 /** Raden under det man ringat in med lassot. */
