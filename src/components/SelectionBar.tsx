@@ -274,10 +274,8 @@ function Bar() {
         <BarButton
           t={SELECTION.delete}
           disabled={selection.ids.length === 0}
-          onClick={() => {
-            s().deleteSelection();
-            s().doneWithLasso();
-          }}
+          // Lassot är kvar, så att man kan radera flera saker i rad.
+          onClick={() => s().deleteSelection()}
         />
       </div>
       {asking && (

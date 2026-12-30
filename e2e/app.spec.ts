@@ -1035,6 +1035,17 @@ async function copyMenu(page: Page, name: "Klipp ut" | "Kopiera" | "Duplicera") 
   await page.getByRole("menuitem", { name }).click();
 }
 
+test("K-LASSO-15: lassot är kvar efter Radera, så att man kan radera flera saker i rad", async ({ page }) => {
+  const { at, strokes, bar } = await graph(page);
+  const lasso = page.getByRole("button", { name: "Lasso", exact: true });
+  for (const [x, y, left] of [[120, 300, 3], [250, 180, 2]]) {
+    await page.mouse.click(...at(x, y));
+    await bar.getByRole("button", { name: "Radera" }).click();
+    await expect(strokes).toHaveCount(left);
+    await expect(lasso).toHaveAttribute("aria-pressed", "true");
+  }
+});
+
 test("K-CLIP-01: klipp ut och tryck på en tom plats för att klistra in där", async ({ page }) => {
   const { at, strokes, picked } = await graph(page);
   await page.mouse.click(...at(120, 300));
