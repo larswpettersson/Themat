@@ -15,9 +15,10 @@ function Look({ t }: { t: ToolHelp }) {
   const color = useStore((s) => s.penColor);
   const size = useStore((s) => s.penSize);
   const title = useStore((s) => s.notebook?.title);
+  const zoom = useStore((s) => Math.round(s.zoom * 100));
   if (t === TOOLS.color) return <span className="color-dot" style={{ background: color }} />;
   if (t === TOOLS.size) return <SizeLine size={size} color={color} />;
-  if (t === TOOLS.zoom) return <small>100 %</small>;
+  if (t === TOOLS.zoom) return <small>{zoom} %</small>;
   if (t === TOOLS.block)
     return (
       <>
@@ -76,7 +77,12 @@ function Help() {
     box.current!.querySelector<HTMLElement>("[data-close]")?.focus();
     return () => {
       window.removeEventListener("keydown", onKey);
-      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+      // Öppnades Hjälp under Mer, eller har knappen flyttat dit, går fokus till Mer.
+      const back =
+        opener instanceof HTMLElement && opener.getClientRects().length
+          ? opener
+          : document.querySelector<HTMLElement>(".toolbar .popover-root.end > button");
+      back?.focus({ preventScroll: true });
     };
   }, [close, opener]);
   /** Filmen som visades sist, så att Alla ger tillbaka fokus till dess knapp. */

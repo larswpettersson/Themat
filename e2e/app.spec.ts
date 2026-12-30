@@ -2343,6 +2343,18 @@ test("K-HELP-04: fokus följer med i Hjälp, Tab stannar i rutan och mikrofonen 
   await expect(opener).toBeFocused();
 });
 
+test("K-HELP-04: fokus går till Mer när Hjälp öppnades därifrån, och zoomen visas som i raden", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  const more = page.locator(".toolbar .popover-root.end > button");
+  await more.click();
+  await page.getByRole("menuitem", { name: "Hjälp", exact: true }).click();
+  const help = page.getByRole("dialog", { name: "Hjälp" });
+  await help.getByRole("button", { name: "Alla knappar" }).click();
+  await expect(help.locator(".help-icon", { hasText: "%" })).toHaveText("100 %");
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+});
+
 test("K-HELP-04: mikrofonen i Berätta stängs av när Hjälp öppnas", async ({ page }) => {
   await fakeVoice(page);
   await page.reload();
