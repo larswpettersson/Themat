@@ -1,17 +1,18 @@
 /*
  * En inspelad mening: klipp bort tystnaden, jämna ut volymen och gör om till MP3
- * i 32 kbit/s, samma format som ljudet från Google. Ingen DOM här.
+ * i 56 kbit/s, ungefär 0,5 MB per minut. I 32 kbit/s, som ljudet från Google, tar
+ * kodaren bort allt över 9 kHz, och då låter en riktig röst burkig. Ingen DOM här.
  */
 
-export const RATE = 24_000;
-const KBPS = 32;
-/** En ram i 24 kHz. Får lamejs större bitar än så i 32 kbit/s blir ljudet tyst, utan något fel. */
-const FRAME = 576;
+export const RATE = 32_000;
+export const KBPS = 56;
+/** En ram i 32 kHz. Får lamejs större bitar än en ram kan ljudet bli tyst, utan något fel. */
+const FRAME = 1152;
 const WINDOW = RATE / 50; // 20 ms
 /** Så mycket luft lämnas före och efter talet. */
 const PAD = RATE * 0.15;
-/** Svagare än så är inget tal, bara brus. */
-const FLOOR = 0.01;
+/** Svagare än så är inget tal, bara brus. Lågt, eftersom mikrofonen inte förstärker rösten själv. */
+const FLOOR = 0.003;
 
 /** Talet i inspelningen, utan tystnad i början och slutet. null = ingenting hördes. */
 export function trimSpeech(samples: Float32Array): Float32Array | null {
@@ -31,10 +32,10 @@ export function trimSpeech(samples: Float32Array): Float32Array | null {
   return samples.slice(Math.max(0, first * WINDOW - PAD), Math.min(samples.length, (last + 1) * WINDOW + PAD));
 }
 
-/** Lika starkt i alla meningar: den starkaste punkten hamnar strax under taket. Höjer högst 8 gånger. */
+/** Lika starkt i alla meningar: den starkaste punkten hamnar strax under taket. Höjer högst 24 gånger. */
 export function toPcm(samples: Float32Array): Int16Array {
   const peak = samples.reduce((m, s) => Math.max(m, Math.abs(s)), 0);
-  const gain = peak ? Math.min(8, 0.89 / peak) : 1;
+  const gain = peak ? Math.min(24, 0.89 / peak) : 1;
   return Int16Array.from(samples, (s) => Math.round(s * gain * 32767));
 }
 

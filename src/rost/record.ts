@@ -18,6 +18,8 @@ export const MAX_MS = 60_000;
 
 /** Den svagaste inspelning som godtas blir starkare än så här efter toPcm. */
 const SILENT = 0.02;
+/** Mikrofonens egen inspelning, innan den görs om till MP3. Hög, så att ljudet inte försämras två gånger. */
+const MIC_BITS = 128_000;
 /** Så länge får mikrofonen dröja innan den ger upp. */
 const START_MS = 5_000;
 
@@ -42,8 +44,25 @@ function micError(e: unknown): Error {
   return new Error("Mikrofonen gick inte att starta. Används den av en annan app?");
 }
 
-/** Anropas i ett tryck. onLost: inspelningen avbröts, till exempel av ett samtal eller ett byte av app. */
-export async function record(onLost: () => void): Promise<Recording> {
+/**
+ * Mikrofonen. calm: låt enheten dämpa bakgrundsljud. Då behandlas rösten som i ett
+ * samtal och låter metallisk, så det är av annars. Ekodämpningen är på i
+ * webbläsaren om man inte säger något.
+ */
+async function openMic(calm: boolean): Promise<MediaStream> {
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, noiseSuppression: calm, autoGainControl: calm, echoCancellation: calm },
+    });
+  } catch (e) {
+    // En del headset klarar inte valen.
+    if (e instanceof DOMException && e.name === "OverconstrainedError") return navigator.mediaDevices.getUserMedia({ audio: true });
+    throw e;
+  }
+}
+
+/** Anropas i ett tryck. calm: dämpa bakgrundsljud. onLost: inspelningen avbröts, till exempel av ett samtal eller ett byte av app. */
+export async function record(calm: boolean, onLost: () => void): Promise<Recording> {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") throw new Error("Den här webbläsaren kan inte spela in ljud.");
   let stream: MediaStream;
   // Bara en mikrofon åt gången.
@@ -57,7 +76,7 @@ export async function record(onLost: () => void): Promise<Recording> {
   };
   session("play-and-record");
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, noiseSuppression: true, autoGainControl: true } });
+    stream = await openMic(calm);
   } catch (e) {
     quiet();
     throw micError(e);
@@ -77,7 +96,7 @@ export async function record(onLost: () => void): Promise<Recording> {
   };
   const hidden = () => document.hidden && lost();
   try {
-    const recorder = new MediaRecorder(stream);
+    const recorder = new MediaRecorder(stream, { audioBitsPerSecond: MIC_BITS });
     const data: Blob[] = [];
     recorder.ondataavailable = (e) => void data.push(e.data);
     recorder.onerror = lost;
@@ -98,7 +117,7 @@ export async function record(onLost: () => void): Promise<Recording> {
         await stopped;
         close();
         const raw = await new Blob(data, { type: recorder.mimeType }).arrayBuffer();
-        // Avkodaren räknar själv om till samma takt som ljudet från Google.
+        // Avkodaren räknar själv om till rätt takt.
         const audio = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(raw).catch(() => {
           throw new Error("Inspelningen gick inte att läsa. Försök igen.");
         });
