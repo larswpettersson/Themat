@@ -13,14 +13,14 @@
 | 5. Färgtema och semantiska färger | Färgerna ligger som variabler, och kontrasten kontrolleras i ett test | Inte byggt |
 | 6. Egna pennfärger | Eleven väljer själv tre pennor och får en varning för färger som är för ljusa | Valt, inte byggt |
 | 7. Helt utan AI | Ingen som saknar AI möter knappar som bara ger ett fel | Grunden fungerar, AI-knapparna syns ändå |
-| 8. Dela block och handledning på distans | Inte bestämt, se frågorna | Fundering |
+| 8. Handledning på distans | Två personer kan prata vid samma block, och det blir ett explanogram | Undersöks, inget beslutat |
 
 ## 1. Samma röst i alla miljöer
 
 Ljudet skapas en gång, granskas av en vuxen och sparas med explanogrammet. Alla miljöer spelar samma ljudfil. Claudes röst finns på dator men inte i Claude-appen på iPad, och går inte att spara som fil.
 
-- MP3, mono, 32 kbit/s: 245 kB per minut.
-- En ljudfil per explanogram, bredvid blocket. Längre ljud än ungefär 2,7 minuter delas i två filer, på grund av gränsen för Drive-kopplingen.
+- MP3, mono. En AI-röst har 32 kbit/s, 245 kB per minut. En egen inspelning har 56 kbit/s, ungefär 0,4 MB per minut.
+- En ljudfil per explanogram, bredvid blocket. Längre ljud än ungefär 2,7 minuter (1,5 minuter för en egen inspelning) delas i flera filer, på grund av gränsen för Drive-kopplingen.
 - Ljudet hämtas vid Spela upp och sparas på enheten där det går.
 - Ändras en fras görs bara den frasens ljud om. Tills dess läser enhetens röst hela explanogrammet.
 - Fraserna sparas som text i explanogrammet, så att ljudet kan göras om med en annan röst.
@@ -116,9 +116,9 @@ Inte beslutat, och kanske överkurs. Den blir i så fall ett eget verktyg längr
 
 De tre pennorna, sudd, lasso, ångra och gör om ska alltid ligga i raden. Förslaget är att paletten hör till den fasta gruppen, direkt efter pennorna. Ordningen i övrigt ska vara så beständig som möjligt.
 
-Raden får en knapp mer. Den ryms på en rad på iPad ned till 768 punkters bredd. På 744 punkter saknas 4 punkter. På telefon behöver något mer flytta till Mer.
+Raden får en knapp mer. Den ryms på en rad på iPad ned till 768 punkters bredd. På 744 punkter saknas 4 punkter. Får knapparna inte plats flyttar de i dag till en del överst under Mer, med ångra och gör om sist (PR 23). På en smal telefon måste de också få flytta, eller så behöver raden göra plats på annat sätt.
 
-**Förslag:** blocknamnet i raden visar högst åtta bokstäver och tre punkter. Listan som öppnas visar hela namnet.
+**Förslag:** blocknamnet i raden visar högst åtta bokstäver och tre punkter. Listan som öppnas visar rubriken och datumet, grupperat efter ämne (PR 25).
 
 ### Koden
 
@@ -134,19 +134,56 @@ Kvar att lösa:
 - **Att dela ett explanogram** går genom att spara blocket som fil och öppna det. Enklare delning är inte byggd.
 - **Diktering** använder webbläsarens taligenkänning (Google eller Apple). Att skriva går alltid.
 
-## 8. Dela block och handledning på distans
+## 8. Handledning på distans
 
-Inte beslutat och inte byggt. Gäller främst webbtjänsten. Eleven är under 18, så vem som får se ett block är den viktigaste frågan.
+**Undersöks. Inget är beslutat eller byggt.** Gäller främst webbtjänsten.
 
-| Fråga | Förslag att utgå från |
-|---|---|
-| Vem får se ett block? | Bara eleven, tills eleven delar ett block med en namngiven vuxen som en vårdnadshavare eller skola har godkänt. Aldrig en öppen länk. |
-| Vad får mottagaren göra? | Läsa och svara med ett explanogram. Elevens skrift ändras inte. |
-| Hur avslutas en delning? | Eleven eller den vuxna tar bort den när som helst, och det syns vem som kan se blocket. |
-| Hur går handledning på distans till? | I efterhand: eleven delar, handledaren förklarar i ett explanogram, eleven spelar upp. Ingen videolänk eller samtidig redigering. |
-| Vad krävs först? | Inloggning och regler för samtidiga ändringar (del 2). |
+### Idén
 
-Det ska fungera helt utan AI ([princip 18](../DESIGNPRINCIPER.md)) och vara en knapp, **Dela**, snarare än flera val ([princip 8](../DESIGNPRINCIPER.md)). Redan i dag går det att spara ett block som fil och skicka den.
+1. Två personer pratar och ser samma block. Båda kan peka och rita.
+2. Det som sägs blir text, med vem som sade det och när.
+3. Texten paras ihop med det som ritades samtidigt. Strecken har redan tider.
+4. Appen föreslår steg, och de två putsar explanogrammet.
+
+### Krav att utgå från
+
+- Ingen video, ingen kamera och ingen skärmdelning.
+- Det ska fungera i en skola där Google Meet och liknande är spärrat.
+- Elevens ljud sparas aldrig ([princip 10](../DESIGNPRINCIPER.md)). Båda vet när samtalet blir text och har sagt ja.
+- Bara en namngiven vuxen som är godkänd får se blocket. Aldrig en öppen länk. Det syns vem som kan se det, och delningen går att avsluta när som helst.
+- Den vuxnas skrift märks och räknas aldrig som elevens. Elevens skrift ändras inte.
+- Det går att använda utan AI ([princip 18](../DESIGNPRINCIPER.md)): stegen kan skapas efter tid och pauser.
+- En knapp, **Dela**, snarare än flera val ([princip 8](../DESIGNPRINCIPER.md)).
+
+### Vägar att undersöka
+
+| Väg | För | Emot |
+|---|---|---|
+| Delat block, rösten bredvid (telefon eller samma rum) | Minst känsligt, och kräver ingen mötestjänst | Ingen automatisk text. Stegen skrivs eller berättas efteråt |
+| Delat block och röstsamtal i Themat, på egen server | Inget ljud till Google, och det är känt vem som talar. Färdiga delar finns, till exempel [LiveKit](https://docs.livekit.io/) för samtal och [KB-Whisper](https://huggingface.co/KBLab/kb-whisper-large) för svensk text | Mest att bygga och sköta. Skolans nät kan spärra även detta |
+| Google Meet med transkription | Färdigt. [Svenska finns](https://support.google.com/meet/answer/12849897?hl=en), med [talare och tider för varje replik](https://developers.google.com/workspace/meet/api/reference/rest/v2/conferenceRecords.transcripts.entries?hl=en) | Ofta spärrat i skolan. Google behandlar rösterna. Kräver ett betalt konto, och transkriptionen går inte att använda på iPhone eller iPad |
+| I efterhand: eleven delar, den vuxna svarar med ett explanogram | Enklast, och inget samtal behövs | Ingen dialog |
+
+Redan i dag går det att spara ett block som fil och skicka den.
+
+### Lutar åt, men inte beslutat
+
+- Ett **delat block** är bättre än skärmdelning: båda kan rita, och strecken behåller tid och person.
+- Blocket och samtalet hålls isär, så att samtalstjänsten går att byta ut.
+- Appen läser in en text med tider och talare, varifrån den än kommer.
+
+### Att ta reda på
+
+- Vad skolan tillåter: vilka adresser, mikrofon i webbläsaren och röstsamtal.
+- Om svensk text blir bra nog på egen server, med en elevs röst och matteord, och vad det kostar.
+- Tjänsternas villkor för elever under 18, och vad som gäller enligt GDPR. Inte kontrollerat än.
+- Hur "den där" blir begripligt. Troligen behöver appen minnas var man pekade.
+- Hur ett långt samtal blir ett kort explanogram.
+- Vem som godkänner den vuxna: en vårdnadshavare, skolan eller eleven själv.
+
+Ett delat block kräver dessutom inloggning och regler för samtidiga ändringar (del 2).
+
+**Möjligt första prov, utan att bygga något:** två vuxna provar Meet med kameran av och transkription på. Det visar om text med tider räcker för att göra steg. Provet är till för att lära, inte ett val av Meet.
 
 ## Inte bestämt
 

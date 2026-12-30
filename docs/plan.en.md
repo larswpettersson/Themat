@@ -13,14 +13,14 @@
 | 5. Colour theme and semantic colours | Colours are variables, and a test checks contrast | Not built |
 | 6. Your own pen colours | The student chooses three pens and is warned about colours that are too light | Chosen, not built |
 | 7. Entirely without AI | Nobody without AI meets buttons that only give an error | The basics work, the AI buttons still show |
-| 8. Sharing notebooks and tutoring at a distance | Not decided, see the questions | A thought |
+| 8. Tutoring at a distance | Two people can talk over the same notebook, and it becomes an explanogram | Being explored, nothing decided |
 
 ## 1. The same voice everywhere
 
 The audio is created once, reviewed by an adult and saved with the explanogram. Every environment plays the same file. Claude's voice exists on computers but not in the Claude app on iPad, and cannot be saved as a file.
 
-- MP3, mono, 32 kbit/s: 245 kB per minute.
-- One audio file per explanogram, next to the notebook. Audio longer than about 2.7 minutes is split in two, because of the limit of the Drive connector.
+- MP3, mono. An AI voice has 32 kbit/s, 245 kB per minute. Your own recording has 56 kbit/s, about 0.4 MB per minute.
+- One audio file per explanogram, next to the notebook. Audio longer than about 2.7 minutes (1.5 minutes for your own recording) is split into several files, because of the limit of the Drive connector.
 - The audio is fetched on Play and stored on the device where possible.
 - If a phrase changes, only that phrase's audio is redone. Until then the device voice reads the whole explanogram.
 - The phrases are saved as text in the explanogram, so the audio can be redone with another voice.
@@ -116,9 +116,9 @@ Not decided, and perhaps more than is needed. If built, it becomes a tool of its
 
 The three pens, eraser, lasso, undo and redo must always be in the toolbar. The proposal is that the palette belongs to the fixed group, right after the pens. Otherwise the order should be as stable as possible.
 
-The toolbar gets one more button. It fits on one row on an iPad down to a width of 768 points. At 744 points, 4 points are missing. On a phone something else has to move to More.
+The toolbar gets one more button. It fits on one row on an iPad down to a width of 768 points. At 744 points, 4 points are missing. Buttons that do not fit now move to a section at the top of More, with undo and redo last (PR 23). On a narrow phone they must also be allowed to move, or the toolbar has to make room in another way.
 
-**Proposal:** the notebook name in the toolbar shows at most eight letters and an ellipsis. The list that opens shows the full name.
+**Proposal:** the notebook name in the toolbar shows at most eight letters and an ellipsis. The list that opens shows the heading and the date, grouped by subject (PR 25).
 
 ### The code
 
@@ -134,19 +134,56 @@ Left to solve:
 - **Sharing an explanogram** works by saving the notebook as a file and opening it. Easier sharing is not built.
 - **Dictation** uses the browser's speech recognition (Google or Apple). Typing always works.
 
-## 8. Sharing notebooks and tutoring at a distance
+## 8. Tutoring at a distance
 
-Not decided and not built. Mainly concerns the web service. The student is under 18, so who may see a notebook is the most important question.
+**Being explored. Nothing is decided or built.** Mainly concerns the web service.
 
-| Question | Proposal to start from |
-|---|---|
-| Who may see a notebook? | Only the student, until the student shares one notebook with a named adult approved by a guardian or the school. Never an open link. |
-| What may the recipient do? | Read and answer with an explanogram. The student's writing is not changed. |
-| How does sharing end? | The student or the adult removes it at any time, and it shows who can see the notebook. |
-| How does tutoring at a distance work? | Afterwards: the student shares, the tutor explains in an explanogram, the student plays it. No video link or simultaneous editing. |
-| What is needed first? | Sign-in and rules for concurrent changes (part 2). |
+### The idea
 
-It must work entirely without AI ([principle 18](../DESIGN-PRINCIPLES.md)) and be one button, **Share**, rather than several choices ([principle 8](../DESIGN-PRINCIPLES.md)). Today you can already save a notebook as a file and send it.
+1. Two people talk and see the same notebook. Both can point and draw.
+2. What is said becomes text, with who said it and when.
+3. The text is paired with what was drawn at the same time. The strokes already have times.
+4. The app suggests steps, and the two polish the explanogram.
+
+### Requirements to start from
+
+- No video, no camera and no screen sharing.
+- It must work in a school where Google Meet and similar services are blocked.
+- The student's audio is never saved ([principle 10](../DESIGN-PRINCIPLES.md)). Both know when the conversation becomes text and have said yes.
+- Only a named adult who has been approved may see the notebook. Never an open link. It shows who can see it, and sharing can be ended at any time.
+- The adult's writing is marked and never counts as the student's. The student's writing is not changed.
+- It can be used without AI ([principle 18](../DESIGN-PRINCIPLES.md)): the steps can be made from time and pauses.
+- One button, **Dela** (Share), rather than several choices ([principle 8](../DESIGN-PRINCIPLES.md)).
+
+### Ways to explore
+
+| Way | For | Against |
+|---|---|---|
+| Shared notebook, the voice alongside (telephone or same room) | Least sensitive, and needs no meeting service | No automatic text. The steps are written or narrated afterwards |
+| Shared notebook and voice call in Themat, on our own server | No audio to Google, and it is known who is speaking. Ready parts exist, for example [LiveKit](https://docs.livekit.io/) for calls and [KB-Whisper](https://huggingface.co/KBLab/kb-whisper-large) for Swedish text | Most to build and run. The school's network may block this too |
+| Google Meet with transcription | Ready-made. [Swedish is available](https://support.google.com/meet/answer/12849897?hl=en), with [speaker and times for each utterance](https://developers.google.com/workspace/meet/api/reference/rest/v2/conferenceRecords.transcripts.entries?hl=en) | Often blocked in schools. Google processes the voices. Needs a paid account, and transcription cannot be used on iPhone or iPad |
+| Afterwards: the student shares, the adult answers with an explanogram | Simplest, and no call is needed | No dialogue |
+
+Today you can already save a notebook as a file and send it.
+
+### Leaning towards, but not decided
+
+- A **shared notebook** is better than screen sharing: both can draw, and the strokes keep time and person.
+- The notebook and the call are kept apart, so that the call service can be replaced.
+- The app reads a text with times and speakers, wherever it comes from.
+
+### To find out
+
+- What the school allows: which addresses, the microphone in the browser and voice calls.
+- Whether Swedish text is good enough on our own server, with a student's voice and maths words, and what it costs.
+- The services' terms for students under 18, and what applies under the GDPR. Not checked yet.
+- How "that one" becomes understandable. The app probably needs to remember where someone pointed.
+- How a long conversation becomes a short explanogram.
+- Who approves the adult: a guardian, the school or the student.
+
+A shared notebook also needs sign-in and rules for concurrent changes (part 2).
+
+**A possible first trial, without building anything:** two adults try Meet with the camera off and transcription on. It shows whether text with times is enough to make steps. The trial is for learning, not a choice of Meet.
 
 ## Not decided
 
