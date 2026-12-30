@@ -1182,7 +1182,6 @@ test("K-TOOLBAR-02: på telefonen går hela menyn Mer att nå, stående och ligg
     await expect(dialog).toBeVisible();
     await dialog.getByRole("link", { name: "Skapa röst" }).scrollIntoViewIfNeeded();
     await expect(dialog.getByRole("link", { name: "Skapa röst" })).toBeInViewport();
-    await page.screenshot({ path: `/tmp/o/inst-${size.width}.png` });
     await dialog.getByRole("button", { name: "Avbryt" }).click();
   }
 });
