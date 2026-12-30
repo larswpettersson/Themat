@@ -2266,6 +2266,109 @@ test("K-HELP-01: tips vid hovring (inte vid beröring) och Hjälp förklarar all
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 
   await checkHelpCoversAll(page);
+
+  // Knappar utan egen ikon i raden visas i Hjälp som de ser ut där.
+  await page.getByRole("button", { name: "Hjälp", exact: true }).click();
+  await page.getByRole("button", { name: "Alla knappar" }).click();
+  const row = (name: string) => page.locator(".help-list li").filter({ has: page.locator("strong", { hasText: new RegExp(`^${name}$`) }) }).locator(".help-icon");
+  await expect(row("Färg").locator(".color-dot")).toBeVisible();
+  await expect(row("Zoom")).toHaveText("100 %");
+  await expect(row("Välj block")).toHaveText("Mitt block");
+});
+
+test("K-HELP-02: Stäng syns alltid i Hjälp, och allt innehåll går att nå på iPad och telefon", async ({ page }) => {
+  await page.getByRole("button", { name: "Hjälp", exact: true }).click();
+  const help = page.getByRole("dialog", { name: "Hjälp" });
+  const inside = async (name: string | RegExp) => {
+    const b = await boxOf(help.getByRole("button", { name }));
+    const { width, height } = page.viewportSize()!;
+    expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, `${name} ${width}×${height}`).toBe(true);
+  };
+  for (const [width, height] of [[1180, 745], [820, 1106], [390, 664], [852, 330]]) {
+    await page.setViewportSize({ width, height });
+    await help.getByRole("button", { name: "Alla knappar" }).click();
+    await inside("Stäng");
+    const last = help.locator(".help-list li").last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await inside("Stäng");
+    await help.getByRole("button", { name: "Se hur man gör" }).click();
+    await help.getByRole("button", { name: /^Raka figurer/ }).click();
+    for (const name of ["Stäng", "Alla", "Pausa"]) await inside(new RegExp(`^${name}$`));
+    await help.getByRole("button", { name: "Alla", exact: true }).click();
+  }
+});
+
+test("K-HELP-02: Hjälp går att rulla även när fönstret görs smalt med rutan öppen", async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 1100 });
+  await page.getByRole("button", { name: "Hjälp", exact: true }).click();
+  const help = page.getByRole("dialog", { name: "Hjälp" });
+  await help.getByRole("button", { name: "Alla knappar" }).click();
+  await page.setViewportSize({ width: 375, height: 1100 });
+  await page.mouse.move(180, 600);
+  await page.mouse.wheel(0, 500);
+  await expect.poll(() => help.locator(".help-body").evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+});
+
+test("K-HELP-03: explanogrammet i Hjälp läses upp och visar att strecket blir rakt när pennan dröjer", async ({ page }) => {
+  await fakeSpeech(page, [{ lang: "sv-SE", localService: true }]);
+  await page.getByRole("button", { name: "Hjälp", exact: true }).click();
+  const help = page.getByRole("dialog", { name: "Hjälp" });
+  await help.getByRole("button", { name: /^Raka figurer/ }).click();
+  expect(await spoken(page)).toEqual(["Lyfter du pennan direkt blir böjen kvar som du ritade den."]);
+  await expect(help.getByTestId("help-say")).toContainText("Lyfter du pennan direkt");
+  await expect(help.getByTestId("help-hold")).toBeVisible({ timeout: 15_000 });
+  await expect(help.locator('[data-id="rak-rak"]')).toBeVisible();
+  await expect(help.locator('[data-id="kvar"]')).toBeVisible();
+  await help.getByRole("button", { name: "Pausa" }).click();
+  const said = await help.getByTestId("help-say").innerText();
+  await page.waitForTimeout(500);
+  await expect(help.getByTestId("help-say")).toHaveText(said);
+  await page.keyboard.press("Escape");
+  await expect(help).toHaveCount(0);
+});
+
+test("K-HELP-04: fokus följer med i Hjälp, Tab stannar i rutan och mikrofonen stängs av", async ({ page }) => {
+  const opener = page.getByRole("button", { name: "Hjälp", exact: true });
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const help = page.getByRole("dialog", { name: "Hjälp" });
+  await expect(help.getByRole("button", { name: "Stäng", exact: true })).toBeFocused();
+  const film = help.getByRole("button", { name: /^Raka figurer/ });
+  await film.focus();
+  await page.keyboard.press("Enter");
+  await expect(help.getByRole("button", { name: "Pausa" })).toBeFocused();
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press(i % 2 ? "Shift+Tab" : "Tab");
+    expect(await page.evaluate(() => !!document.activeElement?.closest(".modal.help"))).toBe(true);
+  }
+  await help.getByRole("button", { name: "Alla", exact: true }).click();
+  await expect(film).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+});
+
+test("K-HELP-04: fokus går till Mer när Hjälp öppnades därifrån, och zoomen visas som i raden", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  const more = page.locator(".toolbar .popover-root.end > button");
+  await more.click();
+  await page.getByRole("menuitem", { name: "Hjälp", exact: true }).click();
+  const help = page.getByRole("dialog", { name: "Hjälp" });
+  await help.getByRole("button", { name: "Alla knappar" }).click();
+  await expect(help.locator(".help-icon", { hasText: "%" })).toHaveText("100 %");
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+});
+
+test("K-HELP-04: mikrofonen i Berätta stängs av när Hjälp öppnas", async ({ page }) => {
+  await fakeVoice(page);
+  await page.reload();
+  await page.getByRole("button", { name: "Spela upp" }).click();
+  await page.getByRole("button", { name: "Berätta", exact: true }).click();
+  await page.getByRole("button", { name: "Tala in" }).click();
+  await expect(page.getByRole("button", { name: "Stäng av mikrofonen" })).toBeVisible();
+  await page.getByRole("button", { name: "Hjälp", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Tala in" })).toBeAttached();
 });
 
 test("K-AMNE-03: Nytt block frågar efter ämne och rubrik, som står överst på första sidan och i listan även efter omladdning", async ({ page }) => {
@@ -2306,6 +2409,13 @@ test("K-AMNE-03: Nytt block frågar efter ämne och rubrik, som står överst p�
   await page.reload();
   await expect(header.first()).toHaveText(/^Matte · Ekvationer/);
   await expect(blocks.locator('optgroup[label="Matte"] option')).toHaveText(/^Ekvationer · /);
+
+  // Hjälp ritar knappen med samma namn som i listan, inte filnamnet.
+  await page.getByRole("button", { name: "Hjälp", exact: true }).click();
+  const help = page.getByRole("dialog", { name: "Hjälp" });
+  await help.getByRole("button", { name: "Alla knappar" }).click();
+  await expect(help.locator(".help-icon").first()).toHaveText(/^Ekvationer · /);
+  await page.keyboard.press("Escape");
 
   // Senaste ämnet är förvalt, och Hoppa över ger ett block utan.
   await menuItem(page, "Nytt block");
