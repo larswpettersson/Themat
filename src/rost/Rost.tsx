@@ -241,6 +241,8 @@ function PageSound({ page, number, apiKey, saved, approve, micElsewhere, onMic }
   const [reading, setReading] = useState<{ text: string; since: number | null } | null>(null);
   const [seconds, setSeconds] = useState(0);
   const recording = useRef<{ text: string; mic: Recording | null } | null>(null);
+  /** Dämpa bakgrundsljud i nästa inspelning. */
+  const [calm, setCalm] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [playing, setPlaying] = useState<string | null>(null);
@@ -359,7 +361,7 @@ function PageSound({ page, number, apiKey, saved, approve, micElsewhere, onMic }
       setError(why);
     };
     try {
-      const mic = await record(() => end("Inspelningen avbröts. Läs in meningen igen."));
+      const mic = await record(calm, () => end("Inspelningen avbröts. Läs in meningen igen."));
       if (recording.current !== mine) return mic.cancel();
       mine.mic = mic;
       setSeconds(0);
@@ -433,6 +435,12 @@ function PageSound({ page, number, apiKey, saved, approve, micElsewhere, onMic }
         ))}
       </fieldset>
       {own && <p className="hint-text">Tryck på Spela in, läs meningen och tryck en gång till. Tystnaden före och efter klipps bort. Blir det fel spelar du in meningen igen. Ljudet görs om till MP3 med <Out href="https://lame.sourceforge.net">LAME</Out> genom lamejs (<Out href="licenser/lamejs.txt">LGPL-3.0</Out>).</p>}
+      {own && (
+        <label className="calm">
+          <input type="checkbox" checked={calm} disabled={!!busy || locked} onChange={(e) => setCalm(e.target.checked)} /> Dämpa bakgrundsljud
+          <span className="hint-text"> Bra i ett stökigt rum, men rösten låter mer som i ett telefonsamtal.</span>
+        </label>
+      )}
       <ol>
         {texts.map((t) => {
           const part = parts.get(t);
@@ -497,7 +505,7 @@ function PageSound({ page, number, apiKey, saved, approve, micElsewhere, onMic }
       </div>
       {ready && saved && saved.kind !== kind && <p className="hint-text">Ljudet med {saved.voice === VOICE ? VOICE : "din egen röst"} ersätts när du godkänner.</p>}
       {!own && !apiKey && !ready && <p className="hint-text">Lägg in nyckeln först.</p>}
-      {ready && size > DRIVE_MAX && <p className="hint-text">Ljudet är längre än ungefär två och en halv minuter. Då kan det vara för stort för Google Drive-kopplingen i Claude. Dela gärna upp explanogrammet på två sidor.</p>}
+      {ready && size > DRIVE_MAX && <p className="hint-text">Ljudet är längre än ungefär {own ? "en och en halv minut" : "två och en halv minuter"}. Då kan det vara för stort för Google Drive-kopplingen i Claude. Dela gärna upp explanogrammet på två sidor.</p>}
       {error && <p role="alert">{error}</p>}
     </section>
   );
