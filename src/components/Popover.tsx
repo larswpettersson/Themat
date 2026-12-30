@@ -86,6 +86,13 @@ export function Popover({
   }, [open]);
 
   const onMenuKey = (e: React.KeyboardEvent) => {
+    if (e.key === "Tab") {
+      // Menyn ligger sist i sidan, så Tab ska utgå från knappen: bakåt stannar på den, framåt går till nästa.
+      if (e.shiftKey) e.preventDefault();
+      root.current?.querySelector("button")?.focus();
+      setOpen(false);
+      return;
+    }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
     const items = [...(menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]") ?? [])];
@@ -95,7 +102,7 @@ export function Popover({
   };
 
   const list = open && (
-    <div ref={menu} className="popover" role="menu" aria-label={menuLabel} onKeyDown={onMenuKey}>
+    <div ref={menu} className="popover no-print" role="menu" aria-label={menuLabel} onKeyDown={onMenuKey}>
       {children(() => setOpen(false))}
     </div>
   );

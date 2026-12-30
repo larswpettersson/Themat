@@ -1187,6 +1187,39 @@ test("K-TOOLBAR-02: på telefonen går hela menyn Mer att nå, stående och ligg
   }
 });
 
+test("K-TOOLBAR-02: Tab ur menyn utgår från knappen, och menyn hamnar varken i utskriften eller ovanpå en ruta", async ({ page }) => {
+  const bar = page.locator("header.toolbar");
+  const button = bar.getByRole("button", { name: /^Färg/ });
+  const menu = page.getByRole("menu", { name: "Färg" });
+  await button.click();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Shift+Tab");
+  await expect(menu).toHaveCount(0);
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(menu).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: /^Tjocklek/ })).toBeFocused();
+
+  await button.click();
+  await page.emulateMedia({ media: "print" });
+  await expect(menu).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await page.keyboard.press("Escape");
+
+  // Med tangentbordet går det att nå raden bakom rutan: menyn ska ligga under den.
+  const more = bar.getByRole("button", { name: "Mer", exact: true });
+  await more.click();
+  await page.getByRole("menuitem", { name: "Inställningar" }).click();
+  await expect(page.getByRole("dialog", { name: "Inställningar" })).toBeVisible();
+  await more.focus();
+  await page.keyboard.press("Enter");
+  const m = await boxOf(page.getByRole("menu", { name: "Mer" }));
+  const onTop = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".modal-backdrop"), [m.x + m.width / 2, m.y + m.height / 2]);
+  expect(onTop).toBe(true);
+});
+
 test("K-HINT-04: äldre tips dämpas när nya kommer, och nästa fråga ser dem som AI:ns egna", async ({ page }) => {
   const bodies: string[] = [];
   let n = 0;

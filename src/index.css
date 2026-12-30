@@ -624,7 +624,8 @@ button.icon {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 20;
+  /* Över menyerna (30), som ligger direkt i sidan. */
+  z-index: 35;
   background: rgb(0 0 0 / 0.4);
   display: flex;
   align-items: center;
