@@ -81,7 +81,7 @@ export function blockLabel(nb: Pick<Notebook, "title" | "drive">): Label {
   return file && SUBJECTS.includes(file.subject) ? file : labelOf(nb.title, { subject: "" });
 }
 
-/** Raden överst på sidan. Tom när varken ämne eller rubrik är valt. */
+/** Raden överst på första sidan. Tom när varken ämne eller rubrik är valt. */
 export function headerOf(nb: Notebook): string {
   const { subject, name, date } = blockLabel(nb);
   if (!date || (!subject && !name)) return "";

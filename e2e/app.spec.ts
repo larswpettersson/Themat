@@ -2268,7 +2268,7 @@ test("K-HELP-01: tips vid hovring (inte vid beröring) och Hjälp förklarar all
   await checkHelpCoversAll(page);
 });
 
-test("K-AMNE-03: Nytt block frågar efter ämne och rubrik, som står överst på varje sida och i listan även efter omladdning", async ({ page }) => {
+test("K-AMNE-03: Nytt block frågar efter ämne och rubrik, som står överst på första sidan och i listan även efter omladdning", async ({ page }) => {
   await expect(page.getByTestId("page-header")).toHaveCount(0);
   await draw(page, [100, 100], [300, 140]);
   await menuItem(page, "Nytt block");
@@ -2294,8 +2294,10 @@ test("K-AMNE-03: Nytt block frågar efter ämne och rubrik, som står överst p�
   await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
   expect(await header.first().evaluate((h) => !!(h.compareDocumentPosition(h.closest("svg")!.querySelector('path[data-author="student"]')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
 
+  // Nya sidor får ingen rad.
   await page.getByRole("button", { name: "+ Ny sida" }).click();
-  await expect(header).toHaveCount(2);
+  await expect(page.getByTestId("page")).toHaveCount(2);
+  await expect(header).toHaveCount(1);
 
   const blocks = page.getByLabel("Välj block");
   await expect(blocks.locator('optgroup[label="Matte"] option')).toHaveText(/^Ekvationer · /);

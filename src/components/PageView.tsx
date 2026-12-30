@@ -547,7 +547,8 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const penColor = useStore((s) => s.penColor);
   const penSize = useStore((s) => s.penSize);
   const hintsDimmed = useStore((s) => s.hintsDimmed);
-  const header = useStore((s) => (s.notebook ? headerOf(s.notebook) : ""));
+  // Raden står bara överst på första sidan, som titeln på ett papper.
+  const header = useStore((s) => (index === 0 && s.notebook ? headerOf(s.notebook) : ""));
   const selectedId = useStore((s) => s.selectedId);
   const pendingLasso = useStore((s) => (s.lasso?.pageIndex === index ? s.lasso : null));
   /** Pekaren är över något som går att välja eller dra. */
