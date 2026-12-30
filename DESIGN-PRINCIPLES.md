@@ -19,7 +19,7 @@ Themat is a handwritten notebook for a student in lower secondary school, with a
 ## 3. A calm toolbar
 - On an ordinary Chromebook in landscape (**1366×768**) all icons fit on **one row**, even when something is unfolded.
 - The toolbar is **always one row**, on all screens. Two rows would cover the error messages, which attach just below it. The notebook name is at the far left, at most two buttons wide. The save status is under Mer, and a red dot on Mer shows that something is not saved. If the buttons do not fit (phone, split screen), those that are not tools move to their own section at the top of **Mer** (More), rather than letting the row scroll: what is outside the screen is not found.
-- **What matters most stays put.** The notebook, three pens, palette, eraser, lasso, undo and redo have fixed places. After a slash comes the rest. The places there change only when you choose something under Mer: it swaps with the button used longest ago. Merely changing tool moves nothing.
+- **What matters most stays put.** The notebook, three pens, palette, eraser, lasso, undo and redo have fixed places. After a straight divider comes the rest. The places there change only when you choose something under Mer: it swaps with the button used longest ago. Merely changing tool moves nothing.
 - **Order comes by itself.** The app asks for subject and heading when a notebook starts, sets the date and sorts. The question can always be skipped, and a subject is shown as text, never only as colour.
 - Choices open in small menus **over** the page. They never push anything in the row.
 - What is selected always shows on the button: the pen's colour and width as a stroke under the pen, the zoom as a percentage. Tools under Mer (More) mark the More button when selected.

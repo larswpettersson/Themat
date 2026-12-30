@@ -214,16 +214,17 @@ button.icon {
   height: 26px;
   margin: 0 4px;
   background: #a8a29e;
-  transform: rotate(20deg);
 }
 .toolbar .slash[hidden] {
   display: none;
 }
-.toolbar button.pen-button {
+.pen-mark {
+  display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 2px;
 }
-.pen-button i {
+.pen-mark i {
   display: block;
   width: 18px;
   border-radius: 3px;
@@ -1088,11 +1089,6 @@ label.radio .hint-text {
 }
 .pie-item:disabled {
   opacity: 0.35;
-}
-.pie-swatch {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
 }
 /* Kvittot på valet, vid skärmens kant. */
 .pie-done {

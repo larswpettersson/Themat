@@ -116,11 +116,11 @@ Not decided, and perhaps more than is needed. If built, it becomes a tool of its
 
 ### Room in the toolbar
 
-Built. The notebook, three pens, palette, eraser, lasso, undo and redo stay put. After a slash comes the rest as far as it fits, the pie menu button among them. Choosing something under Mer makes it swap places with the button used longest ago. On phones narrower than 400 points the buttons are 34 points and the palette gives way: the panel opens with a tap on the chosen pen. The notebook name is at most two buttons wide. The save status is under Mer, with a red dot on error.
+Built. The notebook, three pens, palette, eraser, lasso, undo and redo stay put. After a straight divider comes the rest as far as it fits, the pie menu button among them. Choosing something under Mer makes it swap places with the button used longest ago. On phones narrower than 400 points the buttons are 34 points and the palette gives way: the panel opens with a tap on the chosen pen. The notebook name is at most two buttons wide. The save status is under Mer, with a red dot on error.
 
 ### The code
 
-The colours are in `src/penColors.ts`, the order after the slash in `src/toolbarSlots.ts` and the panel in `src/components/PenPanel.tsx`. The choice is saved in the browser's `localStorage`. It needs trying in the artifact, since the choice there may only last until the page is reloaded.
+The colours are in `src/penColors.ts`, the order after the divider in `src/toolbarSlots.ts` and the panel in `src/components/PenPanel.tsx`. The choice is saved in the browser's `localStorage`. It needs trying in the artifact, since the choice there may only last until the page is reloaded.
 
 ## 7. Entirely without AI
 

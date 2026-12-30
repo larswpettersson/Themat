@@ -191,7 +191,7 @@ export const GESTURES: { what: string; how: string }[] = [
   { what: "Ändra storlek", how: "Tryck på bilden eller figuren med lassot och dra i ett handtag." },
   { what: "Flytta ett tips", how: "Dra pratbubblan med fingret. Krysset tar bort den." },
   { what: "Zooma med mus", how: "Ctrl + hjul." },
-  { what: "Smal skärm", how: "Efter snedstrecket ligger det du senast använt. Resten finns överst under Mer (⋯)." },
+  { what: "Smal skärm", how: "Efter avdelaren ligger det du senast använt. Resten finns överst under Mer (⋯)." },
 ];
 
 /** Raden under det man ringat in med lassot. */

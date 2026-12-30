@@ -116,11 +116,11 @@ Inte beslutat, och kanske överkurs. Den blir i så fall ett eget verktyg längr
 
 ### Plats i raden
 
-Byggt. Blocket, tre pennor, palett, sudd, lasso, ångra och gör om ligger still. Efter ett snedstreck kommer resten så långt det får plats, snabbmenyns knapp bland dem. Väljer man något under Mer byter det plats med den knapp som använts längst sedan. På telefoner smalare än 400 punkter är knapparna 34 punkter, och paletten viker: rutan öppnas med ett tryck på den valda pennan. Blocknamnet är högst två knappar brett. Sparstatusen ligger under Mer, med en röd prick vid fel.
+Byggt. Blocket, tre pennor, palett, sudd, lasso, ångra och gör om ligger still. Efter ett rakt streck kommer resten så långt det får plats, snabbmenyns knapp bland dem. Väljer man något under Mer byter det plats med den knapp som använts längst sedan. På telefoner smalare än 400 punkter är knapparna 34 punkter, och paletten viker: rutan öppnas med ett tryck på den valda pennan. Blocknamnet är högst två knappar brett. Sparstatusen ligger under Mer, med en röd prick vid fel.
 
 ### Koden
 
-Färgerna finns i `src/penColors.ts`, ordningen efter snedstrecket i `src/toolbarSlots.ts` och rutan i `src/components/PenPanel.tsx`. Valet sparas i webbläsarens `localStorage`. Det behöver provas i artefakten, eftersom valet där kanske bara gäller tills sidan laddas om.
+Färgerna finns i `src/penColors.ts`, ordningen efter avdelaren i `src/toolbarSlots.ts` och rutan i `src/components/PenPanel.tsx`. Valet sparas i webbläsarens `localStorage`. Det behöver provas i artefakten, eftersom valet där kanske bara gäller tills sidan laddas om.
 
 ## 7. Helt utan AI
 
