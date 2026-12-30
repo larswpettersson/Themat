@@ -1,5 +1,7 @@
 # Themat
 
+[In English](README.en.md).
+
 Ett handskrivet anteckningsblock där AI:n ställer frågor i marginalen i stället för att ge svaren.
 
 Eleven skriver för hand på rutade A4-sidor (7 mm, svagt blått). När hon trycker **Fråga** (den uppräckta handen) tittar Claude på sidan och ritar en kort ledtråd eller motfråga i turkos handstil i en pratbubbla bredvid hennes uträkning, ibland med en animerad ring eller pil. Högtalarknappen i bubblan läser upp tipset. Handledaren ger aldrig svaret.
@@ -328,6 +330,8 @@ ANTHROPIC_API_KEY=sk-ant-... npm run eval
 Skriptet kontrollerar att inget i `forbidden` står i tipset och kontrollerar antal och längd. Det skriver också ut vad Claude läste på sidan och vad den svarade, så att du kan bedöma tonen. Kör det när du ändrar systemprompten eller byter modell. Varje fall kostar några ören.
 
 ## Idéer framåt
+
+Det som är planerat står i [planen](docs/plan.md) ([in English](docs/plan.en.md)). Designprinciperna finns även [på engelska](DESIGN-PRINCIPLES.md).
 
 Se också *Att göra* i [DESIGNPRINCIPER.md](DESIGNPRINCIPER.md): kompakt filformat med tid för explanogram, text och LaTeX i blocket, fler val vid markeringen och export till InkML.
 
