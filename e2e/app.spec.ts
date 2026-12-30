@@ -2261,6 +2261,14 @@ test("K-HELP-01: tips vid hovring (inte vid beröring) och Hjälp förklarar all
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 
   await checkHelpCoversAll(page);
+
+  // Knappar utan egen ikon i raden visas i Hjälp som de ser ut där.
+  await page.getByRole("button", { name: "Hjälp", exact: true }).click();
+  await page.getByRole("button", { name: "Alla knappar" }).click();
+  const row = (name: string) => page.locator(".help-list li").filter({ has: page.locator("strong", { hasText: new RegExp(`^${name}$`) }) }).locator(".help-icon");
+  await expect(row("Färg").locator(".color-dot")).toBeVisible();
+  await expect(row("Zoom")).toHaveText("100 %");
+  await expect(row("Välj block")).toHaveText("Mitt block");
 });
 
 test("K-HELP-02: Stäng syns alltid i Hjälp, och allt innehåll går att nå på iPad och telefon", async ({ page }) => {

@@ -1,4 +1,4 @@
-import { Play } from "lucide-react";
+import { ChevronDown, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePlayer } from "../explain/player";
 import { useRecorder } from "../explain/recorder";
@@ -7,7 +7,26 @@ import type { Timeline } from "../explain/order";
 import { CLIPS, clipTimeline, type Clip } from "../help/clips";
 import { HelpClip } from "../help/HelpClip";
 import { useStore } from "../store";
+import { SizeLine } from "./icons";
 import { GESTURES, MORE, SELECTION, TOOLS, type ToolHelp } from "./toolHelp";
+
+/** Knappar som inte visar sin ikon i raden ritas här som de ser ut där, så att man känner igen dem. */
+function Look({ t }: { t: ToolHelp }) {
+  const color = useStore((s) => s.penColor);
+  const size = useStore((s) => s.penSize);
+  const title = useStore((s) => s.notebook?.title);
+  if (t === TOOLS.color) return <span className="color-dot" style={{ background: color }} />;
+  if (t === TOOLS.size) return <SizeLine size={size} color={color} />;
+  if (t === TOOLS.zoom) return <small>100 %</small>;
+  if (t === TOOLS.block)
+    return (
+      <>
+        <small>{title}</small>
+        <ChevronDown size={12} aria-hidden />
+      </>
+    );
+  return <t.icon size={20} strokeWidth={1.8} aria-hidden />;
+}
 
 function Rows({ items }: { items: ToolHelp[] }) {
   return (
@@ -16,8 +35,8 @@ function Rows({ items }: { items: ToolHelp[] }) {
         .filter((t) => t.when !== false)
         .map((t) => (
           <li key={t.label}>
-            <span className="help-icon">
-              <t.icon size={20} strokeWidth={1.8} aria-hidden />
+            <span className="help-icon" aria-hidden>
+              <Look t={t} />
             </span>
             <span>
               <strong>{t.label}</strong> {t.help}

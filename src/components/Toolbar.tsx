@@ -7,7 +7,7 @@ import { toggleFullscreen, useIsFullscreen } from "../fullscreen";
 import { rotateScreen } from "../rotate";
 import { CameraDialog } from "./CameraDialog";
 import { colorLabel, PEN_COLORS, PEN_SIZES, sizeLabel } from "../penColors";
-import { type IconType } from "./icons";
+import { SizeLine, type IconType } from "./icons";
 import { Popover } from "./Popover";
 import { MORE, TOOLS, type ToolHelp } from "./toolHelp";
 import { usePlayer } from "../explain/player";
@@ -157,13 +157,6 @@ function MenuItem({
     </button>
   );
 }
-
-/** Streck i pennans tjocklek, i pennans färg. Visas på knappen och i menyn. */
-const SizeLine = ({ size, color }: { size: number; color: string }) => (
-  <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden>
-    <path d="M4 15 C8 6, 14 18, 18 8" fill="none" stroke={color} strokeWidth={size * 1.6} strokeLinecap="round" />
-  </svg>
-);
 
 function ColorButton() {
   const penColor = useStore((s) => s.penColor);
