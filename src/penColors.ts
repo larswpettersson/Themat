@@ -72,5 +72,5 @@ export function darken(hex: string): string {
 /** Turkos är handledarens färg och går inte att välja, inte heller en färg nära den. */
 export function isTeal(hex: string): boolean {
   const [h, s, v] = toHsv(hex);
-  return h >= 160 && h <= 200 && s >= 35 && v >= 20;
+  return h >= 160 && h <= 185 && s >= 35 && v >= 20;
 }

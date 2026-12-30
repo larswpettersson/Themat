@@ -2234,6 +2234,13 @@ test("K-PEN-02: egen färg väljs fritt, en ljus ger en varning och turkos går 
   await expect(panel.getByRole("alert")).toContainText("ljus");
   await panel.getByRole("button", { name: "Gör mörkare" }).click();
   await expect(panel.getByRole("alert")).toHaveCount(0);
+  // Det man skriver under Värden står kvar, och fältet går att tömma.
+  await panel.getByText("Värden").click();
+  const h = panel.getByLabel("H", { exact: true });
+  await h.fill("");
+  await expect(h).toHaveValue("");
+  await h.pressSequentially("17");
+  await expect(h).toHaveValue("17");
   await panel.locator('input[type="color"]').fill("#0f766e");
   await expect(panel.getByRole("button", { name: "Använd", exact: true })).toBeDisabled();
   await panel.locator('input[type="color"]').fill("#facc15");

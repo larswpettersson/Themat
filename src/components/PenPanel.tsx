@@ -61,22 +61,37 @@ export function PenPanel({ index }: { index: number }) {
   );
 }
 
+/** Ett sifferfält som går att tömma och skriva i: det inskrivna står kvar tills man lämnar fältet. */
+function Value({ value, max, onChange }: { value: number; max: number; onChange: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      min={0}
+      max={max}
+      value={draft ?? value}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        if (e.target.value !== "") onChange(Math.min(max, Math.max(0, Number(e.target.value))));
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  );
+}
+
 /** Fri färg. Appen ändrar den aldrig själv: är den ljus får man välja. */
 function CustomColor({ color, onChange, onUse }: { color: string; onChange: (c: string) => void; onUse: (c: string) => void }) {
   const teal = isTeal(color);
   const light = !teal && tooLight(color);
-  const fields = (names: string[], values: Rgb, max: number[], make: (v: Rgb) => string) => (
+  // HSV sparas för sig: räknas det fram ur färgen varje gång rundas det inskrivna bort.
+  const [typed, setTyped] = useState<Rgb>(() => toHsv(color));
+  const hsv = fromHsv(typed) === color ? typed : toHsv(color);
+  const fields = (names: string[], values: Rgb, max: number[], set: (v: Rgb) => void) => (
     <div className="values">
       {names.map((n, i) => (
         <label key={n}>
           {n}
-          <input
-            type="number"
-            min={0}
-            max={max[i]}
-            value={values[i]}
-            onChange={(e) => onChange(make(values.map((v, j) => (j === i ? Number(e.target.value) : v)) as Rgb))}
-          />
+          <Value value={values[i]} max={max[i]} onChange={(x) => set(values.map((v, j) => (j === i ? x : v)) as Rgb)} />
         </label>
       ))}
     </div>
@@ -88,8 +103,11 @@ function CustomColor({ color, onChange, onUse }: { color: string; onChange: (c: 
       </label>
       <details>
         <summary>Värden</summary>
-        {fields(["R", "G", "B"], toRgb(color), [255, 255, 255], toHex)}
-        {fields(["H", "S", "V"], toHsv(color), [360, 100, 100], fromHsv)}
+        {fields(["R", "G", "B"], toRgb(color), [255, 255, 255], (v) => onChange(toHex(v)))}
+        {fields(["H", "S", "V"], hsv, [360, 100, 100], (v) => {
+          setTyped(v);
+          onChange(fromHsv(v));
+        })}
       </details>
       {teal && <p role="alert">Turkos är handledarens färg. Välj en annan.</p>}
       {light && <p role="alert">Färgen är ljus och kan bli svår att läsa.</p>}

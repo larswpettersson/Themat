@@ -1,4 +1,4 @@
-import { defaultPens, isHex, type Pens, type PenSetup } from "./penColors";
+import { defaultPens, isHex, isTeal, PEN_SIZES, type Pens, type PenSetup } from "./penColors";
 import { create } from "zustand";
 import { boundsOf, boxesOverlap, clusterBoxes, strokeHit, unionBox } from "./geometry";
 import { measureHintText } from "./measure";
@@ -211,9 +211,15 @@ function loadPens(): Pens {
     return {
       pens: d.pens.map((p, i) => {
         const q = saved.pens?.[i];
-        return q && isHex(q.color) && typeof q.size === "number" && q.size > 0 ? { color: q.color, size: q.size } : p;
+        return {
+          color: q && isHex(q.color) && !isTeal(q.color) ? q.color : p.color,
+          size: PEN_SIZES.some((s) => s.size === q?.size) ? q!.size : p.size,
+        };
       }),
-      custom: d.custom.map((_, i) => (isHex(saved.custom?.[i]) ? saved.custom![i] : null)),
+      custom: d.custom.map((_, i) => {
+        const c = saved.custom?.[i];
+        return isHex(c) && !isTeal(c) ? c : null;
+      }),
     };
   } catch {
     return d;

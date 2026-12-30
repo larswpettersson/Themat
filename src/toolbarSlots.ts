@@ -18,7 +18,7 @@ export function parseSlots(json: string | null): Slots {
     /* trasigt: börja om */
   }
   const order = [...new Set((Array.isArray(saved.order) ? saved.order : []).filter((n) => SLOT_NAMES.includes(n)))];
-  return { order: [...order, ...DEFAULT.filter((n) => !order.includes(n))], used: saved.used ?? {} };
+  return { order: [...order, ...DEFAULT.filter((n) => !order.includes(n))], used: Object.fromEntries(Object.entries(saved.used ?? {}).filter(([, t]) => Number.isFinite(t))) };
 }
 
 /** hidden: det som just nu inte får plats i raden. */

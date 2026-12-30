@@ -13,6 +13,7 @@ describe("K-PEN-02: pennornas färger", () => {
     expect(tooLight(darken("#facc15"))).toBe(false);
     expect(isTeal("#0f766e")).toBe(true);
     expect(isTeal("#2dd4bf")).toBe(true);
+    for (const c of ["#06b6d4", "#0ea5e9", "#0e7490"]) expect(isTeal(c), c).toBe(false);
   });
   it("HSV går fram och tillbaka", () => {
     for (const c of ["#000000", "#ffffff", "#ff0000", "#00ff00", "#0000ff"]) expect(fromHsv(toHsv(c))).toBe(c);
