@@ -106,7 +106,7 @@ export function speedChanged(speed: number): void {
 }
 
 /** Anropas direkt i klicket som startar uppspelningen vid tiden t. */
-export function speakInClick(tl: Timeline, t: number, explain?: Explain): void {
+export function speakInClick(tl: Timeline, t: number, explain?: Explain, speed = usePlayer.getState().speed): void {
   ahead = null;
   active?.cancel();
   stopSound();
@@ -115,7 +115,7 @@ export function speakInClick(tl: Timeline, t: number, explain?: Explain): void {
   if (!canRead()) return;
   usePlayer.setState({ voiceFailed: false });
   const cue = cueAt(tl, t);
-  if (cue && (t < cue.end || isUnread(t, cue.text))) ahead = { text: cue.text, reading: speak(cue.text, readingRate(usePlayer.getState().speed)) };
+  if (cue && (t < cue.end || isUnread(t, cue.text))) ahead = { text: cue.text, reading: speak(cue.text, readingRate(speed)) };
   else if (sound) unlockSound();
   else prepareVoice();
 }
