@@ -1138,6 +1138,68 @@ test("K-CLIP-04: Klistra in under Mer är nedtonad tills något är kopierat, oc
   await expect(page.getByRole("button", { name: "Penna 1" })).toHaveAttribute("aria-pressed", "true");
 });
 
+test("K-CLIP-05: har man scrollat bort från den tryckta platsen hamnar det inklistrade på sidan man ser", async ({ page }) => {
+  await draw(page, [100, 100], [300, 140]);
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "+ Ny sida" }).click();
+  const first = page.getByTestId("page").first();
+  const second = page.getByTestId("page").nth(1);
+  await first.evaluate((el) => el.scrollIntoView());
+  for (const [n, how] of [[1, "mer"], [2, "tangent"]] as const) {
+    await first.evaluate((el) => el.scrollIntoView());
+    await page.getByRole("button", { name: "Lasso", exact: true }).click();
+    const box = await boxOf(first);
+    await page.mouse.click(box.x + box.width / 2, box.y + 300);
+    await expect(page.getByTestId("paste-button")).toBeVisible();
+    await second.evaluate((el) => el.scrollIntoView());
+    await expect(second).toBeInViewport({ ratio: 0.5 });
+    await page.waitForTimeout(200);
+    if (how === "mer") await menuItem(page, "Klistra in");
+    else await page.keyboard.press("Control+v");
+    await expect(second.locator('path[data-author="student"]')).toHaveCount(n);
+    await expect(first.locator('path[data-author="student"]')).toHaveCount(1);
+    await page.keyboard.press("Escape");
+  }
+});
+
+test("K-CLIP-06: ett tryck på en tom plats visar Klistra in även direkt efter en inklistring från pennan", async ({ page }) => {
+  await draw(page, [100, 100], [300, 140]);
+  const strokes = page.locator('path[data-author="student"]');
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+v");
+  await expect(strokes).toHaveCount(2);
+  const box = await boxOf(page.getByTestId("page").first());
+  await page.mouse.click(box.x + box.width / 2, box.y + 500);
+  await expect(page.getByRole("button", { name: "Penna 1" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("paste-button").click();
+  await expect(strokes).toHaveCount(3);
+});
+
+test("K-CLIP-07: det kopierade märker enhetens urklipp även när sidan inte får skriva dit, och Ctrl+X rör inget bakom en dialog", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.evaluate(async () => {
+    await navigator.clipboard.writeText("något äldre");
+    navigator.clipboard.writeText = () => Promise.reject(new Error("nekad"));
+  });
+  await draw(page, [100, 100], [300, 140]);
+  const strokes = page.locator('path[data-author="student"]');
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+c");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Kopierat i Themat");
+
+  await menuItem(page, "Spara");
+  await expect(page.getByRole("dialog", { name: "Spara" })).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press("Control+x");
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Control+v");
+  await expect(strokes).toHaveCount(1);
+});
+
 test("K-LASSO-10: ett tryck mitt i en vald ring behåller markeringen, och bredvid släpper den", async ({ page }) => {
   const box = await boxOf(page.getByTestId("page").first());
   const at = (x: number, y: number): [number, number] => [box.x + (x * box.width) / 794, box.y + (y * box.width) / 794];

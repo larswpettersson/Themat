@@ -277,6 +277,9 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-CLIP-02 | Det kopierade går att klistra in på en annan sida och i ett annat block | e2e |
 | K-CLIP-03 | Ctrl+X och Ctrl+V lägger tillbaka på samma plats; nästa Ctrl+V lägger kopian bredvid | e2e |
 | K-CLIP-04 | Klistra in under Mer är nedtonad tills något är kopierat; knappen vid trycket försvinner med Esc eller ett annat verktyg; från pennan är pennan tillbaka när markeringen släpps | e2e |
+| K-CLIP-05 | Har man scrollat bort från den tryckta platsen hamnar det inklistrade på sidan man ser | e2e |
+| K-CLIP-06 | Ett tryck på en tom plats visar Klistra in även när pennan kommer tillbaka av samma tryck | e2e |
+| K-CLIP-07 | Enhetens urklipp märks även när sidan inte får skriva dit, och Ctrl+X, Ctrl+V och Delete rör inget bakom en dialog | e2e |
 | K-HINT-10 | Det handledaren säger stämmer får ett handskrivet R bredvid, på en plats inne på sidan utan skrift och uppgiftsbilder, som bubblan inte täcker | e2e + enhet |
 | K-FIG-01 | Hålls pennan still i slutet blir en linje, rektangel eller ellips rättad innan den lyfts. En hand som darrar eller sakta glider, och ett långsamt ritat streck, hindrar det inte. Ångra ger tillbaka det handritade. Vanlig skrift, små former och ett streck som ritas vidare rättas inte | e2e + enhet |
 | K-FIG-02 | En ensam vald figur har handtag: linjens ändar, rektangelns hörn, ellipsens hörn och sidor, och vridning. Skrift har inga. Ändringen går att ångra och är kvar efter omladdning | e2e + enhet |

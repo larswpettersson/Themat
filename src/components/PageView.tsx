@@ -413,7 +413,7 @@ function LiveStroke({
 }
 
 /** Knappen Klistra in, strax under platsen man tryckte på, eller över den nära sidans nederkant. */
-function PasteButton({ at: { x, y } }: { at: { x: number; y: number } }) {
+function PasteButton({ at: { pageIndex, x, y } }: { at: { pageIndex: number; x: number; y: number } }) {
   const t = MORE.paste;
   return (
     <>
@@ -424,7 +424,7 @@ function PasteButton({ at: { x, y } }: { at: { x: number; y: number } }) {
         data-testid="paste-button"
         style={{ left: `clamp(72px, ${(x / PAGE_W) * 100}%, 100% - 72px)`, top: `${(y / PAGE_H) * 100}%` }}
         onPointerDown={(e) => e.stopPropagation()}
-        onClick={() => useStore.getState().paste()}
+        onClick={() => useStore.getState().paste({ pageIndex, x, y })}
       >
         <t.icon size={20} strokeWidth={1.8} aria-hidden /> {t.label}
       </button>

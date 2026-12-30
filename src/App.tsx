@@ -20,6 +20,9 @@ import { HelpDialog } from "./components/HelpDialog";
 import { Tooltip } from "./components/Tooltip";
 import { ExplainPlayer } from "./components/ExplainPlayer";
 
+/** En dialog ligger framför sidan: då ska tangenterna inte ändra det som är bakom. */
+const dialogOpen = () => document.querySelector(".modal-backdrop") !== null;
+
 function NoticeBanner() {
   const notice = useStore((s) => s.notice);
   const setNotice = useStore((s) => s.setNotice);
@@ -130,7 +133,7 @@ export default function App() {
       const s = useStore.getState();
       if (!file) {
         // Ingen bild utifrån: då gäller det som kopierats i appen.
-        if ((e.target as Element).closest?.("input, textarea, select, [role=dialog]") || !s.clipboard) return;
+        if ((e.target as Element).closest?.("input, textarea, select, [role=dialog]") || dialogOpen() || !s.clipboard) return;
         e.preventDefault();
         if (!isShowing(usePlayer.getState())) s.paste();
         return;
@@ -160,12 +163,12 @@ export default function App() {
         e.preventDefault();
         s.selectAll();
       }
-      if ((e.ctrlKey || e.metaKey) && k === "d" && s.selection) {
+      if ((e.ctrlKey || e.metaKey) && k === "d" && s.selection && !dialogOpen()) {
         // Annars sparar webbläsaren ett bokmärke.
         e.preventDefault();
         if (!isShowing(usePlayer.getState())) s.duplicateSelection();
       }
-      if ((e.ctrlKey || e.metaKey) && (k === "c" || k === "x") && s.selection && !window.getSelection()?.toString()) {
+      if ((e.ctrlKey || e.metaKey) && (k === "c" || k === "x") && s.selection && !dialogOpen() && !window.getSelection()?.toString()) {
         e.preventDefault();
         if (!isShowing(usePlayer.getState())) (k === "c" ? s.copySelection : s.cutSelection)();
       }
@@ -173,7 +176,7 @@ export default function App() {
       if (e.key === "Escape" && s.carry) s.cancelCarry();
       else if (e.key === "Escape" && s.tool === "lassoSelect") s.doneWithLasso();
       else if (e.key === "Escape") s.clearSelection();
-      if ((e.key === "Delete" || e.key === "Backspace") && s.selection) {
+      if ((e.key === "Delete" || e.key === "Backspace") && s.selection && !dialogOpen()) {
         e.preventDefault();
         s.deleteSelection();
       }

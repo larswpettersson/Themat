@@ -116,8 +116,22 @@ export interface Carry {
 const CLIP_MARK = "Kopierat i Themat";
 
 function markSystemClipboard() {
-  // Utan lov att skriva gäller urklippet i appen ändå.
-  void navigator.clipboard?.writeText(CLIP_MARK).catch(() => {});
+  // Händelsen copy går att skriva i även där sidan inte får lov att skriva till urklippet, som i artefakten.
+  let marked = false;
+  const mark = (e: ClipboardEvent) => {
+    e.clipboardData?.setData("text/plain", CLIP_MARK);
+    e.preventDefault();
+    marked = true;
+  };
+  document.addEventListener("copy", mark);
+  try {
+    document.execCommand("copy");
+  } catch {
+    /* då prövas det andra sättet */
+  }
+  document.removeEventListener("copy", mark);
+  // Går inget av dem gäller urklippet i appen ändå.
+  if (!marked) void navigator.clipboard?.writeText(CLIP_MARK).catch(() => {});
 }
 
 type Copyable = StrokeEl | ImageEl;
@@ -364,8 +378,12 @@ interface State {
   copySelection(): void;
   /** Kopiera det valda och ta bort det. */
   cutSelection(): void;
-  /** Klistra in och välj det. Utan plats: där originalet låg om den syns, annars mitt i det som syns av sidan. */
-  paste(): void;
+  /**
+   * Klistra in och välj det. at: platsen för knappen man tryckte på. Annars den
+   * tryckta platsen om den syns, annars där originalet låg om det syns, annars
+   * mitt i det som syns av sidan.
+   */
+  paste(at?: State["pasteAt"]): void;
   /** Visa knappen Klistra in vid (x, y), om det finns något att klistra in. */
   offerPaste(pageIndex: number, x: number, y: number): void;
   /** Välj en plats på sidan, för att infoga text eller fråga där. */
@@ -987,9 +1005,17 @@ export const useStore = create<State>()((set, get) => ({
     set({ notebook: erasePage(notebook!, selection!.pageIndex, (e) => gone.has(e.id)), selection: null });
   },
 
-  paste() {
+  paste(at) {
     get().cancelCarry();
-    const { notebook, clipboard, pasteAt, activePage, tool } = get();
+    const { notebook, clipboard, activePage, tool } = get();
+    // Har man scrollat bort från den tryckta platsen gäller det man ser nu.
+    const tapped = get().pasteAt;
+    const seenAt = tapped && visiblePart(tapped.pageIndex);
+    const pasteAt =
+      at ??
+      (tapped && seenAt && tapped.x >= seenAt.x && tapped.x <= seenAt.x + seenAt.w && tapped.y >= seenAt.y && tapped.y <= seenAt.y + seenAt.h
+        ? tapped
+        : null);
     const pageIndex = pasteAt?.pageIndex ?? activePage;
     const page = notebook?.pages[pageIndex];
     if (!page || !clipboard) return;
@@ -1017,7 +1043,7 @@ export const useStore = create<State>()((set, get) => ({
   },
 
   offerPaste(pageIndex, x, y) {
-    if (get().clipboard && get().tool === "lassoSelect") set({ pasteAt: { pageIndex, x, y } });
+    if (get().clipboard) set({ pasteAt: { pageIndex, x, y } });
   },
 
   selectPoint(pageIndex, x, y) {
