@@ -1,7 +1,8 @@
 import { Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { folderSupported } from "../folder";
-import { hasAi, NEEDS_KEY, useStore } from "../store";
+import { hasAi, NEEDS_KEY } from "../settings";
+import { useStore } from "../store";
 import { EFFORT_OPTIONS, MODEL_LABEL } from "../tutor/prompt";
 import { ARTEFACT, CLOUD, GOOGLE } from "../platform";
 import { onVoiceChange, say, soundOff, voiceChoices, voiceStatus } from "../voice";
@@ -22,6 +23,21 @@ function SettingsForm() {
     useStore.getState();
   const [ai, setAi] = useState(hasAi(settings));
   const [apiKey, setApiKey] = useState(settings.apiKey);
+  const [forget, setForget] = useState(false);
+  /** Bara den här knappen tar bort nyckeln, aldrig ett tomt fält. */
+  const forgetKey = (
+    <button
+      type="button"
+      className="link-button"
+      onClick={() => {
+        setForget(true);
+        setApiKey("");
+        setAi(false);
+      }}
+    >
+      Ta bort nyckeln
+    </button>
+  );
   const [effort, setEffort] = useState(settings.effort);
   const [googleClientId, setGoogleClientId] = useState(settings.googleClientId);
   const [readAloud, setReadAloud] = useState(settings.readAloud);
@@ -45,7 +61,15 @@ function SettingsForm() {
       >
         <h2>Inställningar</h2>
         <label className="switch">
-          <input type="checkbox" role="switch" checked={ai} onChange={(e) => setAi(e.target.checked)} />
+          <input
+            type="checkbox"
+            role="switch"
+            checked={ai}
+            onChange={(e) => {
+              setAi(e.target.checked);
+              if (!e.target.checked && !apiKey.trim() && !forget) setApiKey(settings.apiKey);
+            }}
+          />
           <strong>Använd AI</strong>
         </label>
         {ai ? (
@@ -57,12 +81,15 @@ function SettingsForm() {
                   <input
                     type="password"
                     value={apiKey}
-                    onChange={(e) => setApiKey(e.target.value)}
+                    onChange={(e) => {
+                      e.target.setCustomValidity("");
+                      setApiKey(e.target.value);
+                    }}
+                    onInvalid={(e) => e.currentTarget.setCustomValidity("AI behöver en nyckel. Slå annars av Använd AI.")}
                     placeholder="sk-ant-…"
                     autoComplete="off"
                     required
                     pattern=".*\S.*"
-                    title="AI behöver en nyckel. Slå annars av Använd AI."
                     // Fältet visas tomt bara när AI just har slagits på.
                     autoFocus={!apiKey}
                   />
@@ -70,18 +97,7 @@ function SettingsForm() {
                 <p className="hint-text">
                   Nyckeln sparas bara i den här webbläsaren och skickas direkt till Anthropic. Sätt en månadsgräns för
                   kostnaden i Anthropic Console.{" "}
-                  {settings.apiKey && (
-                    <button
-                      type="button"
-                      className="link-button"
-                      onClick={() => {
-                        setApiKey("");
-                        setAi(false);
-                      }}
-                    >
-                      Ta bort nyckeln
-                    </button>
-                  )}
+                  {settings.apiKey && !forget && forgetKey}
                 </p>
               </>
             )}
@@ -114,7 +130,9 @@ function SettingsForm() {
         ) : (
           <p className="hint-text">
             Handledaren och AI-förslagen är dolda. Allt annat fungerar som vanligt.
-            {NEEDS_KEY && settings.apiKey && (apiKey.trim() ? " Nyckeln finns kvar till nästa gång." : " Nyckeln tas bort när du sparar.")}
+            {NEEDS_KEY &&
+              settings.apiKey &&
+              (apiKey.trim() ? <> Nyckeln finns kvar till nästa gång. {forgetKey}</> : " Nyckeln tas bort när du sparar.")}
           </p>
         )}
         <VoicePicker value={voice} onChange={setVoice} />

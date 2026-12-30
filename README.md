@@ -199,7 +199,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-PAGE-03 | En sida kan raderas och tas tillbaka med Ångra | e2e |
 | K-SAVE-05 | Spara som fil och Öppna fil ger tillbaka blocket | e2e |
 | K-FOLDER-01 | Mappsynk: en mapp per block, en fil per sida, namnbyte, block utifrån, radering åt båda hållen | e2e |
-| K-SET-03 | Använd AI: av utan nyckel, på när AI finns, och valet gäller efter omladdning. När den är av är nyckelfältet och alla AI-knappar dolda, också i Hjälp, och beskrivningar går att skriva ändå. Nyckeln finns kvar eller tas bort | e2e (alla versionerna) |
+| K-SET-03 | Använd AI: av utan nyckel, på när AI finns, och valet gäller efter omladdning. När den är av är nyckelfältet och alla AI-knappar dolda, också i Hjälp, och skrift och figurer går att beskriva ändå. Slås AI av mitt i något stängs rutor som behöver AI, och ett svar som är på väg kastas. Bara Ta bort nyckeln raderar nyckeln | e2e (alla versionerna) |
 | K-SET-02 | Valet Snabb/Mellan/Noggrann skickas som effort | e2e |
 | K-EDIT-02 | Gör om tar tillbaka det som ångrats | e2e |
 | K-PIE-01 | Snabbmenyn öppnas med högerklick/långt tryck, väljer med en gest eller ett tryck, Esc stänger | e2e |

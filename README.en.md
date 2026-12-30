@@ -201,7 +201,7 @@ Test types: e2e = end-to-end, enhet = unit, artefakt = artifact, eval = evaluati
 | K-PAGE-03 | A page can be deleted and brought back with Undo | e2e |
 | K-SAVE-05 | Spara som fil and Öppna fil give back the notebook | e2e |
 | K-FOLDER-01 | Folder sync: one folder per notebook, one file per page, renaming, notebooks from outside, deletion in both directions | e2e |
-| K-SET-03 | Använd AI (Use AI): off without a key, on when AI is available, and the choice remains after reloading. When it is off the key field and all AI buttons are hidden, also in Help, and descriptions can still be written. The key is kept or removed | e2e (all versions) |
+| K-SET-03 | Använd AI (Use AI): off without a key, on when AI is available, and the choice remains after reloading. When it is off the key field and all AI buttons are hidden, also in Help, and handwriting and shapes can still be described. If AI is turned off in the middle of something, panels that need AI close and an answer on its way is dropped. Only Ta bort nyckeln (Remove the key) deletes the key | e2e (all versions) |
 | K-SET-02 | The choice Snabb/Mellan/Noggrann is sent as effort | e2e |
 | K-EDIT-02 | Redo brings back what was undone | e2e |
 | K-PIE-01 | The pie menu opens with right click / long press, chooses with a gesture or a tap, Esc closes | e2e |

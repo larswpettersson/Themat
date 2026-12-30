@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { yymmdd } from "../src/google/fileName.ts";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { checkCalmToolbar, checkOneRow, checkHelpCoversAll, fakeSpeech, fakeVoice, hear, said, menuItem, spoken } from "./helpers.ts";
+import { checkCalmToolbar, checkOneRow, checkHelpCoversAll, checkNoAi, switchAi, fakeSpeech, fakeVoice, hear, said, menuItem, spoken } from "./helpers.ts";
 import { deviceVoice, kore, listen, played, soundBlock, soundBlockJson, spySound, storedKeys } from "./soundBlock.ts";
 
 /** Elementets ruta. Väntar tills sidan har ritats klart (annars null direkt efter laddning). */
@@ -1430,6 +1430,73 @@ test("K-SET-03: tips som redan finns går att dämpa när AI är av", async ({ p
   await dialog.getByRole("button", { name: "Spara", exact: true }).click();
   await expect(page.getByTestId("hint")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Dämpa tips" })).toBeVisible();
+});
+
+test("K-SET-03: verktygsraden är en rad på alla bredder även utan AI, och Hjälp stämmer", async ({ page }) => {
+  await switchAi(page, false);
+  await checkNoAi(page);
+  await checkOneRow(page, false);
+});
+
+test("K-SET-03: slås AI av medan handledaren tänker kommer inget svar, och det går att fråga igen", async ({ page }) => {
+  let answer = () => {};
+  let asked = 0;
+  await page.route("https://api.anthropic.com/**", async (route) => {
+    asked++;
+    if (asked === 1) await new Promise<void>((r) => (answer = r));
+    await route.fulfill({ json: mockReply([{ text: `Svar ${asked}`, target: { x: 10, y: 10, w: 50, h: 50 }, markup: "none" }]) });
+  });
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  await expect.poll(() => asked).toBe(1);
+  await switchAi(page, false);
+  await expect(page.getByText("Handledaren tittar på din sida…")).toHaveCount(0);
+  answer();
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId("hint")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await switchAi(page, true);
+  await page.getByRole("button", { name: "Fråga handledaren" }).click();
+  await expect(page.getByTestId("hint")).toHaveCount(1);
+});
+
+test("K-SET-03: rutan vid lassot döljs om det valda inte går att beskriva utan AI, och texten finns kvar", async ({ page }) => {
+  await lassoAround(page, [[60, 60], [360, 60], [360, 200], [60, 200], [60, 62]]);
+  const bar = page.getByTestId("selection-bar");
+  await bar.getByRole("button", { name: /^Skriv en fråga/ }).click();
+  await bar.getByRole("textbox").fill("Vad är det här?");
+  await switchAi(page, false);
+  await expect(bar).toBeVisible();
+  await expect(bar.getByRole("textbox")).toHaveCount(0);
+  await switchAi(page, true);
+  await expect(bar.getByRole("textbox")).toHaveValue("Vad är det här?");
+});
+
+test("K-SET-03: nyckeln raderas bara med Ta bort nyckeln, som finns även när AI är av", async ({ page }) => {
+  const dialog = page.getByRole("dialog", { name: "Inställningar" });
+  const ai = dialog.getByRole("switch", { name: "Använd AI" });
+  const key = dialog.getByLabel("Claude API-nyckel");
+  const save = dialog.getByRole("button", { name: "Spara", exact: true });
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("themat.settings")!).apiKey as string);
+
+  await menuItem(page, "Inställningar");
+  await dialog.getByRole("button", { name: "Ta bort nyckeln" }).click();
+  await dialog.getByRole("button", { name: "Avbryt" }).click();
+  expect(await stored()).toBe("sk-ant-test");
+
+  await menuItem(page, "Inställningar");
+  await key.fill("");
+  await save.click();
+  expect(await key.evaluate((e: HTMLInputElement) => e.validationMessage)).toContain("AI behöver en nyckel");
+  await ai.click();
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  expect(await stored()).toBe("sk-ant-test");
+
+  await menuItem(page, "Inställningar");
+  await dialog.getByRole("button", { name: "Ta bort nyckeln" }).click();
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  expect(await stored()).toBe("");
 });
 
 test("K-SET-02: valet Noggrann skickas som effort high, Snabb är standard", async ({ page }) => {

@@ -22,9 +22,9 @@ import type { NewSound } from "./explain/newSound";
 import { dropSounds } from "./explain/saved";
 import { preferVoice } from "./speech";
 import { hush, prepareVoice, say } from "./voice";
-import type { Effort } from "./tutor/prompt";
 import * as folder from "./folder";
 import { ARTEFACT, CLOUD } from "./platform";
+import { hasAi, loadSettings, SETTINGS_KEY, type Settings } from "./settings";
 import { UnreadableError } from "./lib/ports/storage";
 import { storage } from "./lib/storage";
 import { isInView } from "./zoom";
@@ -77,9 +77,6 @@ function savedAs(nb: Notebook, subject: string, name: string) {
   return { title, changed, notebook: changed ? { ...nb, title, drive } : nb };
 }
 
-const SETTINGS_KEY = "themat.settings";
-/** Artefakten använder Claude-kontot, och webbtjänsten serverns nyckel. */
-export const NEEDS_KEY = !ARTEFACT && !CLOUD;
 /** Det som ringats in med lassot. ids kan vara tom (inringning runt något som inte är elevens drag). */
 export interface Selection {
   pageIndex: number;
@@ -125,32 +122,8 @@ function makeSelection(pageIndex: number, all: string[], areas: Area[], owners: 
 /** Störst tillåtna zoom (400 %). */
 export const ZOOM_MAX = 4;
 
-export interface Settings {
-  /** Använd AI. Gäller bara när AI finns, se hasAi. */
-  ai: boolean;
-  apiKey: string;
-  /** Hur länge handledaren tänker: snabb (low), mellan (medium) eller noggrann (high). */
-  effort: Effort;
-  /** OAuth-klient-ID från Google Cloud, för att spara i Google Drive. Inte hemligt. */
-  googleClientId: string;
-  /** Läs upp nya handledartips direkt. Högtalarknappen i bubblan fungerar alltid. */
-  readAloud: boolean;
-  /** Rösten som läser upp, "" = automatiskt. */
-  voice: string;
-}
-
-/** Är AI på? I webbappen krävs också en nyckel, så utan nyckel är AI av från början. */
-export const hasAi = (s: Settings): boolean => s.ai && (!NEEDS_KEY || !!s.apiKey);
-
-function loadSettings(): Settings {
-  try {
-    const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
-    const effort: Effort = ["low", "medium", "high"].includes(s.effort) ? s.effort : "low";
-    return { ai: s.ai !== false, apiKey: s.apiKey ?? "", effort, googleClientId: s.googleClientId ?? "", readAloud: s.readAloud === true, voice: typeof s.voice === "string" ? s.voice : "" };
-  } catch {
-    return { ai: true, apiKey: "", effort: "low", googleClientId: "", readAloud: false, voice: "" };
-  }
-}
+/** Räknas upp när AI slås av, så att ett svar som är på väg kastas. */
+let aiRun = 0;
 
 const initialSettings = loadSettings();
 preferVoice(initialSettings.voice);
@@ -1078,9 +1051,15 @@ export const useStore = create<State>()((set, get) => ({
       /* artefakten kan sakna localStorage: inställningen gäller tills sidan laddas om */
     }
     preferVoice(settings.voice);
-    if (!hasAi(settings) && usePlayer.getState().placing) {
-      usePlayer.setState({ placing: false });
-      get().clearSelection();
+    if (hasAi(get().settings) && !hasAi(settings)) {
+      aiRun++;
+      // Infoga text finns inte längre: varken valet av plats eller rutan får stå kvar.
+      if (usePlayer.getState().placing || get().selection?.point) {
+        usePlayer.setState({ placing: false });
+        get().clearSelection();
+      }
+      if (get().tutor.kind === "thinking") set({ lasso: null, tutor: { kind: "idle" } });
+      set({ explainBusy: false });
     }
     set({ settings, settingsOpen: false });
   },
@@ -1130,23 +1109,27 @@ export const useStore = create<State>()((set, get) => ({
       set({ settingsOpen: true, notice: { kind: "error", message: "Slå på Använd AI i Inställningar först." } });
       return;
     }
+    const run = aiRun;
     set({ explainBusy: true });
     try {
       const { askExplainOrder, describeError } = await import("./tutor/client");
+      if (run !== aiRun) return;
       try {
         const steps = await askExplainOrder(page, { apiKey: settings.apiKey, comment, effort: settings.effort });
+        if (run !== aiRun) return;
         const old = get().notebook?.pages[pageIndex]?.explain;
         get().setExplain(pageIndex, { ...old, steps, by: comment ? "edited" : "ai", updatedAt: Date.now() });
         // Visa förslaget direkt, om spelaren fortfarande är öppen på sidan.
         if (usePlayer.getState().page === pageIndex) usePlayer.getState().play(0);
       } catch (e) {
+        if (run !== aiRun) return;
         console.error(e);
         set({ notice: { kind: "error", message: describeError(e) } });
       }
     } catch {
       set({ notice: { kind: "error", message: "Appen har uppdaterats. Ladda om sidan med Ctrl + Shift + R och försök igen." } });
     } finally {
-      set({ explainBusy: false });
+      if (run === aiRun) set({ explainBusy: false });
     }
   },
   clearTutorStatus: () => set({ tutor: { kind: "idle" } }),
@@ -1269,6 +1252,7 @@ export const useStore = create<State>()((set, get) => ({
     const pageIndex = Math.min(lasso?.pageIndex ?? activePage, notebook.pages.length - 1);
     const page = notebook.pages[pageIndex];
     const askedAt = Date.now();
+    const run = aiRun;
     set({ tutor: { kind: "thinking" }, lasso: lasso ?? null });
     // AI-delen (SDK + zod) laddas först när den behövs, så att appen startar snabbt.
     let tutorModule: typeof import("./tutor/client");
@@ -1278,6 +1262,7 @@ export const useStore = create<State>()((set, get) => ({
       set({ lasso: null, tutor: { kind: "error", message: "Appen har uppdaterats. Ladda om sidan med Ctrl + Shift + R och fråga igen." } });
       return;
     }
+    if (run !== aiRun) return;
     const { askTutor, describeError } = tutorModule;
     try {
       const { reply } = await askTutor(page, {
@@ -1287,6 +1272,7 @@ export const useStore = create<State>()((set, get) => ({
         question,
         effort: settings.effort,
       });
+      if (run !== aiRun) return;
       const round = notebook.round + 1;
       // Hämta färskt läge: eleven kan ha fortsatt skriva medan handledaren tänkte.
       const nb = get().notebook;
@@ -1308,6 +1294,7 @@ export const useStore = create<State>()((set, get) => ({
       });
       if (hints.length && get().settings.readAloud) void say(hints.map((hint) => hint.text).join(" "));
     } catch (e) {
+      if (run !== aiRun) return;
       console.error(e);
       set({ lasso: null, tutor: { kind: "error", message: describeError(e) } });
     }
@@ -1325,6 +1312,7 @@ export const useStore = create<State>()((set, get) => ({
     const from = pausedAt(asked.tl, asked.t).after;
     const passed = asked.tl.items.filter((it) => it.start < asked.t).map((it) => it.stroke.id);
     const pageId = notebook.pages[pageIndex]?.id;
+    const run = aiRun;
     set({ tutor: { kind: "thinking", doing: "write" }, lasso });
     let mod: typeof import("./tutor/client");
     try {
@@ -1333,12 +1321,14 @@ export const useStore = create<State>()((set, get) => ({
       set({ lasso: null, tutor: { kind: "error", message: "Appen har uppdaterats. Ladda om sidan med Ctrl + Shift + R och försök igen." } });
       return;
     }
+    if (run !== aiRun) return;
     try {
       const { text, letters, drawn } = await mod.askHandwriting(notebook.pages[pageIndex], {
         apiKey: settings.apiKey,
         lasso,
         instruction,
       });
+      if (run !== aiRun) return;
       // Hämta färskt läge: eleven kan ha fortsatt skriva under tiden.
       const nb = get().notebook;
       const i = nb?.pages.findIndex((p) => p.id === pageId) ?? -1;
@@ -1408,6 +1398,7 @@ export const useStore = create<State>()((set, get) => ({
       get().selectIds(i, ids, true);
       set((s) => ({ selection: s.selection && { ...s.selection, back } }));
     } catch (e) {
+      if (run !== aiRun) return;
       console.error(e);
       set({ lasso: null, tutor: { kind: "error", message: mod.describeError(e) } });
     }
@@ -1456,6 +1447,7 @@ export const useStore = create<State>()((set, get) => ({
     }
     const { pageIndex } = lasso;
     const page = notebook.pages[pageIndex];
+    const run = aiRun;
     set({ tutor: { kind: "thinking", doing: "describe" }, lasso });
     let mod: typeof import("./tutor/client");
     try {
@@ -1464,11 +1456,14 @@ export const useStore = create<State>()((set, get) => ({
       set({ lasso: null, tutor: { kind: "error", message: "Appen har uppdaterats. Ladda om sidan med Ctrl + Shift + R och försök igen." } });
       return null;
     }
+    if (run !== aiRun) return null;
     try {
       const phrases = await mod.askDescription(page, { apiKey: settings.apiKey, lasso, ...opts, effort: settings.effort });
+      if (run !== aiRun) return null;
       set({ lasso: null, tutor: { kind: "idle" } });
       return phrases;
     } catch (e) {
+      if (run !== aiRun) return null;
       console.error(e);
       set({ lasso: null, tutor: { kind: "error", message: mod.describeError(e) } });
       return null;

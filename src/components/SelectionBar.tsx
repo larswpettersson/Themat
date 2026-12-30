@@ -5,7 +5,8 @@ import { unionBox } from "../geometry";
 import { handleBounds } from "../shapes";
 import { isShowing, usePlayer } from "../explain/player";
 import { ARTEFACT } from "../platform";
-import { hasAi, useStore } from "../store";
+import { hasAi } from "../settings";
+import { useStore } from "../store";
 import { PAGE_H, PAGE_W } from "../types";
 import { viewRect, zoomToBox } from "../zoom";
 import { Popover } from "./Popover";
@@ -152,6 +153,9 @@ function Bar() {
   useEffect(() => {
     if (helpOpen) listening.current?.stop();
   }, [helpOpen]);
+  useEffect(() => {
+    if (!ai) listening.current?.stop();
+  }, [ai]);
 
   // Under uppspelningen visas sidan som den växer fram, utan markering.
   const showing = usePlayer(isShowing);
@@ -256,7 +260,8 @@ function Bar() {
           }}
         />
       </div>
-      {asking && (
+      {/* Slås AI av med rutan öppen finns inget att göra med texten om inget är skrivet för hand. */}
+      {asking && (ai || written) && (
         <form
           className="selbar-ask"
           onSubmit={(e) => {

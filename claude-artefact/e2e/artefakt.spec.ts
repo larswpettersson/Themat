@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { checkCalmToolbar, checkHelpCoversAll, checkOneRow, menuItem, moreItems } from "../../e2e/helpers.ts";
+import { checkCalmToolbar, checkHelpCoversAll, checkNoAi, checkOneRow, menuItem, moreItems, switchAi } from "../../e2e/helpers.ts";
 import { deviceVoice, listen, soundBlockJson, spySound } from "../../e2e/soundBlock";
 
 // Artefaktversionen med en låtsad window.claude: sample (handledaren), db och
@@ -709,10 +709,24 @@ test.describe("med Claude", () => {
     await dialog.getByRole("switch", { name: "Använd AI" }).click();
     await expect(dialog).not.toContainText("nyckel");
     await dialog.getByRole("button", { name: "Spara", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Fråga handledaren" })).toHaveCount(0);
+    await checkNoAi(page);
     await menuItem(page, "Redigera explanogram");
     await expect(page.getByRole("button", { name: "Berätta" })).toBeVisible();
     for (const name of ["Infoga text", "Föreslå ordning", "Nytt förslag"]) await expect(page.getByRole("button", { name })).toHaveCount(0);
+  });
+
+  test("K-SET-03: rutan Infoga text stängs om AI slås av", async ({ page }) => {
+    await draw(page, [100, 120], [120, 150]);
+    await menuItem(page, "Redigera explanogram");
+    await page.getByRole("button", { name: "Infoga text" }).click();
+    const box = (await page.getByTestId("page").first().boundingBox())!;
+    await page.mouse.click(box.x + 300, box.y + 250);
+    const dialog = page.getByRole("dialog", { name: "Infoga text" });
+    await dialog.getByRole("textbox").fill("x = 2");
+    await switchAi(page, false);
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId("selection-bar")).toHaveCount(0);
+    await expect(page.locator('path[data-author="student"]')).toHaveCount(1);
   });
 
   test("A-HAND-02: Infoga text fungerar på en tom sida", async ({ page }) => {
