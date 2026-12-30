@@ -29,7 +29,7 @@ import { whyNoSound } from "../explain/saved";
 import { unionBox } from "../geometry";
 import { boxOf } from "../selection";
 import { ARTEFACT } from "../platform";
-import { useStore } from "../store";
+import { hasAi, useStore } from "../store";
 import type { ExplainStep, Page, Phrase } from "../types";
 import { hasSoundSlot, needsSound, onVoiceChange, soundSlot } from "../voice";
 import { showBox } from "../zoom";
@@ -64,6 +64,7 @@ function Player({ index, page }: { index: number; page: Page }) {
   }, [waitsForSound]);
   const busy = useStore((s) => s.explainBusy);
   const suggest = useStore((s) => s.suggestExplain);
+  const ai = useStore((s) => hasAi(s.settings));
   const steps = useMemo(() => {
     return parts ?? resolve(page);
   }, [page, parts]);
@@ -237,12 +238,14 @@ function Player({ index, page }: { index: number; page: Page }) {
             >
               <ListOrdered size={20} aria-hidden />
             </button>
-            <button className="ask" disabled={busy || recording} onClick={() => void suggest(index)} aria-label="Föreslå ordning" data-tip="Handledaren föreslår en logisk ordning">
-              <Sparkles size={18} aria-hidden />
-              <span className="explain-text">{busy ? "Tänker…" : "Föreslå ordning"}</span>
-            </button>
+            {ai && (
+              <button className="ask" disabled={busy || recording} onClick={() => void suggest(index)} aria-label="Föreslå ordning" data-tip="Handledaren föreslår en logisk ordning">
+                <Sparkles size={18} aria-hidden />
+                <span className="explain-text">{busy ? "Tänker…" : "Föreslå ordning"}</span>
+              </button>
+            )}
             {/* Eleven skriver själv: text i handstil finns bara i artefakten. */}
-            {ARTEFACT && (
+            {ARTEFACT && ai && (
               <button
                 className={`explain-insert${placing ? " active" : ""}`}
                 aria-label="Infoga text"
@@ -330,6 +333,7 @@ function OrderPanel({
 }) {
   const s = useStore.getState();
   const suggest = useStore((st) => st.suggestExplain);
+  const ai = useStore((st) => hasAi(st.settings));
   const busy = useStore((st) => st.explainBusy);
   const selection = useStore((st) => (st.selection?.pageIndex === index ? st.selection : null));
   const selected = usePlayer((p) => p.selected);
@@ -521,26 +525,30 @@ function OrderPanel({
           Ta bort förslaget
         </button>
       )}
-      <label className="explain-comment">
-        Säg till handledaren hur ordningen ska ändras
-        <textarea
-          aria-label="Kommentar till förslaget"
-          rows={3}
-          value={comment}
-          placeholder="T.ex. visa figuren före ekvationen"
-          onChange={(e) => setComment(e.target.value)}
-          onKeyDown={(e) => e.stopPropagation()}
-        />
-      </label>
-      <button
-        className="primary"
-        disabled={busy || !comment.trim()}
-        onClick={() => {
-          void suggest(index, comment).then(() => setComment(""));
-        }}
-      >
-        {busy ? "Tänker…" : "Nytt förslag"}
-      </button>
+      {ai && (
+        <>
+          <label className="explain-comment">
+            Säg till handledaren hur ordningen ska ändras
+            <textarea
+              aria-label="Kommentar till förslaget"
+              rows={3}
+              value={comment}
+              placeholder="T.ex. visa figuren före ekvationen"
+              onChange={(e) => setComment(e.target.value)}
+              onKeyDown={(e) => e.stopPropagation()}
+            />
+          </label>
+          <button
+            className="primary"
+            disabled={busy || !comment.trim()}
+            onClick={() => {
+              void suggest(index, comment).then(() => setComment(""));
+            }}
+          >
+            {busy ? "Tänker…" : "Nytt förslag"}
+          </button>
+        </>
+      )}
     </aside>
   );
 }
@@ -602,6 +610,7 @@ function RecorderBox() {
   const { text, partial, listening, message, type, go, toggleMic, suggest, stop } = useRecorder();
   const { parts, part, playing } = usePlayer();
   const busy = useStore((s) => s.tutor.kind === "thinking");
+  const ai = useStore((s) => hasAi(s.settings));
   const box = useRef<HTMLDivElement>(null);
   // Smal skärm: rutan ligger under verktygsraden.
   useLayoutEffect(() => {
@@ -658,9 +667,11 @@ function RecorderBox() {
             <Mic size={18} aria-hidden />
           </button>
         )}
-        <button type="button" disabled={busy || empty || !!text.trim()} onClick={() => void suggest()} title="AI:n skriver ett förslag som du kan ändra">
-          <Sparkles size={16} aria-hidden /> {busy ? "Tänker…" : "Förslag"}
-        </button>
+        {ai && (
+          <button type="button" disabled={busy || empty || !!text.trim()} onClick={() => void suggest()} title="AI:n skriver ett förslag som du kan ändra">
+            <Sparkles size={16} aria-hidden /> {busy ? "Tänker…" : "Förslag"}
+          </button>
+        )}
         <button type="button" className="icon" aria-label="Rita om" title="Rita delen en gång till" disabled={playing || empty} onClick={() => usePlayer.getState().playPart(part)}>
           <RotateCcw size={18} aria-hidden />
         </button>

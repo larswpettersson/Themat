@@ -185,6 +185,7 @@ Det här är en checklista, inte juridisk rådgivning.
 - **Appen går att använda helt utan AI.** Skriva, rita, välja, spara och spela upp kräver varken API-nyckel eller AI.
 - **Explanogram går att skapa helt utan AI:** skriva, berätta med egen text, ordna stegen, spela upp och läsa in egen röst.
 - En person kan förklara i stället för handledaren: göra ett explanogram som eleven spelar upp efteråt.
+- **Använd AI** i Inställningar visar eller döljer alla AI-knappar och nyckelfältet. Den är på när AI finns, annars av, så att ingen möter knappar som bara ger ett fel.
 - AI är en stor bonus, men ingen funktion utan AI får förutsätta den.
 
 ## Att göra (beslutat, inte byggt)

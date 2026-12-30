@@ -8,12 +8,13 @@ import { rotateScreen } from "../rotate";
 import { CameraDialog } from "./CameraDialog";
 import { entryOf } from "../subjects";
 import { BlockOptions } from "./BlockOptions";
+import { canDim } from "./canDim";
 import { colorLabel, PEN_COLORS, PEN_SIZES, sizeLabel } from "../penColors";
 import { SizeLine, type IconType } from "./icons";
 import { Popover } from "./Popover";
 import { MORE, TOOLS, type ToolHelp } from "./toolHelp";
 import { usePlayer } from "../explain/player";
-import { useStore } from "../store";
+import { hasAi, useStore } from "../store";
 import { zoomAt } from "../zoom";
 import { penPosition } from "../penPosition";
 import type { Tool } from "../types";
@@ -277,6 +278,8 @@ export function Toolbar() {
   const [over, setOver] = useState<Over[]>([]);
   // Flytta knappar till Mer tills raden får plats. Mäts om när raden ändrar storlek.
   const thinking = s.tutor.kind === "thinking";
+  const ai = hasAi(s.settings);
+  const dim = canDim(s);
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el) return;
@@ -296,7 +299,7 @@ export function Toolbar() {
     const seen = new ResizeObserver(fit);
     seen.observe(el);
     return () => seen.disconnect();
-  }, [thinking]);
+  }, [thinking, ai, dim]);
 
   // Statusrutorna fäster precis under raden, hur hög den än är.
   useLayoutEffect(() => {
@@ -412,7 +415,8 @@ export function Toolbar() {
       </Slot>
       <input ref={fileInput} type="file" accept="image/*" hidden onChange={onFile} data-testid="file-input" />
       {!ARTEFACT && <CameraDialog onFallback={pickImage} />}
-      <Sep />
+      {dim && <Sep />}
+      {ai && (
       <Slot name="ask">
       <button
         className="ask"
@@ -425,9 +429,12 @@ export function Toolbar() {
         <span className="ask-text">{s.tutor.kind === "thinking" ? "Tänker…" : "Fråga"}</span>
       </button>
       </Slot>
-      <Slot name="dim">
-        <IconButton t={TOOLS.dim} active={s.hintsDimmed} onClick={s.toggleDimAll} />
-      </Slot>
+      )}
+      {dim && (
+        <Slot name="dim">
+          <IconButton t={TOOLS.dim} active={s.hintsDimmed} onClick={s.toggleDimAll} />
+        </Slot>
+      )}
       <span className="grow" />
       {ARTEFACT && (
         <span className="save-slot">

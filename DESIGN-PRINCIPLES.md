@@ -185,6 +185,7 @@ This is a checklist, not legal advice.
 - **The app can be used entirely without AI.** Writing, drawing, selecting, saving and playing need neither an API key nor AI.
 - **Explanograms can be created entirely without AI:** write, narrate in your own text, order the steps, play and record your own voice.
 - A person can explain instead of the tutor: make an explanogram that the student plays afterwards.
+- **Använd AI** (Use AI) in Settings shows or hides all AI buttons and the key field. It is on when AI is available and otherwise off, so that nobody meets buttons that only give an error.
 - AI is a big bonus, but no non-AI function may depend on it.
 
 ## To do (decided, not built)

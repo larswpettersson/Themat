@@ -12,7 +12,7 @@
 | 4. Klipp ut, kopiera, klistra in | Fungerar med och utan tangentbord, utan fler ikoner | Inte byggt |
 | 5. Färgtema och semantiska färger | Färgerna ligger som variabler, och kontrasten kontrolleras i ett test | Inte byggt |
 | 6. Egna pennfärger | Eleven väljer själv tre pennor och får en varning för färger som är för ljusa | Valt, inte byggt |
-| 7. Helt utan AI | Ingen som saknar AI möter knappar som bara ger ett fel | Grunden fungerar, AI-knapparna syns ändå |
+| 7. Helt utan AI | Ingen som saknar AI möter knappar som bara ger ett fel | Klart, utom enklare delning av explanogram |
 | 8. Handledning på distans | Två personer kan prata vid samma block, och det blir ett explanogram | Undersöks, inget beslutat |
 
 ## 1. Samma röst i alla miljöer
@@ -128,9 +128,10 @@ Färgerna finns i `src/penColors.ts`. Snabbmenyn letar i dag upp pennorna på na
 
 [Princip 18](../DESIGNPRINCIPER.md). Provat på `main` 30 december 2026 i webbappen utan API-nyckel och med allt utanför appen blockerat: att skriva, öppna uppspelningen, berätta med egen text och lyssna fungerar. Egen röst läses in på sidan `rost.html` (inte med i det provet).
 
+**Använd AI** i Inställningar döljer AI-knapparna och nyckelfältet. Den är på när AI finns, och av i webbappen utan nyckel.
+
 Kvar att lösa:
 
-- **AI-knapparna syns ändå:** Fråga handledaren, ? vid lassot, Föreslå ordning, Förslag och Nytt förslag. Utan nyckel ber de om en. Förslag: en inställning **Använd AI** som döljer dem.
 - **Att dela ett explanogram** går genom att spara blocket som fil och öppna det. Enklare delning är inte byggd.
 - **Diktering** använder webbläsarens taligenkänning (Google eller Apple). Att skriva går alltid.
 

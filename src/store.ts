@@ -79,7 +79,7 @@ function savedAs(nb: Notebook, subject: string, name: string) {
 
 const SETTINGS_KEY = "themat.settings";
 /** Artefakten använder Claude-kontot, och webbtjänsten serverns nyckel. */
-const NEEDS_KEY = !ARTEFACT && !CLOUD;
+export const NEEDS_KEY = !ARTEFACT && !CLOUD;
 /** Det som ringats in med lassot. ids kan vara tom (inringning runt något som inte är elevens drag). */
 export interface Selection {
   pageIndex: number;
@@ -126,6 +126,8 @@ function makeSelection(pageIndex: number, all: string[], areas: Area[], owners: 
 export const ZOOM_MAX = 4;
 
 export interface Settings {
+  /** Använd AI. Gäller bara när AI finns, se hasAi. */
+  ai: boolean;
   apiKey: string;
   /** Hur länge handledaren tänker: snabb (low), mellan (medium) eller noggrann (high). */
   effort: Effort;
@@ -137,13 +139,16 @@ export interface Settings {
   voice: string;
 }
 
+/** Är AI på? I webbappen krävs också en nyckel, så utan nyckel är AI av från början. */
+export const hasAi = (s: Settings): boolean => s.ai && (!NEEDS_KEY || !!s.apiKey);
+
 function loadSettings(): Settings {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
     const effort: Effort = ["low", "medium", "high"].includes(s.effort) ? s.effort : "low";
-    return { apiKey: s.apiKey ?? "", effort, googleClientId: s.googleClientId ?? "", readAloud: s.readAloud === true, voice: typeof s.voice === "string" ? s.voice : "" };
+    return { ai: s.ai !== false, apiKey: s.apiKey ?? "", effort, googleClientId: s.googleClientId ?? "", readAloud: s.readAloud === true, voice: typeof s.voice === "string" ? s.voice : "" };
   } catch {
-    return { apiKey: "", effort: "low", googleClientId: "", readAloud: false, voice: "" };
+    return { ai: true, apiKey: "", effort: "low", googleClientId: "", readAloud: false, voice: "" };
   }
 }
 
@@ -1073,6 +1078,10 @@ export const useStore = create<State>()((set, get) => ({
       /* artefakten kan sakna localStorage: inställningen gäller tills sidan laddas om */
     }
     preferVoice(settings.voice);
+    if (!hasAi(settings) && usePlayer.getState().placing) {
+      usePlayer.setState({ placing: false });
+      get().clearSelection();
+    }
     set({ settings, settingsOpen: false });
   },
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
@@ -1117,8 +1126,8 @@ export const useStore = create<State>()((set, get) => ({
     const { notebook, settings, explainBusy } = get();
     const page = notebook?.pages[pageIndex];
     if (!page || explainBusy) return;
-    if (NEEDS_KEY && !settings.apiKey) {
-      set({ settingsOpen: true, notice: { kind: "error", message: "Lägg in en API-nyckel först." } });
+    if (!hasAi(settings)) {
+      set({ settingsOpen: true, notice: { kind: "error", message: "Slå på Använd AI i Inställningar först." } });
       return;
     }
     set({ explainBusy: true });
@@ -1253,8 +1262,8 @@ export const useStore = create<State>()((set, get) => ({
     if (settings.readAloud) prepareVoice();
     else hush();
     if (lasso) get().doneWithLasso();
-    if (NEEDS_KEY && !settings.apiKey) {
-      set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
+    if (!hasAi(settings)) {
+      set({ settingsOpen: true, tutor: { kind: "error", message: "Slå på Använd AI i Inställningar först." } });
       return;
     }
     const pageIndex = Math.min(lasso?.pageIndex ?? activePage, notebook.pages.length - 1);
@@ -1307,7 +1316,7 @@ export const useStore = create<State>()((set, get) => ({
   async writeOnPage(lasso, instruction) {
     const { notebook, settings, tutor } = get();
     // Eleven skriver själv: text i handstil finns bara i artefakten.
-    if (!ARTEFACT || !notebook || tutor.kind === "thinking" || !instruction.trim()) return;
+    if (!ARTEFACT || !hasAi(settings) || !notebook || tutor.kind === "thinking" || !instruction.trim()) return;
     get().clearSelection();
     const { pageIndex } = lasso;
     // Där man står när man ber om texten hamnar den, även om man skriver, spelar vidare eller stänger under tiden.
@@ -1441,8 +1450,8 @@ export const useStore = create<State>()((set, get) => ({
     const { notebook, settings, tutor } = get();
     if (!notebook || tutor.kind === "thinking") return null;
     get().doneWithLasso();
-    if (NEEDS_KEY && !settings.apiKey) {
-      set({ settingsOpen: true, tutor: { kind: "error", message: "Lägg in en API-nyckel först." } });
+    if (!hasAi(settings)) {
+      set({ settingsOpen: true, tutor: { kind: "error", message: "Slå på Använd AI i Inställningar först." } });
       return null;
     }
     const { pageIndex } = lasso;

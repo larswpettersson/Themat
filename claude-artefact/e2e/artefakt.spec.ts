@@ -205,6 +205,8 @@ test.describe("med Claude", () => {
     await menuItem(page, "Inställningar");
     const dlg = page.getByRole("dialog", { name: "Inställningar" });
     await expect(dlg.getByText("Claude API-nyckel")).toHaveCount(0);
+    // K-SET-03: AI är på från början, och knappen saknar nyckelfält.
+    await expect(dlg.getByRole("switch", { name: "Använd AI" })).toBeChecked();
     await expect(dlg.getByText("Google klient-ID")).toHaveCount(0);
     await expect(dlg.getByRole("link", { name: "papperskorgen i Google Drive" })).toHaveAttribute(
       "href",
@@ -699,6 +701,18 @@ test.describe("med Claude", () => {
     await expect(player).toHaveAttribute("data-ended", "true", { timeout: 15_000 });
     const played = await page.getByTestId("explain-page").locator("path[data-id]").evaluateAll((ps) => ps.map((p) => p.getAttribute("data-id")));
     expect(played).toEqual([ids[0], ids[2], ids[3], ids[4], ids[1]]);
+  });
+
+  test("K-SET-03: Använd AI av döljer Fråga handledaren, Föreslå ordning och Infoga text", async ({ page }) => {
+    await menuItem(page, "Inställningar");
+    const dialog = page.getByRole("dialog", { name: "Inställningar" });
+    await dialog.getByRole("switch", { name: "Använd AI" }).click();
+    await expect(dialog).not.toContainText("nyckel");
+    await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Fråga handledaren" })).toHaveCount(0);
+    await menuItem(page, "Redigera explanogram");
+    await expect(page.getByRole("button", { name: "Berätta" })).toBeVisible();
+    for (const name of ["Infoga text", "Föreslå ordning", "Nytt förslag"]) await expect(page.getByRole("button", { name })).toHaveCount(0);
   });
 
   test("A-HAND-02: Infoga text fungerar på en tom sida", async ({ page }) => {
