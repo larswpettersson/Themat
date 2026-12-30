@@ -89,11 +89,9 @@ button.danger {
 .toolbar > * {
   flex: none;
 }
-/* Blockets namn kortas av innan något annat behöver ge plats. */
 .toolbar select {
-  flex: 0 1 auto;
-  min-width: 80px;
-  max-width: 170px;
+  /* Alltid längst till vänster, högst två knappar brett. */
+  width: 74px;
   text-overflow: ellipsis;
   padding: 6px;
   border-radius: 8px;
@@ -116,6 +114,17 @@ button.icon {
   height: 36px;
   padding: 0;
 }
+/* AI är en bonus, inte huvudsaken: i raden ser Fråga ut som de andra knapparna. */
+.toolbar button.ask,
+.toolbar button.ask:hover:not(:disabled) {
+  background: #fff;
+  border-color: var(--line);
+  color: var(--ink);
+  font-weight: 400;
+}
+.toolbar button.ask:hover:not(:disabled) {
+  background: #f5f5f4;
+}
 .toolbar button.ask {
   height: 36px;
   white-space: nowrap;
@@ -130,40 +139,10 @@ button.icon {
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
-/* Fast bredd: sparstatusen får inte knuffa knapparna när texten byts. */
-.save-slot {
-  width: 112px;
-  display: inline-flex;
-  justify-content: flex-end;
-  overflow: hidden;
-}
-.save-icon {
-  display: none;
-}
 /* iPad liggande */
 @media (max-width: 1100px) {
   .toolbar .sep {
     margin: 0;
-  }
-}
-/* iPad stående: sparstatusen blir en ikon. */
-@media (max-width: 1000px) {
-  .save-slot {
-    width: 28px;
-    justify-content: center;
-  }
-  .save-slot .save-status {
-    padding: 0;
-  }
-  .save-icon {
-    display: block;
-  }
-  .save-text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 }
 @media (max-width: 900px) {
@@ -171,12 +150,6 @@ button.icon {
   .toolbar {
     gap: 2px;
     padding-inline: 6px;
-  }
-  .toolbar select {
-    min-width: 72px;
-  }
-  .save-slot {
-    width: 24px;
   }
   .toolbar .sep,
   .toolbar .ask-text {
@@ -216,9 +189,6 @@ button.icon {
 }
 /* Telefon: får verktygen ändå inte plats scrollar raden, och Mer ligger kvar längst till höger. */
 @media (max-width: 760px) {
-  .toolbar select {
-    min-width: 64px;
-  }
   .toolbar .popover-root.end {
     position: sticky;
     right: 0;
@@ -227,6 +197,108 @@ button.icon {
     background: #fafaf9;
     box-shadow: 0 0 0 3px #fafaf9, 6px 0 0 3px #fafaf9;
   }
+}
+/* De smalaste telefonerna: tre pennor får plats. */
+@media (max-width: 399px) {
+  .toolbar button.icon {
+    width: 34px;
+    height: 34px;
+  }
+  .toolbar select {
+    width: 68px;
+  }
+}
+.toolbar .slash {
+  flex: none;
+  width: 1px;
+  height: 26px;
+  margin: 0 4px;
+  background: #a8a29e;
+  transform: rotate(20deg);
+}
+.toolbar .slash[hidden] {
+  display: none;
+}
+.toolbar button.pen-button {
+  flex-direction: column;
+  gap: 2px;
+}
+.pen-button i {
+  display: block;
+  width: 18px;
+  border-radius: 3px;
+}
+.pen-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px;
+  width: 248px;
+}
+.pen-panel .swatches,
+.pen-panel .sizes,
+.pen-panel .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pen-panel .swatch {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+}
+.pen-panel .swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1f2937;
+}
+.pen-panel .swatch.empty {
+  border: 1px dashed #a8a29e;
+  background: none;
+}
+.pen-panel .sizes button[aria-pressed="true"] {
+  border-color: #0f766e;
+  background: #e0f2f1;
+}
+.pen-panel p {
+  margin: 4px 0;
+  font-size: 13px;
+}
+.pen-panel .values {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.pen-panel .values input {
+  width: 60px;
+}
+.save-text small {
+  display: block;
+}
+.pen-now {
+  font-size: 13px;
+  color: #57534e;
+}
+.more {
+  position: relative;
+}
+.alert-dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #dc2626;
+}
+.menu-save:empty {
+  display: none;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .color-dot {
   display: block;
@@ -1213,10 +1285,14 @@ label.radio .hint-text {
 }
 
 .save-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 240px;
+  white-space: normal;
   position: relative;
   font-size: 13px;
   color: #475569;
-  white-space: nowrap;
   padding: 0 6px;
 }
 .save-status.error {

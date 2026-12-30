@@ -871,7 +871,7 @@ test.describe("med Claude", () => {
     const player = page.getByRole("region", { name: "Spela upp" });
     const insert = player.getByRole("button", { name: "Infoga text" });
     const hint = page.getByTestId("explain-place");
-    const pen = page.getByRole("button", { name: "Penna", exact: true });
+    const pen = page.getByRole("button", { name: /^Penna 1/ });
     const layout = () => player.locator("button:not(.explain-place *), small, input").evaluateAll((els) => els.map((e) => {
       const r = e.getBoundingClientRect();
       return [e.textContent, r.x, r.y, r.width, r.height].join(" ");

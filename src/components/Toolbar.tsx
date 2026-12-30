@@ -1,6 +1,6 @@
 import { Camera, Check, Image, Minimize } from "lucide-react";
 import { toggleRulerOnActivePage } from "./rulerToggle";
-import { ARTEFACT, confirmDialog, GOOGLE, SaveStatus } from "../platform";
+import { ARTEFACT, confirmDialog, GOOGLE, SaveStatus, useSaveError } from "../platform";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { readAsDataUrl } from "../images";
 import { toggleFullscreen, useIsFullscreen } from "../fullscreen";
@@ -8,8 +8,10 @@ import { rotateScreen } from "../rotate";
 import { CameraDialog } from "./CameraDialog";
 import { entryOf } from "../subjects";
 import { BlockOptions } from "./BlockOptions";
-import { colorLabel, PEN_COLORS, PEN_SIZES, sizeLabel } from "../penColors";
-import { SizeLine, type IconType } from "./icons";
+import { colorLabel } from "../penColors";
+import { parseSlots, touchSlot, type SlotName } from "../toolbarSlots";
+import { type IconType } from "./icons";
+import { PenPanel } from "./PenPanel";
 import { Popover } from "./Popover";
 import { MORE, TOOLS, type ToolHelp } from "./toolHelp";
 import { usePlayer } from "../explain/player";
@@ -160,84 +162,67 @@ function MenuItem({
   );
 }
 
-function ColorButton() {
-  const penColor = useStore((s) => s.penColor);
-  const setPenColor = useStore((s) => s.setPenColor);
+/** Ett tryck tar pennan. Ett tryck på den redan valda öppnar färg och tjocklek. */
+function PenButton({ index }: { index: number }) {
+  const pen = useStore((s) => s.pens.pens[index]);
+  const placing = usePlayer((p) => p.placing);
+  const active = useStore((s) => s.tool === "pen" && s.penIndex === index) && !placing;
+  const setPen = useStore((s) => s.setPen);
   return (
     <Popover
-      label={`${TOOLS.color.label}: ${colorLabel(penColor)}`}
-      tip={TOOLS.color.tip}
-      menuLabel="Färg"
-      trigger={<span className="color-dot" style={{ background: penColor }} />}
-    >
-      {(close) =>
-        PEN_COLORS.map((p) => (
-          <button
-            key={p.color}
-            role="menuitemradio"
-            aria-checked={p.color === penColor}
-            className="menu-item"
-            onClick={() => {
-              setPenColor(p.color);
-              close();
-            }}
-          >
-            <span className="color-dot" style={{ background: p.color }} />
-            <span>{p.label}</span>
-            {p.color === penColor && <Check className="menu-check" size={16} strokeWidth={2.2} aria-hidden />}
-          </button>
-        ))
+      label={`${TOOLS.pen.label} ${index + 1}: ${colorLabel(pen.color)}`}
+      tip={TOOLS.pen.tip}
+      menuLabel="Färg och tjocklek"
+      className={`icon pen-button${active ? " active" : ""}`}
+      dialog
+      pressed={active}
+      onTrigger={() => {
+        if (active) return true;
+        setPen(index);
+        return false;
+      }}
+      trigger={
+        <>
+          <TOOLS.pen.icon size={16} strokeWidth={1.8} aria-hidden />
+          <i style={{ background: pen.color, height: Math.max(3, pen.size * 1.6) }} />
+        </>
       }
+    >
+      {() => <PenPanel index={index} />}
     </Popover>
   );
 }
 
-function SizeButton() {
-  const penColor = useStore((s) => s.penColor);
-  const penSize = useStore((s) => s.penSize);
-  const setPenSize = useStore((s) => s.setPenSize);
+function PaletteButton() {
+  const index = useStore((s) => s.penIndex);
   return (
     <Popover
-      label={`${TOOLS.size.label}: ${sizeLabel(penSize)}`}
-      tip={TOOLS.size.tip}
-      menuLabel="Tjocklek"
-      trigger={<SizeLine size={penSize} color={penColor} />}
+      label={TOOLS.palette.label}
+      tip={TOOLS.palette.tip}
+      menuLabel="Färg och tjocklek"
+      dialog
+      trigger={<TOOLS.palette.icon size={20} strokeWidth={1.8} aria-hidden />}
     >
-      {(close) =>
-        PEN_SIZES.map((p) => (
-          <button
-            key={p.size}
-            role="menuitemradio"
-            aria-checked={p.size === penSize}
-            className="menu-item"
-            onClick={() => {
-              setPenSize(p.size);
-              close();
-            }}
-          >
-            <SizeLine size={p.size} color={penColor} />
-            <span>{p.label}</span>
-            {p.size === penSize && <Check className="menu-check" size={16} strokeWidth={2.2} aria-hidden />}
-          </button>
-        ))
-      }
+      {() => <PenPanel index={index} />}
     </Popover>
   );
+}
+
+const SLOTS_KEY = "themat.toolbar";
+
+function loadSlots() {
+  try {
+    return parseSlots(localStorage.getItem(SLOTS_KEY));
+  } catch {
+    return parseSlots(null);
+  }
 }
 
 const Sep = (): ReactNode => <span className="sep" aria-hidden />;
 
-/**
- * Får allt inte plats i raden flyttar de här knapparna till en egen del överst
- * under Mer, i den här ordningen. Verktygen (penna, färg, sudd, lasso …) ligger
- * alltid kvar. En ny knapp i raden som får flytta läggs till här.
- */
-const OVERFLOW = ["dim", "zoom", "insert", "ruler", "play", "help", "ask", "redo", "undo"] as const;
-type Over = (typeof OVERFLOW)[number];
-
 /** Plats i raden för en knapp som kan flytta in under Mer. */
-const Slot = ({ name, children }: { name: Over; children: ReactNode }) => (
-  <span className="slot" data-over={name}>
+const Slot = ({ name, onUse, children }: { name: string; onUse?: () => void; children: ReactNode }) => (
+  <span className="slot" data-over={name} onClickCapture={onUse}>
     {children}
   </span>
 );
@@ -274,29 +259,45 @@ export function Toolbar() {
   };
 
   const bar = useRef<HTMLElement>(null);
-  const [over, setOver] = useState<Over[]>([]);
-  // Flytta knappar till Mer tills raden får plats. Mäts om när raden ändrar storlek.
+  const [slots, setSlots] = useState(loadSlots);
+  const [over, setOver] = useState<SlotName[]>([]);
+  const touch = (name: SlotName) => {
+    const next = touchSlot(slots, name, over, 1 + Math.max(0, ...Object.values(slots.used)));
+    setSlots(next);
+    try {
+      localStorage.setItem(SLOTS_KEY, JSON.stringify(next));
+    } catch {
+      /* utan localStorage gäller ordningen tills sidan laddas om */
+    }
+  };
+  const saveError = useSaveError();
+  // Flytta knappar till Mer, bakifrån, tills raden får plats. Sist får paletten ge plats:
+  // den nås också med ett tryck på den valda pennan. Mäts om när raden ändrar storlek.
   const thinking = s.tutor.kind === "thinking";
+  const order = slots.order.join();
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el) return;
     const fit = () => {
-      el.querySelectorAll<HTMLElement>("[data-over]").forEach((slot) => (slot.hidden = false));
-      const out: Over[] = [];
-      for (const name of OVERFLOW) {
-        if (el.scrollWidth <= el.clientWidth) break;
-        const slot = el.querySelector<HTMLElement>(`[data-over="${name}"]`);
-        if (!slot) continue;
-        slot.hidden = true;
-        out.push(name);
+      const all = [...el.querySelectorAll<HTMLElement>("[data-over]")];
+      const slash = el.querySelector<HTMLElement>(".slash")!;
+      all.forEach((slot) => (slot.hidden = false));
+      slash.hidden = false;
+      const movable = all.filter((slot) => slot.dataset.over !== "palette");
+      const out: SlotName[] = [];
+      for (let i = movable.length - 1; i >= 0 && el.scrollWidth > el.clientWidth; i--) {
+        movable[i].hidden = true;
+        out.unshift(movable[i].dataset.over as SlotName);
+        if (i === 0) slash.hidden = true;
       }
+      if (el.scrollWidth > el.clientWidth) all.find((slot) => slot.dataset.over === "palette")!.hidden = true;
       setOver((old) => (old.join() === out.join() ? old : out));
     };
     fit();
     const seen = new ResizeObserver(fit);
     seen.observe(el);
     return () => seen.disconnect();
-  }, [thinking]);
+  }, [thinking, order]);
 
   // Statusrutorna fäster precis under raden, hur hög den än är.
   useLayoutEffect(() => {
@@ -311,9 +312,9 @@ export function Toolbar() {
 
   const togglePlayer = () => (playing ? s.closeExplain() : s.openExplain());
 
-  /** En knapp som flyttat in under Mer. Ångra och Gör om lämnar menyn öppen, så att man kan trycka flera gånger. */
-  const moved = (name: Over, close: () => void): ReactNode[] => {
-    const item = (label: string, icon: ReactNode, run: () => void, more: { active?: boolean; disabled?: boolean; stay?: boolean } = {}) => (
+  /** En knapp som flyttat in under Mer. */
+  const moved = (name: SlotName, close: () => void): ReactNode[] => {
+    const item = (label: string, icon: ReactNode, run: () => void, more: { active?: boolean; disabled?: boolean } = {}) => (
       <button
         key={label}
         role="menuitem"
@@ -322,7 +323,8 @@ export function Toolbar() {
         data-tip={label}
         disabled={more.disabled}
         onClick={() => {
-          if (!more.stay) close();
+          close();
+          touch(name);
           run();
         }}
       >
@@ -332,10 +334,6 @@ export function Toolbar() {
     const icon = (Icon: IconType) => <Icon size={20} strokeWidth={1.8} aria-hidden />;
     const tool = (t: ToolHelp, run: () => void, more?: Parameters<typeof item>[3]) => item(t.label, icon(t.icon), run, more);
     switch (name) {
-      case "undo":
-        return [tool(TOOLS.undo, s.undo, { disabled: s.history.length === 0, stay: true })];
-      case "redo":
-        return [tool(TOOLS.redo, s.redo, { disabled: s.future.length === 0, stay: true })];
       case "ruler":
         return [tool(TOOLS.ruler, toggleRulerOnActivePage, { active: !!s.ruler })];
       case "insert":
@@ -353,8 +351,75 @@ export function Toolbar() {
         return [item(TOOLS.zoom.label, <small>{Math.round(s.zoom * 100)} %</small>, () => zoomAt(1), { active: s.zoom > 1 })];
       case "play":
         return [tool(TOOLS.play, togglePlayer, { active: playing, disabled: !nb })];
+      case "pie":
+        return [
+          tool(TOOLS.pie, () => {
+            const p = penPosition();
+            s.openPie(p.x, p.y);
+          }),
+        ];
+      // Bläddra och Markera finns redan som egna val i Mer.
+      case "pan":
+      case "select":
+        return [];
       case "help":
         return [tool(TOOLS.help, () => s.setHelpOpen(true))];
+    }
+  };
+
+  /** Knappen i raden. */
+  const inBar = (name: SlotName): ReactNode => {
+    switch (name) {
+      case "ruler":
+        return <IconButton t={TOOLS.ruler} active={!!s.ruler} onClick={toggleRulerOnActivePage} />;
+      case "insert":
+        return ARTEFACT ? (
+          <IconButton t={TOOLS.insert} onClick={pickImage} />
+        ) : (
+          <Popover
+            label={TOOLS.insert.label}
+            tip={TOOLS.insert.tip}
+            menuLabel="Infoga uppgift"
+            trigger={<TOOLS.insert.icon size={20} strokeWidth={1.8} aria-hidden />}
+          >
+            {(close) => (
+              <>
+                <MenuItem
+                  icon={Camera}
+                  label="Ta foto"
+                  close={close}
+                  onClick={() => ("mediaDevices" in navigator ? s.setCameraOpen(true) : pickImage())}
+                />
+                <MenuItem icon={Image} label="Välj bild" close={close} onClick={pickImage} />
+              </>
+            )}
+          </Popover>
+        );
+      case "pie":
+        return <PieButton />;
+      case "ask":
+        return (
+          <button className="ask" aria-label={TOOLS.ask.label} onClick={() => void s.askTutor()} disabled={thinking} data-tip={TOOLS.ask.tip}>
+            <TOOLS.ask.icon size={18} strokeWidth={2} aria-hidden />
+            <span className="ask-text">{thinking ? "Tänker…" : "Fråga"}</span>
+          </button>
+        );
+      case "dim":
+        return <IconButton t={TOOLS.dim} active={s.hintsDimmed} onClick={s.toggleDimAll} />;
+      case "zoom":
+        return (
+          <button className={`zoom${s.zoom > 1 ? " active" : ""}`} aria-label={TOOLS.zoom.label} data-tip={TOOLS.zoom.tip} onClick={() => zoomAt(1)}>
+            {Math.round(s.zoom * 100)} %
+          </button>
+        );
+      case "play":
+        return <IconButton t={TOOLS.play} disabled={!nb} active={playing} onClick={togglePlayer} />;
+      case "help":
+        return <IconButton t={TOOLS.help} onClick={() => s.setHelpOpen(true)} />;
+      case "pan":
+        return <ToolButton tool="pan" t={MORE.pan} />;
+      case "select":
+        return <ToolButton tool="select" t={MORE.select} />;
     }
   };
 
@@ -369,102 +434,56 @@ export function Toolbar() {
         <BlockOptions index={s.index.map((e) => (e.id === nb?.id ? { ...entryOf(nb), updatedAt: e.updatedAt } : e))} />
       </select>
       <Sep />
-      <PieButton />
-      <ToolButton tool="pen" t={TOOLS.pen} />
-      <ColorButton />
-      <SizeButton />
+      <PenButton index={0} />
+      <PenButton index={1} />
+      <PenButton index={2} />
+      <Slot name="palette">
+        <PaletteButton />
+      </Slot>
       <ToolButton tool="eraser" t={TOOLS.eraser} />
       <ToolButton tool="lassoSelect" t={TOOLS.lassoSelect} />
-      <Sep />
-      <Slot name="undo">
-        <IconButton t={TOOLS.undo} onClick={s.undo} disabled={s.history.length === 0} />
-      </Slot>
-      <Slot name="redo">
-        <IconButton t={TOOLS.redo} onClick={s.redo} disabled={s.future.length === 0} />
-      </Slot>
-      <Sep />
-      <Slot name="ruler">
-        <IconButton t={TOOLS.ruler} active={!!s.ruler} onClick={toggleRulerOnActivePage} />
-      </Slot>
-      <Slot name="insert">
-      {ARTEFACT ? (
-        <IconButton t={TOOLS.insert} onClick={pickImage} />
-      ) : (
-        <Popover
-          label={TOOLS.insert.label}
-          tip={TOOLS.insert.tip}
-          menuLabel="Infoga uppgift"
-          trigger={<TOOLS.insert.icon size={20} strokeWidth={1.8} aria-hidden />}
-        >
-          {(close) => (
-            <>
-              <MenuItem
-                icon={Camera}
-                label="Ta foto"
-                close={close}
-                onClick={() => ("mediaDevices" in navigator ? s.setCameraOpen(true) : pickImage())}
-              />
-              <MenuItem icon={Image} label="Välj bild" close={close} onClick={pickImage} />
-            </>
-          )}
-        </Popover>
-      )}
-      </Slot>
+      <IconButton t={TOOLS.undo} onClick={s.undo} disabled={s.history.length === 0} />
+      <IconButton t={TOOLS.redo} onClick={s.redo} disabled={s.future.length === 0} />
+      <span className="slash" aria-hidden />
+      {slots.order.map((name) => (
+        <Slot key={name} name={name} onUse={() => touch(name)}>
+          {inBar(name)}
+        </Slot>
+      ))}
       <input ref={fileInput} type="file" accept="image/*" hidden onChange={onFile} data-testid="file-input" />
       {!ARTEFACT && <CameraDialog onFallback={pickImage} />}
-      <Sep />
-      <Slot name="ask">
-      <button
-        className="ask"
-        aria-label={TOOLS.ask.label}
-        onClick={() => void s.askTutor()}
-        disabled={s.tutor.kind === "thinking"}
-        data-tip={TOOLS.ask.tip}
-      >
-        <TOOLS.ask.icon size={18} strokeWidth={2} aria-hidden />
-        <span className="ask-text">{s.tutor.kind === "thinking" ? "Tänker…" : "Fråga"}</span>
-      </button>
-      </Slot>
-      <Slot name="dim">
-        <IconButton t={TOOLS.dim} active={s.hintsDimmed} onClick={s.toggleDimAll} />
-      </Slot>
       <span className="grow" />
+      {/* Sparstatusen syns under Mer. Här finns den för skärmläsare. */}
       {ARTEFACT && (
-        <span className="save-slot">
-          <SaveStatus />
+        <span className="sr-only">
+          <SaveStatus testId="save-status" />
         </span>
       )}
-      <Slot name="zoom">
-      <button
-        className={`zoom${s.zoom > 1 ? " active" : ""}`}
-        aria-label={TOOLS.zoom.label}
-        data-tip={TOOLS.zoom.tip}
-        onClick={() => zoomAt(1)}
-      >
-        {Math.round(s.zoom * 100)} %
-      </button>
-      </Slot>
-      <Slot name="play">
-        <IconButton t={TOOLS.play} disabled={!nb} active={playing} onClick={togglePlayer} />
-      </Slot>
-      <Slot name="help">
-        <IconButton t={TOOLS.help} onClick={() => s.setHelpOpen(true)} />
-      </Slot>
       <Popover
         label={TOOLS.more.label}
-        tip={TOOLS.more.tip}
+        tip={saveError ? "Inte sparat" : TOOLS.more.tip}
         menuLabel="Mer"
         align="end"
         // Bläddra och Markera ligger under Mer: syns ändå på knappen när de är valda.
-        className={`icon${!placing && (s.tool === "pan" || s.tool === "select") ? " active" : ""}`}
-        trigger={<TOOLS.more.icon size={20} strokeWidth={1.8} aria-hidden />}
+        className={`icon more${!placing && (s.tool === "pan" || s.tool === "select") && over.includes(s.tool) ? " active" : ""}`}
+        trigger={
+          <>
+            <TOOLS.more.icon size={20} strokeWidth={1.8} aria-hidden />
+            {saveError && <span className="alert-dot" aria-hidden />}
+          </>
+        }
       >
         {(close) => (
           <>
-            {over.length > 0 && (
+            {ARTEFACT && (
+              <div className="menu-save">
+                <SaveStatus />
+              </div>
+            )}
+            {over.some((n) => n !== "pan" && n !== "select") && (
               <>
                 <div className="menu-overflow" role="group" aria-label="Får inte plats i raden">
-                  {[...over].reverse().flatMap((name) => moved(name, close))}
+                  {over.flatMap((name) => moved(name, close))}
                 </div>
                 <hr />
               </>
@@ -481,8 +500,8 @@ export function Toolbar() {
               <MenuItem t={MORE.drive} close={close} onClick={() => s.setDriveOpen(true)} />
             )}
             {!ARTEFACT && <hr />}
-            <MenuItem t={MORE.pan} close={close} checked={s.tool === "pan"} onClick={() => s.setTool("pan")} />
-            <MenuItem t={MORE.select} close={close} checked={s.tool === "select"} onClick={() => s.setTool("select")} />
+            <MenuItem t={MORE.pan} close={close} checked={s.tool === "pan"} onClick={() => { touch("pan"); s.setTool("pan"); }} />
+            <MenuItem t={MORE.select} close={close} checked={s.tool === "select"} onClick={() => { touch("select"); s.setTool("select"); }} />
             <hr />
             {/* Saknas t.ex. i Claude-appen på iPad: visa då inget val som inte gör något. */}
             {document.fullscreenEnabled !== false && (

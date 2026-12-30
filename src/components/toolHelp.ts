@@ -26,7 +26,6 @@ import {
   Ruler,
   Save,
   Settings,
-  SlidersHorizontal,
   Trash2,
   Undo2,
   ZoomIn,
@@ -62,18 +61,12 @@ export const TOOLS = {
     tip: "Håll fingret här: snabbmenyn där pennan är",
     help: "Håll fingret här och välj med pennan.",
   },
-  pen: { label: "Penna", icon: Pen, tip: "Penna", help: "Skriv och rita. Håll kvar innan du lyfter, så blir figuren rak." },
-  color: {
-    label: "Färg",
+  pen: { label: "Penna", icon: Pen, tip: "Penna", help: "Tre pennor. Tryck på den valda för att byta färg och tjocklek. Håll kvar innan du lyfter, så blir figuren rak." },
+  palette: {
+    label: "Färg och tjocklek",
     icon: Palette,
-    tip: "Färg på pennan",
-    help: "Välj färg på pennan.",
-  },
-  size: {
-    label: "Tjocklek",
-    icon: SlidersHorizontal,
-    tip: "Pennans tjocklek",
-    help: "Välj tunn, mellan eller tjock penna.",
+    tip: "Färg och tjocklek",
+    help: "Ändrar den valda pennan.",
   },
   eraser: { label: "Sudd", icon: Eraser, tip: "Sudd", help: "Suddar penndrag och tips." },
   lassoSelect: {
@@ -191,7 +184,7 @@ export const GESTURES: { what: string; how: string }[] = [
   { what: "Ändra storlek", how: "Tryck på bilden eller figuren med lassot och dra i ett handtag." },
   { what: "Flytta ett tips", how: "Dra pratbubblan med fingret. Krysset tar bort den." },
   { what: "Zooma med mus", how: "Ctrl + hjul." },
-  { what: "Smal skärm", how: "Knappar som inte får plats i raden ligger överst under Mer (⋯)." },
+  { what: "Smal skärm", how: "Efter snedstrecket ligger det du senast använt. Resten finns överst under Mer (⋯)." },
 ];
 
 /** Raden under det man ringat in med lassot. */

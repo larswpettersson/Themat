@@ -114,15 +114,11 @@ Not decided, and perhaps more than is needed. If built, it becomes a tool of its
 
 ### Room in the toolbar
 
-The three pens, eraser, lasso, undo and redo must always be in the toolbar. The proposal is that the palette belongs to the fixed group, right after the pens. Otherwise the order should be as stable as possible.
-
-The toolbar gets one more button. It fits on one row on an iPad down to a width of 768 points. At 744 points, 4 points are missing. Buttons that do not fit now move to a section at the top of More, with undo and redo last (PR 23). On a narrow phone they must also be allowed to move, or the toolbar has to make room in another way.
-
-**Proposal:** the notebook name in the toolbar shows at most eight letters and an ellipsis. The list that opens shows the heading and the date, grouped by subject (PR 25).
+Built. The notebook, three pens, palette, eraser, lasso, undo and redo stay put. After a slash comes the rest as far as it fits, the pie menu button among them. Choosing something under Mer makes it swap places with the button used longest ago. On phones narrower than 400 points the buttons are 34 points and the palette gives way: the panel opens with a tap on the chosen pen. The notebook name is at most two buttons wide. The save status is under Mer, with a red dot on error.
 
 ### The code
 
-The colours are in `src/penColors.ts`. The pie menu finds pens by name today and should use their place instead. A test computes the contrast. The artifact needs trying, since the choice there may only last until the page is reloaded.
+The colours are in `src/penColors.ts`, the order after the slash in `src/toolbarSlots.ts` and the panel in `src/components/PenPanel.tsx`. The choice is saved in the browser's `localStorage`. It needs trying in the artifact, since the choice there may only last until the page is reloaded.
 
 ## 7. Entirely without AI
 

@@ -46,17 +46,17 @@ export async function checkCalmToolbar(page: Page) {
           .map((e) => `${e.getAttribute("aria-label")?.split(":")[0]}@${Math.round(e.getBoundingClientRect().x)}`),
       );
   const before = await positions();
-  for (const tool of ["Sudd", "Lasso", "Penna"]) {
-    await page.getByRole("button", { name: tool, exact: true }).click();
+  for (const tool of ["Sudd", "Lasso", "Penna 1"]) {
+    await page.getByRole("button", { name: new RegExp(`^${tool}`) }).click();
     expect(await positions()).toEqual(before);
   }
-  for (const menu of ["Färg", "Tjocklek", "Mer"]) {
-    await bar.getByRole("button", { name: new RegExp(`^${menu}`) }).click();
-    await expect(page.getByRole("menu", { name: menu })).toBeVisible();
+  for (const [menu, role] of [["Färg och tjocklek", "dialog"], ["Mer", "menu"]] as const) {
+    await bar.getByRole("button", { name: menu, exact: true }).click();
+    await expect(page.getByRole(role, { name: menu })).toBeVisible();
     expect(await positions()).toEqual(before);
     expect(await height()).toBeLessThanOrEqual(56);
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("menu", { name: menu })).toHaveCount(0);
+    await expect(page.getByRole(role, { name: menu })).toHaveCount(0);
   }
 }
 
@@ -66,7 +66,8 @@ export async function checkCalmToolbar(page: Page) {
  */
 export async function checkOneRow(page: Page) {
   const bar = page.locator("header.toolbar");
-  const functions = ["Ångra", "Gör om", "Linjal", "Fråga handledaren", "Dämpa tips", "Zoom", "Spela upp", "Hjälp"];
+  const functions = ["Linjal", "Fråga handledaren", "Dämpa tips", "Zoom", "Spela upp", "Hjälp"];
+  const fixed = ["Välj block", "Penna 1", "Penna 2", "Penna 3", "Sudd", "Lasso", "Ångra", "Gör om", "Mer"];
   for (const width of [1100, 1024, 1000, 901, 820, 768, 744, 507, 375]) {
     await page.setViewportSize({ width, height: 800 });
     expect((await bar.boundingBox())!.height, `${width}`).toBeLessThanOrEqual(56);
@@ -80,15 +81,18 @@ export async function checkOneRow(page: Page) {
     const inMore = await menu.locator(".menu-overflow button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")!));
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
+    for (const name of fixed) expect(inBar, `${name} ${width}`).toContain(name);
     for (const name of functions) expect([...inBar, ...inMore].filter((n) => n === name), `${name} ${width}`).toHaveLength(1);
-    if (width >= 744) expect(inMore, `${width}`).toEqual([]);
-    else expect(inMore.length, `${width}`).toBeGreaterThan(0);
+    if (width >= 820) expect(inMore, `${width}`).toEqual([]);
+    else if (width < 744) expect(inMore.length, `${width}`).toBeGreaterThan(0);
+    // På den minsta iPaden får bara det minst viktiga, sist i raden, flytta.
+    else expect(inMore.filter((n) => n !== "Fråga handledaren"), `${width}`).toEqual([]);
   }
 }
 
 /** K-HELP-01: Hjälp förklarar varje knapp i raden och under Mer, och Esc stänger. */
 export async function checkHelpCoversAll(page: Page) {
-  const names = [...(await toolbarNames(page)), ...(await moreItems(page))].map((n) => n.split(":")[0]);
+  const names = [...(await toolbarNames(page)), ...(await moreItems(page))].map((n) => n.split(":")[0].replace(/^Penna \d$/, "Penna"));
   await page.getByRole("button", { name: "Hjälp", exact: true }).click();
   const help = page.getByRole("dialog", { name: "Hjälp" });
   await expect(help).toBeVisible();

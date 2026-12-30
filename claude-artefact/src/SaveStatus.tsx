@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { onSaveState, type SaveState } from "./kv";
 
 /** "Sparat i Drive" / "Sparar…" / "Inte sparat", i verktygsraden. En ikon när raden är smal. */
-export function SaveStatus() {
+export function SaveStatus({ testId }: { testId?: string }) {
   const [s, setS] = useState<SaveState>({ kind: "idle" });
   useEffect(() => onSaveState(setS), []);
   if (s.kind === "idle") return null;
@@ -19,11 +19,14 @@ export function SaveStatus() {
   return (
     <span
       className={`save-status ${s.kind}`}
-      data-testid="save-status"
-      data-tip={s.kind === "error" ? s.message : undefined}
+      data-testid={testId}
+      title={s.kind === "error" ? s.message : undefined}
     >
       <Icon className="save-icon" size={20} strokeWidth={1.8} aria-hidden />
-      <span className="save-text">{text}</span>
+      <span className="save-text">
+        {text}
+        {!testId && s.kind === "error" && <small>{s.message}</small>}
+      </span>
     </span>
   );
 }

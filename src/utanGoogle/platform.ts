@@ -11,8 +11,10 @@ export const GOOGLE: boolean = false;
 export const CLOUD: boolean = false;
 
 /** Visar om blocket är sparat (bara i artefakten, där allt sparas i Google Drive). */
-export function SaveStatus(): null {
-  return null;
+export const SaveStatus: (props: { testId?: string }) => null = () => null;
+/** Bara artefakten sparar till Drive och kan misslyckas med det. */
+export function useSaveError(): boolean {
+  return false;
 }
 
 /** Ja/nej-fråga. I artefakten finns ingen confirm(), där visas en egen ruta. */

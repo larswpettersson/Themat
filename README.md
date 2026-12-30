@@ -27,15 +27,14 @@ Saker att kontrollera på en skol-Chromebook:
 
 ## Så används den
 
-Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DESIGNPRINCIPER.md)). Det som används sällan ligger under **Mer (⋯)**. Musen eller pennan som vilar över en knapp visar ett tips, och **Hjälp (?)** visar korta explanogram om hur man gör (raka figurer, lassot, snabbmenyn, zoomen och explanogram) och förklarar alla knappar.
+Verktygsraden är en rad (se [DESIGNPRINCIPER.md](DESIGNPRINCIPER.md)). Först kommer det som alltid ligger still: blocket, de tre pennorna, paletten, sudd, lasso, ångra och gör om. Efter snedstrecket kommer resten så långt det får plats. Det som inte får plats ligger överst under **Mer (⋯)**, och väljer man något där byter det plats med den knapp som använts längst sedan. Musen eller pennan som vilar över en knapp visar ett tips, och **Hjälp (?)** visar korta explanogram om hur man gör (raka figurer, lassot, snabbmenyn, zoomen och explanogram) och förklarar alla knappar.
 
 | Verktyg | Vad det gör |
 |---|---|
 | Snabbmeny (◎) | Håll fingret på knappen: snabbmenyn med 8 val syns där pennan är eller senast var, tills du släpper. |
-| Penna | Skriver med vald färg och tjocklek. Tryckkänslig med penna. När en penna har använts ritar fingrar inte längre, som skydd mot handflatan. |
+| Penna (tre) | Skriver med pennans färg och tjocklek. Ett tryck väljer pennan, ett till öppnar färg och tjocklek. Tryckkänslig med penna. När en penna har använts ritar fingrar inte längre, som skydd mot handflatan. |
 | Raka figurer | Rita ett streck, en fyrkant eller en ring och **håll kvar pennan en halv sekund** innan du lyfter. Då blir det en rak linje, rektangel (eller kvadrat) eller ellips (eller cirkel), och det syns innan du lyfter. Nästan vågrätt eller lodrätt blir det helt. Ritar du vidare i stället för att lyfta är strecket kvar som du ritade det. Former under en centimeter och sådant som inte liknar en figur rättas aldrig. **Ångra** ger tillbaka det handritade. **Ändra efteråt:** tryck på figuren med lassot. Linjen har ett handtag i varje ände och hakar i vågrätt, lodrätt och 45°. Rektangeln ändras i hörnen. Cirkeln ändrar radien i hörnen, och drar du i en sida blir den en ellips. Det vita handtaget vrider rektanglar och ellipser. Bara en ensam vald figur har handtag, aldrig vanlig skrift. |
-| Färg | Knappen visar vald färg. Menyn har svart, blått och rött. Att välja färg byter inte verktyg. |
-| Tjocklek | Knappen visar vald tjocklek. Menyn har tunn, mellan och tjock. |
+| Färg och tjocklek (paletten) | Ändrar den valda pennan, eller den senast valda, utan att byta verktyg. Sex färdiga färger, fyra platser för egna (med RGB och HSV under **Värden**), tunn, mellan och tjock, och **Återställ**. En ljus egen färg ger en varning. Turkos är handledarens och går inte att välja. Valet sparas på enheten. På de smalaste telefonerna ryms inte knappen: tryck på den valda pennan. |
 | Zoom (100 %) | Visar zoomen. Zooma med lassot (Zooma → Anpassa till området, 150, 200 eller 300 %), med dubbeltryck och dra med ett finger (nedåt in, uppåt ut), eller Ctrl + hjul, upp till 400 %. Ett finger scrollar då även i sidled. Tryck på procenten för att gå tillbaka till 100 %. Det finns ingen nypzoom med två fingrar. |
 | Sudd | Tar bort hela penndrag och handledarens anteckningar när man suddar över texten. Påverkar aldrig uppgifter. Ångra tar tillbaka. |
 | Markera (under Mer) | Flytta och ändra storlek på uppgiftsbilder. Klicka på ett tips för att dämpa det. |
@@ -45,7 +44,7 @@ Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DE
 | Lägg till beskrivning | Under **Skriv en fråga eller beskrivning** i raden vid det markerade: din text sparas ord för ord och läses upp när det markerade ritas i ▶. Lämnar du fältet tomt skriver AI:n ett förslag (inga lösningar i webbappen). Skriver du en egen medan AI:n tänker är det din som gäller. Den går att ändra i Ordningen. Är steget borttaget ur uppspelningen läses beskrivningen när steget visas igen. |
 | Ångra / Gör om | Ctrl+Z och Ctrl+Shift+Z (eller Ctrl+Y). |
 | Linjal | Lägger fram en linjal (cm och mm) som går ut till sidans kanter. Flytta den med ett finger, rotera med två (eller med vredet/mushjulet); den fastnar vid 0°, 45° och 90°. Börja ett drag nära kanten så blir strecket rakt längs den. Strecken är vanliga drag (Ångra och Sudd fungerar). |
-| Snabbmeny | **Håll fingret på knappen Snabbmeny** (längst till vänster): menyn syns direkt där pennspetsen är, hovrar eller senast var, och försvinner när fingret släpps. Välj med pennan medan fingret håller. Ett kort tryck (eller musklick) låter menyn stå kvar. Långt tryck med pennan (Chromebook), ett finger som hålls still (iPad) eller högerklick öppnar också en meny som står kvar. Det är en cirkelmeny med 8 fasta platser som väderstreck: pennorna svart (upp), röd (snett upp till höger) och blå (snett upp till vänster), **Ångra** till vänster, **Gör om** till höger, **Sudd** nedåt, **Lasso** snett ned till vänster och **Zoom 100 %** snett ned till höger. Pennorna väljer pennan i den färgen. Dra mot ett val och lyft pennan, eller tryck på valet. Det går lika bra på den grå ytan runt papperet. Det du valde visas en kort stund vid skärmens kant, så att platsen är fri för nästa svajp. |
+| Snabbmeny | **Håll fingret på knappen Snabbmeny** (efter snedstrecket eller under Mer): menyn syns direkt där pennspetsen är, hovrar eller senast var, och försvinner när fingret släpps. Välj med pennan medan fingret håller. Ett kort tryck (eller musklick) låter menyn stå kvar. Långt tryck med pennan (Chromebook), ett finger som hålls still (iPad) eller högerklick öppnar också en meny som står kvar. Det är en cirkelmeny med 8 fasta platser som väderstreck: de tre pennorna med dina färger (den första upp, den tredje snett upp till höger och den andra snett upp till vänster), **Ångra** till vänster, **Gör om** till höger, **Sudd** nedåt, **Lasso** snett ned till vänster och **Zoom 100 %** snett ned till höger. Pennorna väljer samma penna som i raden. Dra mot ett val och lyft pennan, eller tryck på valet. Det går lika bra på den grå ytan runt papperet. Det du valde visas en kort stund vid skärmens kant, så att platsen är fri för nästa svajp. |
 | Bläddra (under Mer) | Scrolla med fingret. Mushjul och styrplatta fungerar alltid. När en penna (stylus) har använts scrollar fingret även i pennläget, medan pennan skriver. |
 | Infoga uppgift / Ctrl+V / dra in | Lägger in en bild på uppgiften. Du beskär den först. Den nya bilden är markerad: dra i hörnen för att ändra storlek, eller välj pennan och skriv rakt på den (då är den låst). Senare: välj lassot och tryck på bilden, med pennan eller fingret. Ska skriften på bilden skalas med ringar du in den först och trycker sedan på bilden. |
 | Infoga uppgift → Ta foto | Öppnar kameran i appen. *Byt kamera* växlar mellan fram- och bakkamera. Tillåt kameran i webbläsaren första gången. |
@@ -61,7 +60,7 @@ Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DE
 | Helskärm (under Mer) | Helskärm av/på. Behövs i surfplattläge, där tangentbordet är avstängt. Med tangentbord: tangenten med en ruta med hörn (ovanför 5) eller F11. |
 | Rotera (under Mer) | Vrider skärmen om enheten tillåter det, annars visas kortkommandot **Ctrl + Shift + ⟳** (uppdatera-tangenten). |
 
-Allt sparas automatiskt i webbläsaren (IndexedDB). Du kan ha flera block. *Radera block* under Mer raderar blocket, och × i sidans hörn raderar sidan (det går att ångra). Penndragen är lika tunna som handledarens text. Verktygsraden är alltid en rad: på iPad krymper den, och får knapparna inte plats (telefon, delad skärm) flyttar de till en egen del överst under **Mer**.
+Allt sparas automatiskt i webbläsaren (IndexedDB). Du kan ha flera block. *Radera block* under Mer raderar blocket, och × i sidans hörn raderar sidan (det går att ångra). Penndragen är lika tunna som handledarens text. Verktygsraden är alltid en rad: får knapparna efter snedstrecket inte plats flyttar de till en egen del överst under **Mer**. I artefakten visas sparstatusen under Mer, och en röd prick på Mer betyder att något inte är sparat.
 
 ### Mapp för blocken
 
@@ -205,7 +204,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-PIE-04 | Snabbmenyn har exakt 8 val på fasta väderstreck (designprincip 6) | e2e |
 | K-EDIT-03 | Avbryter systemet ett penndrag (pointercancel) finns det som hann skrivas kvar, och nästa drag fungerar direkt | e2e |
 | K-HINT-05 | Sudda över ett tips tar bort det (Ångra tar tillbaka), ett tryck med lassot + Radera tar bort tips | e2e |
-| K-TOOLBAR-02 | På smal skärm ligger menyerna (Mer, Färg, Tjocklek) helt inne på skärmen. På telefonen scrollar Mer och Inställningar när de inte får plats | e2e |
+| K-TOOLBAR-02 | På smal skärm ligger menyn Mer och rutan Färg och tjocklek helt inne på skärmen. På telefonen scrollar Mer och Inställningar när de inte får plats | e2e |
 | K-PIE-05 | Fingret på knappen Snabbmeny visar menyn där pennan senast var; pennan väljer; släpps fingret försvinner menyn; ett kort tryck låter den stå kvar | e2e |
 | K-PIE-06 | En svajp som passerar ett val och släpps utanför menyn väljer det; ett tryck utanför stänger | e2e |
 | K-PIE-07 | Ett stilla finger öppnar snabbmenyn även med suddet, utan att något suddas | e2e |
@@ -217,7 +216,9 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-TOOLBAR-03 | Verktygsraden är en rad på alla bredder och täcker inte felmeddelanden, allt ryms på iPad, och på smal skärm ligger det som inte får plats överst under Mer (webbappen och artefakten) | e2e |
 | K-TOOLBAR-04 | Menyn i raden vid lassot ligger inne på skärmen även längst ned | e2e |
 | K-TOOLBAR-01 | Verktygsraden ryms på en rad i 1366×768, samma knappar syns med alla verktyg och inget flyttas när en meny fälls ut (alla fyra versionerna) | e2e |
-| K-PEN-01 | Färg och tjocklek har egna knappar som visar valet och inte byter verktyg; snabbmenyns färger väljer pennan | e2e |
+| K-PEN-01 | Tre pennor med egen färg och tjocklek; paletten byter inte verktyg; snabbmenyn har samma pennor; valet finns kvar efter omladdning | e2e |
+| K-PEN-02 | Färdiga färger har minst 5:1 mot vitt; egen ljus färg ger en varning; turkos går inte att välja | enhet, e2e |
+| K-TOOLBAR-05 | Det man väljer under Mer byter plats med den knapp efter snedstrecket som använts längst sedan; pennor, sudd, lasso, ångra och gör om ligger still | enhet, e2e |
 | K-ZOOM-02 | Dubbeltryck med fingret zoomar mjukt till 200 % runt platsen, som står still under fingret | e2e |
 | K-ZOOM-01 | Lasso → Zooma anpassar eller ger vald procent, Zoom 100 % i snabbmenyn, två fingrar zoomar inte, dubbeltryck och dra zoomar (inte med penna), ett finger scrollar i sidled, Ctrl + hjul zoomar | e2e + enhet |
 | K-HELP-01 | Tips vid hovring med mus och penna men inte vid beröring; Hjälp förklarar varje knapp i raden och under Mer (alla fyra versionerna) | e2e |
