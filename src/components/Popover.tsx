@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * En knapp i verktygsraden som fäller ut en liten meny under sig. Menyn lägger
  * sig över sidan och flyttar aldrig något i raden. Den stängs vid ett val, vid
- * tryck utanför och med Esc.
+ * tryck utanför och med Esc. Den ligger sist i sidan, inte i raden: på iPhone
+ * klipps annars menyn bort av raden som scrollar.
  */
 export function Popover({
   label,
@@ -12,6 +14,7 @@ export function Popover({
   menuLabel,
   align = "start",
   className = "icon",
+  inline = false,
   children,
 }: {
   label: string;
@@ -20,15 +23,18 @@ export function Popover({
   menuLabel: string;
   align?: "start" | "end";
   className?: string;
+  /** Menyn ligger kvar bredvid knappen, för rader som själva följer med sidan. */
+  inline?: boolean;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const outside = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
+      if (!root.current?.contains(e.target as Node) && !menu.current?.contains(e.target as Node)) setOpen(false);
     };
     const esc = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -44,7 +50,6 @@ export function Popover({
     };
   }, [open]);
 
-  const menu = useRef<HTMLDivElement>(null);
   // Lägg menyn under knappen, eller ovanför när den inte får plats där. Alltid inne på skärmen.
   useLayoutEffect(() => {
     if (!open) return;
@@ -75,19 +80,32 @@ export function Popover({
   // Fokus till det valda (eller första) alternativet när menyn öppnas.
   useEffect(() => {
     if (!open) return;
-    const items = root.current?.querySelectorAll<HTMLElement>("[role^=menuitem]");
-    const checked = root.current?.querySelector<HTMLElement>('[aria-checked="true"]');
+    const items = menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]");
+    const checked = menu.current?.querySelector<HTMLElement>('[aria-checked="true"]');
     (checked ?? items?.[0])?.focus({ preventScroll: true });
   }, [open]);
 
   const onMenuKey = (e: React.KeyboardEvent) => {
+    if (e.key === "Tab") {
+      // Menyn ligger sist i sidan, så Tab ska utgå från knappen: bakåt stannar på den, framåt går till nästa.
+      if (e.shiftKey) e.preventDefault();
+      root.current?.querySelector("button")?.focus();
+      setOpen(false);
+      return;
+    }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
-    const items = [...(root.current?.querySelectorAll<HTMLElement>("[role^=menuitem]") ?? [])];
+    const items = [...(menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]") ?? [])];
     const i = items.indexOf(document.activeElement as HTMLElement);
     const next = items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length];
     next?.focus();
   };
+
+  const list = open && (
+    <div ref={menu} className="popover no-print" role="menu" aria-label={menuLabel} onKeyDown={onMenuKey}>
+      {children(() => setOpen(false))}
+    </div>
+  );
 
   return (
     <span className={`popover-root ${align}`} ref={root}>
@@ -101,11 +119,7 @@ export function Popover({
       >
         {trigger}
       </button>
-      {open && (
-        <div ref={menu} className="popover" role="menu" aria-label={menuLabel} onKeyDown={onMenuKey}>
-          {children(() => setOpen(false))}
-        </div>
-      )}
+      {list && (inline ? list : createPortal(list, document.body))}
     </span>
   );
 }

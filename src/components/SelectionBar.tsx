@@ -212,7 +212,7 @@ function Bar() {
         <BarButton t={SELECTION.ask} disabled={thinking} onClick={() => void s().askTutor(lasso)} />
         <BarButton t={SELECTION.write} active={asking} onClick={() => setAsking((a) => !a)} />
         {canSpeak() && <BarButton t={SELECTION.speak} active={isListening} disabled={thinking} onClick={speak} />}
-        <Popover label={SELECTION.zoom.label} tip={SELECTION.zoom.tip} trigger={<SELECTION.zoom.icon size={20} strokeWidth={1.8} aria-hidden />} menuLabel="Zooma">
+        <Popover label={SELECTION.zoom.label} tip={SELECTION.zoom.tip} trigger={<SELECTION.zoom.icon size={20} strokeWidth={1.8} aria-hidden />} menuLabel="Zooma" inline>
           {(close) => (
             <>
               {[

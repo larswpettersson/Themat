@@ -195,7 +195,7 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-PIE-04 | Snabbmenyn har exakt 8 val på fasta väderstreck (designprincip 6) | e2e |
 | K-EDIT-03 | Avbryter systemet ett penndrag (pointercancel) finns det som hann skrivas kvar, och nästa drag fungerar direkt | e2e |
 | K-HINT-05 | Sudda över ett tips tar bort det (Ångra tar tillbaka), ett tryck med lassot + Radera tar bort tips | e2e |
-| K-TOOLBAR-02 | På smal skärm ligger menyerna (Mer, Färg, Tjocklek) helt inne på skärmen | e2e |
+| K-TOOLBAR-02 | På smal skärm ligger menyerna (Mer, Färg, Tjocklek) helt inne på skärmen. På telefonen scrollar Mer och Inställningar när de inte får plats | e2e |
 | K-PIE-05 | Fingret på knappen Snabbmeny visar menyn där pennan senast var; pennan väljer; släpps fingret försvinner menyn; ett kort tryck låter den stå kvar | e2e |
 | K-PIE-06 | En svajp som passerar ett val och släpps utanför menyn väljer det; ett tryck utanför stänger | e2e |
 | K-PIE-07 | Ett stilla finger öppnar snabbmenyn även med suddet, utan att något suddas | e2e |
