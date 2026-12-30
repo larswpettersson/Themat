@@ -214,7 +214,6 @@ button.icon {
   height: 26px;
   margin: 0 4px;
   background: #a8a29e;
-  transform: rotate(20deg);
 }
 .toolbar .slash[hidden] {
   display: none;

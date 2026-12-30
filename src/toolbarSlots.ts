@@ -1,5 +1,5 @@
 /**
- * Knapparna efter snedstrecket i verktygsraden. Ordningen är fast: det enda som
+ * Knapparna efter avdelaren i verktygsraden. Ordningen är fast: det enda som
  * flyttar något är att man väljer en knapp som ligger under Mer. Den byter då
  * plats med den synliga knapp som använts längst sedan.
  */

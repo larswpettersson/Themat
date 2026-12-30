@@ -2143,7 +2143,7 @@ test("K-PEN-02: egen färg väljs fritt, en ljus ger en varning och turkos går 
   await expect(panel.getByRole("button", { name: "Egen färg 1" })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("K-TOOLBAR-05: det man väljer under Mer kommer in efter snedstrecket, och pennorna ligger still", async ({ page }) => {
+test("K-TOOLBAR-05: det man väljer under Mer kommer in efter avdelaren, och pennorna ligger still", async ({ page }) => {
   await page.setViewportSize({ width: 507, height: 800 });
   const bar = page.locator("header.toolbar");
   const play = bar.getByRole("button", { name: "Spela upp" });

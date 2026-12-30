@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseSlots, touchSlot } from "./toolbarSlots";
 
-describe("K-TOOLBAR-05: knapparna efter snedstrecket", () => {
+describe("K-TOOLBAR-05: knapparna efter avdelaren", () => {
   const start = parseSlots(null);
 
   it("börjar med Spela upp och Hjälp, och tål trasig lagring", () => {
