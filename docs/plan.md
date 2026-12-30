@@ -72,9 +72,9 @@ Themat får profilen i [HFA-DS designprinciper, avsnitt 3.4](https://github.com/
 - Handledaren förblir turkos och får en egen variabel, skild från knappfärgen som i dag har samma värde.
 - Mörkt tema ingår inte.
 
-### Förslag: så guidar appen till semantiska färger
+### Så guidar appen till semantiska färger
 
-Inte beslutat. Eleven väljer alltid själv. Appen guidar genom de färdiga färgerna och genom varningen för för ljusa färger. Den visar ingen innebörd för varje färg, eftersom det ger mer att ta ställning till ([princip 8](../DESIGNPRINCIPER.md)).
+Beslutat: ingen innebörd visas för varje färg, och färgvalet gör inga AI-anrop. Eleven väljer alltid själv. Förslaget är att appen guidar genom de färdiga färgerna och genom varningen för för ljusa färger.
 
 ## 6. Egna pennfärger
 
@@ -125,4 +125,3 @@ Färgerna finns i `src/penColors.ts`. Snabbmenyn letar i dag upp pennorna på na
 - Appens namn. Themat används tills vidare.
 - Vilken röst som ska läsa explanogrammen.
 - Om enhetens röst ska läsa tipsen även på dator.
-- Om appen ska visa en innebörd för varje färg (del 5). Förslaget är nej.

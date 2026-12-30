@@ -72,9 +72,9 @@ Themat gets the brand profile in [HFA-DS design principles, section 3.4](https:/
 - The tutor stays turquoise and gets its own variable, separate from the button colour, which has the same value today.
 - No dark theme.
 
-### Proposal: how the app guides towards semantic colours
+### How the app guides towards semantic colours
 
-Not decided. The student always chooses. The app guides through the ready colours and the warning for colours that are too light. It shows no meaning for each colour, since that gives more to take a stand on ([principle 8](../DESIGN-PRINCIPLES.md)).
+Decided: no meaning is shown for each colour, and choosing a colour makes no AI calls. The student always chooses. The proposal is that the app guides through the ready colours and the warning for colours that are too light.
 
 ## 6. Your own pen colours
 
@@ -125,4 +125,3 @@ The colours are in `src/penColors.ts`. The pie menu finds pens by name today and
 - The app's name. Themat is used for now.
 - Which voice reads the explanograms.
 - Whether the device voice should read hints on computers too.
-- Whether the app should show a meaning for each colour (part 5). The proposal is no.
