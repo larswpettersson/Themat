@@ -3785,3 +3785,67 @@ test("K-LJUD-07: går mappen inte att nå försvinner blocket ändå ur appen n�
   await expect(page.getByLabel("Välj block").locator("option", { hasText: "Block med ljud" })).toHaveCount(0);
   await expect(page.getByText("Block med ljud är raderat här, men mappen Themat gick inte att nå.")).toBeVisible();
 });
+
+test("K-AMNE-06: utskrift väljer inget ämne åt eleven, och ett gammalt eget namn går att ta bort", async ({ page }) => {
+  await page.evaluate(() => (window.print = () => {}));
+  await draw(page, [100, 100], [300, 140]);
+  const blocks = page.getByLabel("Välj block");
+  const before = await blocks.locator("option").allTextContents();
+  await menuItem(page, "Spara");
+  const save = page.getByRole("dialog", { name: "Spara" });
+  await expect(save.getByLabel("Ämne")).toHaveValue("");
+  await save.getByRole("button", { name: "Skriv ut / PDF" }).click();
+  await expect(page.getByTestId("page-header")).toHaveCount(0);
+  expect(await blocks.locator("option").allTextContents()).toEqual(before);
+
+  // Väljer eleven ett ämne gäller det.
+  await menuItem(page, "Spara");
+  await save.getByLabel("Ämne").selectOption("matte");
+  await save.getByRole("button", { name: "Skriv ut / PDF" }).click();
+  await expect(page.getByTestId("page-header")).toHaveText(/^Matte · /);
+
+  // Ett block med ett eget namn från förr: namnet står kvar tills eleven tömmer rubriken.
+  await page.evaluate(async () => {
+    const path = "/src/store.ts";
+    const { useStore } = await import(path);
+    const { notebook, index } = useStore.getState();
+    const { drive: _, ...old } = notebook;
+    useStore.setState({ notebook: { ...old, title: "prov_260115" }, index });
+  });
+  await expect(page.getByTestId("page-header")).toHaveCount(0);
+  await menuItem(page, "Ämne och rubrik");
+  const dialog = page.getByRole("dialog", { name: "Ämne och rubrik" });
+  await expect(dialog.getByLabel("Rubrik")).toHaveValue("prov_260115");
+  await dialog.getByLabel("Rubrik").fill("");
+  await dialog.getByRole("button", { name: "Klar" }).click();
+  await expect(blocks.locator("option:checked")).toHaveText(/^Block \d/);
+});
+
+test("K-AMNE-07: ämnet som byts medan blocket sparas i Drive gäller", async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("themat.settings", JSON.stringify({ apiKey: "sk-ant-test", googleClientId: "test.apps.googleusercontent.com" })),
+  );
+  await page.reload();
+  const uploads = await mockGoogle(page);
+  // Uppladdningen dröjer tills ämnet har bytts.
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("https://www.googleapis.com/upload/**", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await draw(page, [100, 100], [300, 140]);
+  await menuItem(page, "Spara");
+  const save = page.getByRole("dialog", { name: "Spara" });
+  await save.getByLabel("Ämne").selectOption("matte");
+  await save.getByRole("button", { name: "Spara i Google Docs" }).click();
+  await menuItem(page, "Ämne och rubrik");
+  const dialog = page.getByRole("dialog", { name: "Ämne och rubrik" });
+  await dialog.getByRole("button", { name: "Fysik" }).click();
+  await dialog.getByLabel("Rubrik").fill("Fart");
+  await dialog.getByRole("button", { name: "Klar" }).click();
+  release();
+  await expect(page.getByRole("status").filter({ hasText: "Sparat i Google Drive" })).toBeVisible({ timeout: 15000 });
+  expect(uploads).toHaveLength(2);
+  await expect(page.getByTestId("page-header")).toHaveText(/^Fysik · Fart · /);
+});

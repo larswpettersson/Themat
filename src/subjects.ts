@@ -34,10 +34,10 @@ export function dateText(date: string, year: boolean): string {
   return d.toLocaleDateString("sv-SE", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) });
 }
 
-/** Dagen då eleven började i blocket: det äldsta på sidorna, annars i dag. */
+/** Dagen då eleven började i blocket: elevens äldsta på sidorna, annars i dag. */
 export function startedOn(nb: Notebook): string {
   let first = Date.now();
-  for (const p of nb.pages) for (const e of p.elements) if (e.meta.createdAt > 0) first = Math.min(first, e.meta.createdAt);
+  for (const p of nb.pages) for (const e of p.elements) if (e.meta.author === "student" && e.meta.createdAt > 0) first = Math.min(first, e.meta.createdAt);
   return yymmdd(new Date(first));
 }
 
@@ -60,29 +60,41 @@ function fromTitle(title: string): Label | null {
 const AUTO = /^(Mitt block|Block \d{1,2} \p{L}+\.?)$/u;
 
 /**
- * Ämne och rubrik för ett block. Listan i artefakten och på servern har bara
- * namnet, och då läses de ur det. Har ett äldre block bytt namn gäller namnet.
+ * Ämne och rubrik för en post i listan eller ett block. Listan i artefakten och
+ * på servern har bara namnet (inget subject), och bara då läses de ur det. Annars
+ * gäller Notebook.drive, och ett namn som eleven har valt är rubriken.
  */
 export function labelOf(title: string, link?: Partial<Label>): Label {
-  const { subject = "", name = "", date = "" } = link ?? {};
+  if (link?.subject === undefined) return fromTitle(title) ?? { subject: "", name: AUTO.test(title) ? "" : title, date: "" };
+  const { subject, name = "", date = "" } = link;
   if (date && (title === titleOf({ subject, name, date }) || title === fileName(subject, date, name))) return { subject, name, date };
-  return fromTitle(title) ?? { subject, name: AUTO.test(title) ? "" : title, date };
+  return { subject, name: AUTO.test(title) ? "" : title, date };
+}
+
+/**
+ * Ämne och rubrik för ett helt block. Utan Notebook.drive är namnet ett filnamn
+ * bara när det börjar med ett färdigt ämne, så att "prov_260115" förblir elevens namn.
+ */
+export function blockLabel(nb: Pick<Notebook, "title" | "drive">): Label {
+  if (nb.drive) return labelOf(nb.title, nb.drive);
+  const file = fromTitle(nb.title);
+  return file && SUBJECTS.includes(file.subject) ? file : labelOf(nb.title, { subject: "" });
 }
 
 /** Raden överst på sidan. Tom när varken ämne eller rubrik är valt. */
 export function headerOf(nb: Notebook): string {
-  const { subject, name, date } = labelOf(nb.title, nb.drive);
+  const { subject, name, date } = blockLabel(nb);
   if (!date || (!subject && !name)) return "";
   const short = name.length > 70 ? `${name.slice(0, 69).trimEnd()}…` : name;
   return [capital(subject), short, dateText(date, true)].filter(Boolean).join(" · ");
 }
 
-export const entryOf = (nb: Pick<Notebook, "id" | "title" | "updatedAt" | "drive">): NotebookIndexEntry => ({
-  id: nb.id,
-  title: nb.title,
-  updatedAt: nb.updatedAt,
-  ...(nb.drive && { subject: nb.drive.subject, name: nb.drive.name, date: nb.drive.date }),
-});
+export function entryOf(nb: Pick<Notebook, "id" | "title" | "updatedAt" | "drive">): NotebookIndexEntry {
+  const label = nb.drive ?? blockLabel(nb);
+  // Tomma fält säger att blocket saknar ämne, så att namnet inte tolkas i listan.
+  const { subject, name, date } = label.date ? label : { subject: "", name: "", date: "" };
+  return { id: nb.id, title: nb.title, updatedAt: nb.updatedAt, subject, name, date };
+}
 
 /** Blockets namn i listan. Ämnet står redan i gruppens rubrik. */
 export function entryText(e: NotebookIndexEntry): string {
@@ -136,5 +148,5 @@ export function rememberSubject(subject: string): void {
 
 /** Ämne och rubrik från en dialog. Datumet sätts första gången och behålls. */
 export function linkFor(nb: Notebook, subject: string, name: string): DriveLink {
-  return { ...nb.drive, subject: cleanSubject(subject), name: name.trim(), date: nb.drive?.date || fromTitle(nb.title)?.date || startedOn(nb) };
+  return { ...nb.drive, subject: cleanSubject(subject), name: name.trim(), date: nb.drive?.date || blockLabel(nb).date || startedOn(nb) };
 }

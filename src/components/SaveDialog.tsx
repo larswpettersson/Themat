@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { fileName } from "../google/fileName";
 import { useStore } from "../store";
-import { capital, labelOf, lastSubject, linkFor, rememberSubject, subjectChoices } from "../subjects";
+import { blockLabel, capital, linkFor, rememberSubject, subjectChoices } from "../subjects";
 import { ARTEFACT, GOOGLE } from "../platform";
 
 /** Spara blocket: välj ämne och rubrik, datumet sätts automatiskt. */
@@ -18,9 +18,8 @@ function SaveForm() {
   const { setSaveOpen, printAs, saveFile, saveToDrive } = useStore.getState();
   const [start] = useState(() => {
     const { index } = useStore.getState();
-    const now = nb ? labelOf(nb.title, nb.drive) : { subject: "", name: "" };
-    const subject = now.subject || lastSubject(index) || "matte";
-    return { subject, name: now.name, choices: subjectChoices(index, subject), date: nb ? linkFor(nb, "", "").date : "" };
+    const { subject, name } = nb ? blockLabel(nb) : { subject: "", name: "" };
+    return { subject, name, choices: subjectChoices(index, subject), date: nb ? linkFor(nb, "", "").date : "" };
   });
   const [subject, setSubject] = useState(start.subject);
   const [name, setName] = useState(start.name);
@@ -41,6 +40,7 @@ function SaveForm() {
         <label>
           Ämne
           <select value={subject} onChange={(e) => setSubject(e.target.value)}>
+            <option value="">Inget ämne</option>
             {start.choices.map((s) => (
               <option key={s} value={s}>
                 {capital(s)}

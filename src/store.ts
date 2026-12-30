@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { boundsOf, boxesOverlap, clusterBoxes, strokeHit, unionBox } from "./geometry";
 import { measureHintText } from "./measure";
 import { fileName } from "./google/fileName";
-import { entryOf, linkFor, rememberSubject, titleOf } from "./subjects";
+import { blockLabel, entryOf, linkFor, rememberSubject, titleOf } from "./subjects";
 import { composeText } from "./handwriting/compose";
 import { bubbleBox, clampHint } from "./hints/bubble";
 import { followTargets } from "./hints/link";
@@ -59,6 +59,22 @@ const newPage = (): Page => ({ id: uid(), elements: [] });
 
 function newNotebook(title: string): Notebook {
   return { id: uid(), title, pages: [newPage()], updatedAt: Date.now(), round: 0, lastAskAt: 0 };
+}
+
+/** Listan med blockets ämne och rubrik ifyllda. Ordningen och tiden ändras inte. */
+const withEntry = (index: NotebookIndexEntry[], id: string, nb: Notebook) =>
+  index.map((e) => (e.id === id ? { ...entryOf(nb), id, updatedAt: e.updatedAt } : e));
+
+/**
+ * Blocket och filnamnet när det sparas eller skrivs ut. Ämne och rubrik ändras
+ * bara om eleven har ändrat dem i rutan.
+ */
+function savedAs(nb: Notebook, subject: string, name: string) {
+  const drive = linkFor(nb, subject, name);
+  const title = fileName(drive.subject, drive.date, drive.name);
+  const now = blockLabel(nb);
+  const changed = drive.subject !== now.subject || drive.name !== now.name.trim();
+  return { title, changed, notebook: changed ? { ...nb, title, drive } : nb };
 }
 
 const SETTINGS_KEY = "themat.settings";
@@ -431,15 +447,25 @@ export const useStore = create<State>()((set, get) => ({
       }
     }
     const server = CLOUD ? await serverAnswers() : null;
-    const index = server?.index ?? (await storage.list()) ?? [];
+    let index = server?.index ?? (await storage.list()) ?? [];
     if (index.length === 0) {
       const nb = newNotebook("Mitt block");
       set({ index: [entryOf(nb)], notebook: nb, ready: true });
       return;
     }
+    // En lista som sparades före ämnena saknar dem. Här på enheten går blocken att läsa.
+    if (!ARTEFACT && !server) {
+      index = await Promise.all(
+        index.map(async (e) => {
+          if (e.subject !== undefined) return e;
+          const nb = await storage.load(e.id).catch(() => undefined);
+          return nb ? { ...entryOf(nb), id: e.id, updatedAt: e.updatedAt } : e;
+        }),
+      );
+    }
     const latest = [...index].sort((a, b) => b.updatedAt - a.updatedAt)[0];
     set({ index });
-    if (server) set({ notebook: server.notebook });
+    if (server) set({ notebook: server.notebook, index: server.notebook ? withEntry(index, server.notebook.id, server.notebook) : index });
     else await get().openNotebook(latest.id);
     // Gick blocket inte att läsa (t.ex. Drive svarar inte): börja med ett nytt.
     if (!get().notebook) get().createNotebook();
@@ -460,6 +486,8 @@ export const useStore = create<State>()((set, get) => ({
     usePlayer.getState().close();
     set({
       notebook: nb,
+      // Har listan bara namnet (artefakten, servern) vet vi ämne och rubrik först nu.
+      index: withEntry(get().index, id, nb),
       history: [],
       future: [],
       carry: null,
@@ -497,7 +525,8 @@ export const useStore = create<State>()((set, get) => ({
     const nb = get().notebook;
     if (!nb) return;
     const drive = linkFor(nb, subject, name);
-    if (!nb.drive && !drive.subject && !drive.name) return;
+    // Inget att ändra. Ett gammalt eget namn går däremot att ta bort.
+    if (!nb.drive && !drive.subject && !drive.name && !blockLabel(nb).name) return;
     rememberSubject(drive.subject);
     const notebook = { ...nb, title: titleOf(drive), drive, updatedAt: Date.now() };
     set((s) => ({ notebook, index: s.index.map((e) => (e.id === nb.id ? entryOf(notebook) : e)) }));
@@ -1124,13 +1153,11 @@ export const useStore = create<State>()((set, get) => ({
       set({ settingsOpen: true, notice: { kind: "error", message: "Lägg in Googles klient-ID under Inställningar först." } });
       return;
     }
-    const drive = linkFor(notebook, subject, name);
-    const title = fileName(drive.subject, drive.date, drive.name);
+    const { title, changed, notebook: saved } = savedAs(notebook, subject, name);
     set({ saveOpen: false, notice: { kind: "busy", message: `Sparar ${title} i Google Drive…` } });
     try {
       const [{ buildDocx }, g] = await Promise.all([import("./google/docx"), import("./google/drive")]);
-      const docx = await buildDocx({ ...notebook, title, drive }, title);
-      const saved = { ...notebook, title, drive };
+      const docx = await buildDocx(saved, title);
       const res = await g.saveToDrive({
         clientId: settings.googleClientId,
         name: title,
@@ -1140,7 +1167,11 @@ export const useStore = create<State>()((set, get) => ({
       });
       const cur = get().notebook;
       if (cur?.id === notebook.id) {
-        set({ notebook: { ...cur, title, drive: { ...drive, docId: res.docId, docUrl: res.docUrl, jsonId: res.jsonId } } });
+        // Har eleven bytt ämne eller rubrik under tiden gäller det.
+        const kept = changed && cur.title === notebook.title && cur.drive === notebook.drive ? saved : cur;
+        const link = kept.drive ?? { subject: "", name: "", date: linkFor(kept, "", "").date };
+        const next = { ...kept, pages: cur.pages, updatedAt: cur.updatedAt, drive: { ...link, docId: res.docId, docUrl: res.docUrl, jsonId: res.jsonId } };
+        set((s) => ({ notebook: next, index: s.index.map((e) => (e.id === next.id ? entryOf(next) : e)) }));
       }
       set({
         notice: {
@@ -1158,9 +1189,8 @@ export const useStore = create<State>()((set, get) => ({
   printAs(subject, name) {
     const nb = get().notebook;
     if (!nb) return;
-    const drive = linkFor(nb, subject, name);
-    const title = fileName(drive.subject, drive.date, drive.name);
-    set({ notebook: { ...nb, title, drive }, saveOpen: false });
+    const { title, notebook } = savedAs(nb, subject, name);
+    set((s) => ({ notebook, index: s.index.map((e) => (e.id === nb.id ? entryOf(notebook) : e)), saveOpen: false }));
     // Chrome föreslår dokumentets titel som filnamn i utskriftsdialogen.
     const old = document.title;
     document.title = title;
@@ -1171,9 +1201,7 @@ export const useStore = create<State>()((set, get) => ({
   async saveFile(subject, name) {
     const nb = get().notebook;
     if (!nb) return;
-    const drive = linkFor(nb, subject, name);
-    const title = fileName(drive.subject, drive.date, drive.name);
-    const next = { ...nb, title, drive };
+    const { title, notebook: next } = savedAs(nb, subject, name);
     set((s) => ({
       notebook: next,
       index: s.index.map((e) => (e.id === nb.id ? entryOf(next) : e)),

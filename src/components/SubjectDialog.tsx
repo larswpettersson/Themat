@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useStore } from "../store";
-import { capital, labelOf, lastSubject, subjectChoices, subjectKey } from "../subjects";
+import { blockLabel, capital, lastSubject, subjectChoices, subjectKey } from "../subjects";
 import { MORE } from "./toolHelp";
 
 /** Ämne och rubrik: när man börjar på ett nytt block, eller på blocket som är öppet. */
@@ -11,7 +11,7 @@ export function SubjectDialog() {
 
 function SubjectForm({ isNew }: { isNew: boolean }) {
   const { index, notebook: nb, setSubjectOpen, createNotebook, labelNotebook } = useStore.getState();
-  const [start] = useState(() => (isNew || !nb ? { subject: lastSubject(index), name: "" } : labelOf(nb.title, nb.drive)));
+  const [start] = useState(() => (isNew || !nb ? { subject: lastSubject(index), name: "" } : blockLabel(nb)));
   const [choices] = useState(() => subjectChoices(index, start.subject));
   const [subject, setSubject] = useState(start.subject);
   /** Texten i Eget ämne, eller null när fältet inte visas. */

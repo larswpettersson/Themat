@@ -40,6 +40,7 @@ describe("K-AMNE-01 ämne och rubrik på ett block", () => {
     const drive = { subject: "kemi", name: "pH-värden", date: "261230" };
     expect(labelOf("kemi_261230_ph-värden", drive).name).toBe("pH-värden");
     expect(labelOf("Min kemibok", drive)).toEqual({ subject: "kemi", name: "Min kemibok", date: "261230" });
+    expect(labelOf("matte_261215_bråk", drive)).toEqual({ subject: "kemi", name: "matte_261215_bråk", date: "261230" });
   });
 
   it("datumet är dagen då blocket började, och ändras inte sedan", () => {
@@ -47,7 +48,29 @@ describe("K-AMNE-01 ämne och rubrik på ett block", () => {
     const drive = linkFor(old, " Matte ", " Bråk ");
     expect(drive).toEqual({ subject: "matte", name: "Bråk", date: "261103" });
     expect(linkFor({ ...old, drive: { ...drive, docId: "d" } }, "fysik", "")).toEqual({ subject: "fysik", name: "", date: "261103", docId: "d" });
+  });
+
+  it("ett block utan drive med ett färdigt ämne i filnamnet räknas som filnamn", () => {
     expect(linkFor(block("fysik_261201_lab"), "fysik", "Lab").date).toBe("261201");
+    expect(entryText(entryOf(block("fysik_201201_lab")))).toBe("Lab · 1 dec. 2020");
+  });
+
+  it("ett helt block utan ämne tolkas inte som ett filnamn, inte heller i listan", () => {
+    const own = block("prov_260115");
+    expect(headerOf(own)).toBe("");
+    expect(entryText(entryOf(own))).toBe("prov_260115");
+    expect(grouped([entryOf(own)]).map((g) => g.subject)).toEqual([""]);
+  });
+
+  it("datumet räknar bara elevens eget, inte tips, uppgifter eller infogad text", () => {
+    const nb = block("Mitt block", undefined, new Date(2026, 10, 10, 12).getTime());
+    const at = new Date(2026, 10, 5, 12).getTime();
+    const bbox = { x: 0, y: 0, w: 1, h: 1 };
+    nb.pages[0].elements.push(
+      { id: "i", type: "image", meta: { author: "task", createdAt: at }, src: "", naturalW: 1, naturalH: 1, box: bbox },
+      { id: "a", type: "stroke", meta: { author: "ai", createdAt: at }, points: [[0, 0, 1]], color: "#000", size: 3, pressure: true, bbox },
+    );
+    expect(linkFor(nb, "matte", "").date).toBe("261110");
   });
 
   it("egna ämnen: ett som redan finns återanvänds, och bara tecken blir inget ämne", () => {

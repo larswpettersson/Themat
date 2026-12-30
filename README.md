@@ -53,7 +53,7 @@ Verktygsraden är en rad med samma ikoner hela tiden (se [DESIGNPRINCIPER.md](DE
 | Dämpa tips | Visar alla tips med 30 % opacitet. Äldre tips dämpas automatiskt när nya kommer. |
 | Nytt block (under Mer) | Välj ämne, skriv en rubrik och tryck **Börja**. Ämnet du använde senast är redan valt. **Hoppa över** ger ett block utan ämne. Saknas ämnet: välj *Eget ämne*. Det blir en egen knapp så länge något block använder det. |
 | Ämne och rubrik (under Mer) | Ändrar ämne och rubrik på blocket som är öppet, även på äldre block. Ämne, rubrik och datumet då blocket började står på en liten rad överst på varje sida, även i utskrift och i dokumentet. Raden skickas inte till handledaren, och pennan skriver över den. **Välj block** visar blocken efter ämne, med det senaste först. |
-| Spara (under Mer) | Välj ämne och rubrik, om det inte redan är gjort. Filnamnet blir `ämne_ÅÅMMDD_rubrik`, till exempel `matte_261214_uppgift`. **Spara som fil** sparar blocket i appens format (`.themat.json`); i Filer-rutan kan du välja Google Drive. **Spara i Google Docs** lägger ett dokument i mappen *Themat* i Drive (syns när ett Google klient-ID är inlagt). **Skriv ut / PDF** öppnar utskriftsrutan med filnamnet ifyllt, och där kan du välja *Spara på Google Drive* eller *Spara som PDF*. |
+| Spara (under Mer) | Välj ämne och rubrik, om det inte redan är gjort. Står det *Inget ämne* får blocket inget ämne. Filnamnet blir `ämne_ÅÅMMDD_rubrik`, till exempel `matte_261214_uppgift`. **Spara som fil** sparar blocket i appens format (`.themat.json`); i Filer-rutan kan du välja Google Drive. **Spara i Google Docs** lägger ett dokument i mappen *Themat* i Drive (syns när ett Google klient-ID är inlagt). **Skriv ut / PDF** öppnar utskriftsrutan med filnamnet ifyllt, och där kan du välja *Spara på Google Drive* eller *Spara som PDF*. |
 | Från Drive (under Mer) | Öppnar ett block som sparats i Google Drive. Knappen syns när ett Google klient-ID är inlagt. |
 | Öppna fil (under Mer) | Öppnar ett block som sparats med *Spara som fil*. Det går också att dra in filen på sidan. |
 | Helskärm (under Mer) | Helskärm av/på. Behövs i surfplattläge, där tangentbordet är avstängt. Med tangentbord: tangenten med en ruta med hörn (ovanför 5) eller F11. |
@@ -188,6 +188,8 @@ Ett block med 200 drag blir ungefär 5 gånger mindre än förut, trots att tide
 | K-AMNE-03 | Nytt block frågar efter ämne och rubrik. De står överst på varje sida, under skriften, och i listan efter omladdning. Hoppa över och Avbryt fungerar | e2e |
 | K-AMNE-04, A-AMNE-01 | Ämne och rubrik går att ändra och ta bort, med eget ämne. Filnamnet följer med, även i Drive | e2e |
 | K-AMNE-05 | Rutan får plats på telefon och iPad. Ämne och rubrik skickas inte till handledaren, men är med i dokumentet | e2e |
+| K-AMNE-06 | Spara och utskrift väljer inget ämne åt eleven, och ett gammalt eget namn går att ta bort | e2e |
+| K-AMNE-07 | Ämne och rubrik som ändras medan blocket sparas i Drive gäller | e2e |
 | K-SAVE-01 | Filnamnet är `ämne_ÅÅMMDD_rubrik` och säkert för Drive | enhet |
 | K-SAVE-02 | Spara i Google Docs skapar dokument och JSON i mappen Themat (Google mockat) | e2e |
 | K-SAVE-03 | Från Drive öppnar ett sparat block (Google mockat) | e2e |
