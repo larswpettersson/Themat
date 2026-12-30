@@ -3540,6 +3540,105 @@ test("K-LJUD-08: osparade inspelningar är kvar när det sparade ljudet med Kore
   await expect(section.getByRole("button", { name: /^Lyssna/ })).toHaveCount(0);
 });
 
+test("K-LJUD-09: egen röst sparas utan telefonens bearbetning och med diskanten kvar, och bakgrundsljud går att dämpa", async ({ page }) => {
+  // Låtsasmikrofonen spelar en låg och en hög ton. "strict" klarar inte valen, som en del headset.
+  await page.addInitScript(() => {
+    const w = window as unknown as { asked: unknown[]; strict: boolean };
+    w.asked = [];
+    w.strict = false;
+    navigator.mediaDevices.getUserMedia = async (c) => {
+      w.asked.push(c!.audio);
+      if (w.strict && c!.audio !== true) throw Object.assign(new Error(), { name: "OverconstrainedError" });
+      const ctx = new AudioContext();
+      const out = ctx.createMediaStreamDestination();
+      for (const hz of [1000, 13_000]) {
+        const o = new OscillatorNode(ctx, { frequency: hz });
+        o.connect(new GainNode(ctx, { gain: 0.02 })).connect(out);
+        o.start();
+      }
+      return out.stream;
+    };
+  });
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock(false));
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(1000);
+  await page.goto("/rost.html");
+  await page.getByLabel("Block i webbappen på den här enheten").selectOption({ label: "Block med ljud" });
+  const section = page.getByRole("region", { name: "Sida 1" });
+  await section.getByRole("radio", { name: "Min egen röst" }).check();
+  const calm = section.getByRole("checkbox", { name: /^Dämpa bakgrundsljud/ });
+  await expect(calm).not.toBeChecked();
+  const read = async (i: number) => {
+    const row = section.getByRole("listitem").nth(i);
+    await row.getByRole("button", { name: /^Spela in/ }).click();
+    await expect(row).toContainText("Läs nu.");
+    await expect(calm).toBeDisabled();
+    await page.waitForTimeout(1000);
+    await row.getByRole("button", { name: /^Spela in/ }).click();
+    await expect(row).toContainText("Inspelad,");
+  };
+  const asked = () => page.evaluate(() => (window as unknown as { asked: unknown[] }).asked.splice(0));
+  const settings = (on: boolean) => ({ channelCount: 1, noiseSuppression: on, autoGainControl: on, echoCancellation: on });
+  await read(0);
+  expect(await asked()).toEqual([settings(false)]);
+  await calm.check();
+  await read(1);
+  expect(await asked()).toEqual([settings(true)]);
+  await calm.uncheck();
+  await page.evaluate(() => ((window as unknown as { strict: boolean }).strict = true));
+  await read(1);
+  expect(await asked()).toEqual([settings(false), true]);
+
+  await section.getByRole("button", { name: "Godkänn och spara" }).click();
+  await expect(section.getByRole("status")).toHaveText("Ljudet är godkänt och sparat.");
+  // Tonernas styrka i det sparade ljudet: den höga ska vara nästan lika stark som den låga.
+  const ratios = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const open = indexedDB.open("keyval-store");
+      open.onsuccess = () => resolve(open.result);
+    });
+    const file = await new Promise<{ parts: { mp3: string }[] }>((resolve) => {
+      const get = db.transaction("keyval").objectStore("keyval").getAll(IDBKeyRange.bound("ljud-", "ljud-\uffff"));
+      get.onsuccess = () => resolve(get.result[0]);
+    });
+    db.close();
+    return Promise.all(
+      file.parts.map(async (p) => {
+        const rate = 48_000;
+        const audio = await new OfflineAudioContext(1, 1, rate).decodeAudioData(Uint8Array.from(atob(p.mp3), (c) => c.charCodeAt(0)).buffer);
+        const x = audio.getChannelData(0).subarray(rate * 0.3, rate * 0.6);
+        const level = (hz: number) => {
+          let re = 0;
+          let im = 0;
+          x.forEach((v, i) => {
+            re += v * Math.cos((2 * Math.PI * hz * i) / rate);
+            im += v * Math.sin((2 * Math.PI * hz * i) / rate);
+          });
+          return Math.hypot(re, im) / x.length;
+        };
+        return level(13_000) / level(1000);
+      }),
+    );
+  });
+  expect(ratios).toHaveLength(2);
+  for (const r of ratios) expect(r).toBeGreaterThan(0.5);
+});
+
+test("K-LJUD-09: en nekad mikrofon ger rätt råd, vilken sorts fel webbläsaren än ger", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error(), { name: "NotAllowedError" }));
+  });
+  await page.getByTestId("notebook-input").setInputFiles(soundBlock(false));
+  await expect(page.getByLabel("Välj block").locator("option:checked")).toHaveText("Block med ljud");
+  await page.waitForTimeout(1000);
+  await page.goto("/rost.html");
+  await page.getByLabel("Block i webbappen på den här enheten").selectOption({ label: "Block med ljud" });
+  const section = page.getByRole("region", { name: "Sida 1" });
+  await section.getByRole("radio", { name: "Min egen röst" }).check();
+  await section.getByRole("button", { name: /^Spela in/ }).first().click();
+  await expect(section.getByRole("alert")).toContainText("Mikrofonen är inte tillåten.");
+});
+
 /** Två sidor som delar ett ljud. */
 function twoPages() {
   const nb = JSON.parse(soundBlockJson());
