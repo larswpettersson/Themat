@@ -1,4 +1,4 @@
-import { ArrowLeft, CircleHelp, Copy, Eraser, LassoSelect, Pause, Play, Redo2, RotateCcw, ScanSearch, Trash2, Undo2, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, CircleHelp, Copy, Eraser, LassoSelect, Pause, Pen, Play, Redo2, RotateCcw, ScanSearch, Trash2, Undo2, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Narrator } from "../explain/narrator";
 import { cueAt, visiblePoints, type Scheduled, type Timeline } from "../explain/order";
@@ -240,7 +240,12 @@ function Bar({ x, y }: { x: number; y: number }) {
 
 /** Samma platser som i den riktiga snabbmenyn (designprincip 6). */
 function Pie({ hot }: { hot: boolean }) {
-  const pen = (c: string) => <circle r={8} fill={c} />;
+  const pen = (c: string) => (
+    <g>
+      <Pen x={-7} y={-11} size={14} strokeWidth={1.8} />
+      <rect x={-8} y={6} width={16} height={4} rx={2} fill={c} />
+    </g>
+  );
   const icon = (Icon: typeof Eraser) => <Icon x={-9} y={-9} size={18} strokeWidth={1.8} />;
   const [black, blue, red] = PEN_COLORS.map((p) => p.color);
   const slots = [pen(black), pen(red), icon(Redo2), <text key="z" className="help-pie-text" textAnchor="middle" y={3}>100 %</text>, icon(Eraser), icon(LassoSelect), icon(Undo2), pen(blue)];

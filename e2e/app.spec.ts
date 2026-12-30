@@ -2112,6 +2112,10 @@ test("K-PEN-01: tre pennor med egen färg och tjocklek, och valet finns kvar eft
   // Snabbmenyns röda penna är penna 3, med sin egen tjocklek.
   const box = await boxOf(page.getByTestId("page").first());
   await page.mouse.click(box.x + 500, box.y + 600, { button: "right" });
+  // Snabbmenyns pennor ser ut som i raden, med färg och tjocklek.
+  const first = page.getByRole("menuitem", { name: "Penna Grön" }).locator(".pen-mark i");
+  await expect(first).toHaveCSS("background-color", "rgb(21, 128, 61)");
+  expect((await boxOf(first)).height).toBeGreaterThan(5);
   await page.getByRole("menu", { name: "Snabbmeny" }).getByRole("menuitem", { name: "Penna Röd" }).click();
   await expect(pen(3)).toHaveAttribute("aria-pressed", "true");
 

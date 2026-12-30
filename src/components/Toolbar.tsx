@@ -10,7 +10,7 @@ import { entryOf } from "../subjects";
 import { BlockOptions } from "./BlockOptions";
 import { colorLabel } from "../penColors";
 import { parseSlots, touchSlot, type SlotName } from "../toolbarSlots";
-import { type IconType } from "./icons";
+import { PenMark, type IconType } from "./icons";
 import { PenPanel } from "./PenPanel";
 import { Popover } from "./Popover";
 import { MORE, TOOLS, type ToolHelp } from "./toolHelp";
@@ -181,12 +181,7 @@ function PenButton({ index }: { index: number }) {
         setPen(index);
         return false;
       }}
-      trigger={
-        <>
-          <TOOLS.pen.icon size={16} strokeWidth={1.8} aria-hidden />
-          <i style={{ background: pen.color, height: Math.max(3, pen.size * 1.6) }} />
-        </>
-      }
+      trigger={<PenMark size={pen.size} color={pen.color} />}
     >
       {() => <PenPanel index={index} />}
     </Popover>

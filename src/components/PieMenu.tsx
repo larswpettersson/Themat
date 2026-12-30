@@ -2,6 +2,7 @@ import { Eraser, LassoSelect, Redo2, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore } from "../store";
 import { colorLabel } from "../penColors";
+import { PenMark } from "./icons";
 import { zoomAt } from "../zoom";
 import { useGreyPress } from "./useGreyPress";
 
@@ -103,11 +104,11 @@ function Pie({ x, y, holdBy, onChosen }: { x: number; y: number; holdBy?: number
 
   // Samma pennor på samma platser som i raden, med den färg eleven valt.
   const pen = (index: number): Item => {
-    const { color } = s.pens.pens[index];
+    const { color, size } = s.pens.pens[index];
     return {
       key: `pen${index}`,
       label: `Penna ${colorLabel(color)}`,
-      content: <span className="pie-swatch" style={{ background: color }} />,
+      content: <PenMark size={size} color={color} />,
       active: s.tool === "pen" && s.penIndex === index,
       run: () => s.setPen(index),
     };
