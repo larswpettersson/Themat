@@ -142,10 +142,11 @@ export interface Notebook {
   drive?: DriveLink;
 }
 
+/** Ämne, rubrik och datum på blocket, och filerna i Google Drive om det är sparat där. */
 export interface DriveLink {
   subject: string;
   name: string;
-  /** ÅÅMMDD, sätts första gången blocket sparas och behålls sedan. */
+  /** ÅÅMMDD, sätts första gången blocket får ett ämne eller sparas, och behålls sedan. */
   date: string;
   docId?: string;
   docUrl?: string;
@@ -156,6 +157,10 @@ export interface NotebookIndexEntry {
   id: string;
   title: string;
   updatedAt: number;
+  /** Saknas i äldre listor, i artefakten och på servern. Se labelOf. */
+  subject?: string;
+  name?: string;
+  date?: string;
 }
 
 /** lassoSelect = ringa in för att markera, fråga, zooma eller radera. */
@@ -180,6 +185,11 @@ export const GRID = (PAGE_W / 210) * 7;
 /** Svagt blått. Rutnätet skickas inte med i bilden till Claude. */
 export const GRID_COLOR = "#a8cdfa";
 export const GRID_WIDTH = 0.6;
+
+/** Raden överst på sidan: ämne, rubrik och datum. Den ryms i den första rutan. */
+export const HEADER_Y = 18;
+export const HEADER_FONT = "13px system-ui, sans-serif";
+export const HEADER_COLOR = "#6b7280";
 
 export const HINT_COLOR = "#0f766e";
 export const HINT_FONT_SIZE = 24;

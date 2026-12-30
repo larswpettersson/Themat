@@ -137,8 +137,8 @@ export const MORE = {
     tip: "Redigera explanogram",
     help: "Öppnar uppspelningen pausad i slutet, med stegen bredvid. Dra i tidslinjen eller tryck på ett steg för att komma till rätt plats, och skriv.",
   },
-  newNotebook: { label: "Nytt block", icon: FilePlus, tip: "Nytt block", help: "Börja på ett nytt, tomt block." },
-  rename: { label: "Byt namn", icon: PencilLine, tip: "Byt namn", help: "Byt namn på blocket." },
+  newNotebook: { label: "Nytt block", icon: FilePlus, tip: "Nytt block", help: "Välj ämne och börja på ett nytt, tomt block." },
+  label: { label: "Ämne och rubrik", icon: PencilLine, tip: "Ämne och rubrik", help: "Välj ämne och skriv en rubrik. De står överst på sidorna, och blocken sorteras efter ämne." },
   delete: {
     label: "Radera block",
     icon: Trash2,

@@ -952,8 +952,10 @@ test.describe("med Claude", () => {
       const player = await askAndWait(page);
       await answer(page);
       await expect(page.locator("path.picked")).toHaveCount(3);
-      if (how === "Nytt block") await menuItem(page, "Nytt block");
-      else {
+      if (how === "Nytt block") {
+        await menuItem(page, "Nytt block");
+        await page.getByRole("button", { name: "Hoppa över" }).click();
+      } else {
         await player.getByRole("button", { name: "Klar" }).click();
         await page.getByRole("button", { name: "Spela upp" }).click();
       }
@@ -1002,12 +1004,13 @@ test.describe("med Claude", () => {
       .toBe(2);
     expect(await liveFiles(page)).toHaveLength(1);
 
-    // Byt namn: filen byter namn.
-    await menuItem(page, "Byt namn");
-    const box = page.getByRole("textbox", { name: "Nytt namn på blocket:" });
+    // A-AMNE-01: med ämne och rubrik byter filen namn.
+    await menuItem(page, "Ämne och rubrik");
+    const box = page.getByRole("textbox", { name: "Rubrik" });
+    await page.getByRole("button", { name: "Matte" }).click();
     await box.fill("Ekvationer");
     await box.press("Enter");
-    await expect.poll(async () => (await liveFiles(page))[0].name, { timeout: 30_000 }).toBe("Ekvationer.themat.json");
+    await expect.poll(async () => (await liveFiles(page))[0].name, { timeout: 30_000 }).toMatch(/^matte_\d{6}_ekvationer\.themat\.json$/);
 
     const trashed = await page.evaluate(() => Object.values(window.__mock.files).filter((f) => f.trashed).length);
     expect(trashed).toBeGreaterThanOrEqual(2);
@@ -1015,6 +1018,8 @@ test.describe("med Claude", () => {
     // Ladda om: listan och blocket kommer från Drive.
     await page.reload();
     await expect(page.getByRole("combobox").first()).toContainText("Ekvationer");
+    await expect(page.getByLabel("Välj block").locator('optgroup[label="Matte"] option')).toHaveCount(1);
+    await expect(page.getByTestId("page-header")).toHaveText(/^Matte · Ekvationer · /);
     await expect(page.locator('path[data-author="student"]')).toHaveCount(2);
     // Ändring efter omladdning skriver över samma fil.
     await draw(page, [100, 500], [300, 530]);

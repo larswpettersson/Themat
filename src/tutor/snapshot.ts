@@ -5,6 +5,9 @@ import {
   GRID,
   GRID_COLOR,
   GRID_WIDTH,
+  HEADER_COLOR,
+  HEADER_FONT,
+  HEADER_Y,
   HINT_COLOR,
   HINT_FONT,
   HINT_LINE_HEIGHT,
@@ -33,6 +36,8 @@ export async function renderPageCanvas(
     h: number;
     scale: number;
     grid: boolean;
+    /** Raden överst. Bara i dokumentet, aldrig i bilden till handledaren. */
+    header?: string;
     areas?: Area[];
     /** Övre vänstra hörnet (sidkoordinater) för ett utsnitt. */
     offset?: { x: number; y: number };
@@ -61,6 +66,12 @@ export async function renderPageCanvas(
       ctx.lineTo(PAGE_W, y);
     }
     ctx.stroke();
+  }
+
+  if (opts.header) {
+    ctx.fillStyle = HEADER_COLOR;
+    ctx.font = HEADER_FONT;
+    ctx.fillText(opts.header, GRID, HEADER_Y);
   }
 
   await document.fonts.load(HINT_FONT);

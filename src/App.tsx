@@ -3,6 +3,7 @@ import { CropDialog } from "./components/CropDialog";
 import { DriveOpenDialog } from "./components/DriveOpenDialog";
 import { CLOUD, GOOGLE } from "./platform";
 import { SaveDialog } from "./components/SaveDialog";
+import { SubjectDialog } from "./components/SubjectDialog";
 import { PageView } from "./components/PageView";
 import { PieMenu } from "./components/PieMenu";
 import { SettingsDialog } from "./components/SettingsDialog";
@@ -257,6 +258,7 @@ export default function App() {
       <ExplainPlayer />
       <Tooltip />
       <SaveDialog />
+      <SubjectDialog />
       {GOOGLE && <DriveOpenDialog />}
     </>
   );

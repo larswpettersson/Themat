@@ -4,6 +4,7 @@ import { mp3Url } from "../explain/saved";
 import { newSoundId, soundIds, unpackNotebook, type SoundFile } from "../explain/soundFile";
 import { storage } from "../lib/storage";
 import { saveNotebookFile } from "../localFile";
+import { BlockOptions } from "../components/BlockOptions";
 import type { Notebook, NotebookIndexEntry, Page } from "../types";
 import { attachSound } from "./approve";
 import { synthesize, VOICE } from "./google";
@@ -173,11 +174,7 @@ export function Rost() {
           Block i webbappen på den här enheten
           <select value={open?.onDevice ? open.nb.id : ""} onChange={(e) => void openDevice(e.target.value)}>
             <option value="">Välj…</option>
-            {index.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.title}
-              </option>
-            ))}
+            <BlockOptions index={index} />
           </select>
         </label>
         <p>

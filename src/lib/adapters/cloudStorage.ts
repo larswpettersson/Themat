@@ -1,11 +1,11 @@
 import { decodeNotebook, encodeNotebook, type StoredNotebook } from "../../notebookFormat";
 import type { SoundFile } from "../../explain/soundFile";
 import type { Notebook, NotebookIndexEntry } from "../../types";
+import { entryOf } from "../../subjects";
 import { UnreadableError, type SaveTrouble, type StorageAdapter } from "../ports/storage";
 
 const urlOf = (id: string) => `/api/notebooks/${encodeURIComponent(id)}`;
 const soundUrl = (id: string) => `/api/sounds/${encodeURIComponent(id)}`;
-const entryOf = (nb: StoredNotebook): NotebookIndexEntry => ({ id: nb.id, title: nb.title, updatedAt: nb.updatedAt });
 
 /** Ett streck utan punkter skulle stoppa hela appen när sidan ritas. */
 function drawable(nb: Notebook): Notebook {

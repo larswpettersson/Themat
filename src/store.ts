@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import { boundsOf, boxesOverlap, clusterBoxes, strokeHit, unionBox } from "./geometry";
 import { measureHintText } from "./measure";
-import { fileName, yymmdd } from "./google/fileName";
+import { fileName } from "./google/fileName";
+import { entryOf, linkFor, rememberSubject, titleOf } from "./subjects";
 import { composeText } from "./handwriting/compose";
 import { bubbleBox, clampHint } from "./hints/bubble";
 import { followTargets } from "./hints/link";
@@ -35,7 +36,6 @@ import {
   PAGE_H,
   PAGE_W,
   type Box,
-  type DriveLink,
   type El,
   type HintEl,
   type ImageEl,
@@ -186,6 +186,8 @@ interface State {
   tutor: TutorStatus;
   notice: Notice;
   saveOpen: boolean;
+  /** Rutan Ämne och rubrik: för ett nytt block, eller för det som är öppet. */
+  subjectOpen: "new" | "edit" | null;
   driveOpen: boolean;
   settings: Settings;
   settingsOpen: boolean;
@@ -198,8 +200,9 @@ interface State {
 
   init(): Promise<void>;
   openNotebook(id: string): Promise<void>;
-  createNotebook(): void;
-  renameNotebook(title: string): void;
+  createNotebook(subject?: string, name?: string): void;
+  /** Ämne och rubrik på blocket som är öppet. */
+  labelNotebook(subject: string, name: string): void;
   deleteNotebook(): Promise<void>;
   /** Ett nytt ljud har godkänts i en annan flik. */
   useNewSound(m: NewSound): void;
@@ -298,6 +301,7 @@ interface State {
   clearTutorStatus(): void;
   setNotice(n: Notice): void;
   setSaveOpen(open: boolean): void;
+  setSubjectOpen(open: State["subjectOpen"]): void;
   setDriveOpen(open: boolean): void;
   /** Sparar i Google Drive som Google-dokument + JSON för att kunna öppnas igen. */
   saveToDrive(subject: string, name: string): Promise<void>;
@@ -396,6 +400,7 @@ export const useStore = create<State>()((set, get) => ({
   explainBusy: false,
   notice: null,
   saveOpen: false,
+  subjectOpen: null,
   driveOpen: false,
   pendingImage: null,
   cameraOpen: false,
@@ -429,7 +434,7 @@ export const useStore = create<State>()((set, get) => ({
     const index = server?.index ?? (await storage.list()) ?? [];
     if (index.length === 0) {
       const nb = newNotebook("Mitt block");
-      set({ index: [{ id: nb.id, title: nb.title, updatedAt: nb.updatedAt }], notebook: nb, ready: true });
+      set({ index: [entryOf(nb)], notebook: nb, ready: true });
       return;
     }
     const latest = [...index].sort((a, b) => b.updatedAt - a.updatedAt)[0];
@@ -467,13 +472,16 @@ export const useStore = create<State>()((set, get) => ({
     });
   },
 
-  createNotebook() {
+  createNotebook(subject = "", name = "") {
     usePlayer.getState().close();
     const date = new Date().toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
-    const nb = newNotebook(`Block ${date}`);
+    let nb = newNotebook(`Block ${date}`);
+    const drive = linkFor(nb, subject, name);
+    if (drive.subject || drive.name) nb = { ...nb, title: titleOf(drive), drive };
+    rememberSubject(drive.subject);
     set((s) => ({
       notebook: nb,
-      index: [...s.index, { id: nb.id, title: nb.title, updatedAt: nb.updatedAt }],
+      index: [...s.index, entryOf(nb)],
       history: [],
       future: [],
       carry: null,
@@ -485,10 +493,14 @@ export const useStore = create<State>()((set, get) => ({
     }));
   },
 
-  renameNotebook(title) {
+  labelNotebook(subject, name) {
     const nb = get().notebook;
-    if (!nb || !title.trim()) return;
-    set({ notebook: { ...nb, title: title.trim(), updatedAt: Date.now() } });
+    if (!nb) return;
+    const drive = linkFor(nb, subject, name);
+    if (!nb.drive && !drive.subject && !drive.name) return;
+    rememberSubject(drive.subject);
+    const notebook = { ...nb, title: titleOf(drive), drive, updatedAt: Date.now() };
+    set((s) => ({ notebook, index: s.index.map((e) => (e.id === nb.id ? entryOf(notebook) : e)) }));
   },
 
   async deleteNotebook() {
@@ -1102,6 +1114,7 @@ export const useStore = create<State>()((set, get) => ({
   clearTutorStatus: () => set({ tutor: { kind: "idle" } }),
   setNotice: (notice) => set({ notice }),
   setSaveOpen: (saveOpen) => set({ saveOpen }),
+  setSubjectOpen: (subjectOpen) => set({ subjectOpen }),
   setDriveOpen: (driveOpen) => set({ driveOpen }),
 
   async saveToDrive(subject, name) {
@@ -1111,12 +1124,12 @@ export const useStore = create<State>()((set, get) => ({
       set({ settingsOpen: true, notice: { kind: "error", message: "Lägg in Googles klient-ID under Inställningar först." } });
       return;
     }
-    const drive = driveLinkFor(notebook, subject, name);
+    const drive = linkFor(notebook, subject, name);
     const title = fileName(drive.subject, drive.date, drive.name);
     set({ saveOpen: false, notice: { kind: "busy", message: `Sparar ${title} i Google Drive…` } });
     try {
       const [{ buildDocx }, g] = await Promise.all([import("./google/docx"), import("./google/drive")]);
-      const docx = await buildDocx(notebook, title);
+      const docx = await buildDocx({ ...notebook, title, drive }, title);
       const saved = { ...notebook, title, drive };
       const res = await g.saveToDrive({
         clientId: settings.googleClientId,
@@ -1145,7 +1158,7 @@ export const useStore = create<State>()((set, get) => ({
   printAs(subject, name) {
     const nb = get().notebook;
     if (!nb) return;
-    const drive = driveLinkFor(nb, subject, name);
+    const drive = linkFor(nb, subject, name);
     const title = fileName(drive.subject, drive.date, drive.name);
     set({ notebook: { ...nb, title, drive }, saveOpen: false });
     // Chrome föreslår dokumentets titel som filnamn i utskriftsdialogen.
@@ -1158,12 +1171,12 @@ export const useStore = create<State>()((set, get) => ({
   async saveFile(subject, name) {
     const nb = get().notebook;
     if (!nb) return;
-    const drive = driveLinkFor(nb, subject, name);
+    const drive = linkFor(nb, subject, name);
     const title = fileName(drive.subject, drive.date, drive.name);
     const next = { ...nb, title, drive };
     set((s) => ({
       notebook: next,
-      index: s.index.map((e) => (e.id === nb.id ? { ...e, title } : e)),
+      index: s.index.map((e) => (e.id === nb.id ? entryOf(next) : e)),
       saveOpen: false,
     }));
     try {
@@ -1198,8 +1211,8 @@ export const useStore = create<State>()((set, get) => ({
     if (replaced) await dropSounds(replaced, nb);
     set((s) => ({
       index: s.index.some((e) => e.id === nb.id)
-        ? s.index.map((e) => (e.id === nb.id ? { id: nb.id, title: nb.title, updatedAt: nb.updatedAt } : e))
-        : [...s.index, { id: nb.id, title: nb.title, updatedAt: nb.updatedAt }],
+        ? s.index.map((e) => (e.id === nb.id ? entryOf(nb) : e))
+        : [...s.index, entryOf(nb)],
       driveOpen: false,
     }));
     await get().openNotebook(nb.id);
@@ -1483,7 +1496,7 @@ export const useStore = create<State>()((set, get) => ({
           if (localTime >= b.meta.updatedAt) continue;
           const nb = await folder.readBlock(h, b);
           await storage.save(nb);
-          const entry = { id: nb.id, title: nb.title, updatedAt: nb.updatedAt };
+          const entry = entryOf(nb);
           index = local ? index.map((e) => (e.id === nb.id ? entry : e)) : [...index, entry];
           if (current?.id === nb.id) reopen = true;
         }
@@ -1550,11 +1563,6 @@ function folderFailed(e: unknown) {
   });
 }
 
-/** Ämne och namn från dialogen; datumet sätts första gången och behålls. */
-function driveLinkFor(nb: Notebook, subject: string, name: string): DriveLink {
-  return { ...nb.drive, subject, name, date: nb.drive?.date ?? yymmdd(new Date()) };
-}
-
 export const hintsOf = (page: Page): HintEl[] => page.elements.filter((e): e is HintEl => e.type === "hint");
 
 /**
@@ -1612,7 +1620,7 @@ useStore.subscribe((s, prev) => {
     if (deleting.has(nb.id)) return;
     await storage.save(nb);
     if (deleting.has(nb.id)) return;
-    const entry = { id: nb.id, title: nb.title, updatedAt: nb.updatedAt };
+    const entry = entryOf(nb);
     const index = useStore.getState().index;
     const next = index.some((e) => e.id === nb.id) ? index.map((e) => (e.id === nb.id ? entry : e)) : [...index, entry];
     await storage.saveList(next);

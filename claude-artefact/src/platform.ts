@@ -1,5 +1,5 @@
-// Artefaktversionen: confirm() och prompt() fungerar inte i Claudes ram, så
-// frågorna visas i en egen ruta på sidan. Här finns också sparstatusen för
+// Artefaktversionen: confirm() fungerar inte i Claudes ram, så frågan
+// visas i en egen ruta på sidan. Här finns också sparstatusen för
 // Google Drive, som är artefaktens enda lagring.
 
 export const ARTEFACT: boolean = true;
@@ -11,7 +11,7 @@ export const CLOUD: boolean = false;
 
 export { SaveStatus } from "./SaveStatus";
 
-function dialog(message: string, input: string | null): Promise<string | null> {
+export function confirmDialog(message: string): Promise<boolean> {
   return new Promise((resolve) => {
     const backdrop = document.createElement("div");
     backdrop.className = "modal-backdrop";
@@ -22,13 +22,6 @@ function dialog(message: string, input: string | null): Promise<string | null> {
     const p = document.createElement("p");
     p.textContent = message;
     form.append(p);
-    let field: HTMLInputElement | null = null;
-    if (input !== null) {
-      field = document.createElement("input");
-      field.value = input;
-      field.setAttribute("aria-label", message);
-      form.append(field);
-    }
     const actions = document.createElement("div");
     actions.className = "modal-actions";
     const spacer = document.createElement("span");
@@ -43,30 +36,21 @@ function dialog(message: string, input: string | null): Promise<string | null> {
     actions.append(spacer, cancel, ok);
     form.append(actions);
     backdrop.append(form);
-    const done = (v: string | null) => {
+    const done = (v: boolean) => {
       backdrop.remove();
       window.removeEventListener("keydown", onKey);
       resolve(v);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") done(null);
+      if (e.key === "Escape") done(false);
     };
-    cancel.onclick = () => done(null);
+    cancel.onclick = () => done(false);
     form.onsubmit = (e) => {
       e.preventDefault();
-      done(field ? field.value : "ok");
+      done(true);
     };
     window.addEventListener("keydown", onKey);
     document.body.append(backdrop);
-    (field ?? ok).focus();
-    field?.select();
+    ok.focus();
   });
-}
-
-export async function confirmDialog(message: string): Promise<boolean> {
-  return (await dialog(message, null)) !== null;
-}
-
-export async function promptDialog(message: string, value = ""): Promise<string | null> {
-  return dialog(message, value);
 }
