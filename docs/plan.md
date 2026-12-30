@@ -113,6 +113,8 @@ Inte beslutat, och kanske överkurs. Den blir i så fall ett eget verktyg längr
 
 ### Plats i raden
 
+De tre pennorna, sudd, lasso, ångra och gör om ska alltid ligga i raden. Förslaget är att paletten hör till den fasta gruppen, direkt efter pennorna. Ordningen i övrigt ska vara så beständig som möjligt.
+
 Raden får en knapp mer. Den ryms på en rad på iPad ned till 768 punkters bredd. På 744 punkter saknas 4 punkter. På telefon behöver något mer flytta till Mer.
 
 **Förslag:** blocknamnet i raden visar högst åtta bokstäver och tre punkter. Listan som öppnas visar hela namnet.

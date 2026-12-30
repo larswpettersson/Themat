@@ -113,6 +113,8 @@ Not decided, and perhaps more than is needed. If built, it becomes a tool of its
 
 ### Room in the toolbar
 
+The three pens, eraser, lasso, undo and redo must always be in the toolbar. The proposal is that the palette belongs to the fixed group, right after the pens. Otherwise the order should be as stable as possible.
+
 The toolbar gets one more button. It fits on one row on an iPad down to a width of 768 points. At 744 points, 4 points are missing. On a phone something else has to move to More.
 
 **Proposal:** the notebook name in the toolbar shows at most eight letters and an ellipsis. The list that opens shows the full name.
