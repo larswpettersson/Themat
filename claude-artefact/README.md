@@ -1,5 +1,7 @@
 # Themat som Claude-artefakt
 
+[In English](README.en.md).
+
 Samma app som webbversionen, men körs inuti Claude (claude.ai eller Claude-appen
 på iPad/telefon). Koden i `../src` återanvänds; `vite.config.ts` byter ut de
 moduler som skiljer:

@@ -1,5 +1,7 @@
 # Themat
 
+[In English](README.en.md).
+
 Ett handskrivet anteckningsblock där AI:n ställer frågor i marginalen i stället för att ge svaren.
 
 Eleven skriver för hand på rutade A4-sidor (7 mm, svagt blått). När hon trycker **Fråga** (den uppräckta handen) tittar Claude på sidan och ritar en kort ledtråd eller motfråga i turkos handstil i en pratbubbla bredvid hennes uträkning, ibland med en animerad ring eller pil. Högtalarknappen i bubblan läser upp tipset. Handledaren ger aldrig svaret.

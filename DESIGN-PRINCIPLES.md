@@ -18,8 +18,9 @@ Themat is a handwritten notebook for a student in lower secondary school, with a
 
 ## 3. A calm toolbar
 - On an ordinary Chromebook in landscape (**1366×768**) all icons fit on **one row**, even when something is unfolded.
-- The toolbar is **always one row**, on all screens. Two rows would cover the error messages, which attach just below it. On iPad the notebook name is shortened, the save status becomes an icon and Fråga (Ask) is shown without text. On a phone the row scrolls sideways, with More still at the far right.
+- The toolbar is **always one row**, on all screens. Two rows would cover the error messages, which attach just below it. On iPad the notebook name is shortened, the save status becomes an icon and Fråga (Ask) is shown without text. If the buttons do not fit (phone, split screen), those that are not tools move to their own section at the top of **Mer** (More), rather than letting the row scroll: what is outside the screen is not found.
 - Icons do not appear and disappear with the mode. The same buttons show with all tools.
+- **Order comes by itself.** The app asks for subject and heading when a notebook starts, sets the date and sorts. The question can always be skipped, and a subject is shown as text, never only as colour.
 - Choices open in small menus **over** the page. They never push anything in the row.
 - What is selected always shows on the button: the colour as a dot, the width as a stroke, the zoom as a percentage. Tools under Mer (More) mark the More button when selected.
 - Fields whose text changes (such as save status) have a fixed width.
@@ -28,6 +29,7 @@ Themat is a handwritten notebook for a student in lower secondary school, with a
 - Only what is needed for simple notes is visible. What is used rarely is under **Mer (⋯)**.
 - Every icon has a tooltip when a mouse or pen hovers, but none on touch, and is listed in **Help (?)**.
 - Names, icons and help texts have a single source (`src/components/toolHelp.ts`), so buttons, tooltips and Help always agree.
+- **Help shows rather than describes.** Short explanograms show what is hard to explain in words, for example holding the pen tip still. Each button has one short sentence; the details are in the README. Close can always be reached, and if it is possible to scroll, it shows.
 
 ## 5. Follow the habits of drawing apps
 - Tools (pen, eraser, lasso) are separate from properties (colour, width). Changing colour does not change tool.
@@ -146,9 +148,9 @@ Review of the code on `main` 2026-12-28. ✅ in place, 🟡 partly, ❌ missing.
 | Age check, so only intended users get in | ❌ | Anyone with a key can use the app. No question about age or an adult. | A box for the adult when the key is entered: "I am over 18 and responsible for how the key is used". If the service is sold: accounts created by guardians or the school. |
 | Filtering of inappropriate content | 🟡 | The tutor is steered to short hints and a fixed answer format, and a refused answer gives a friendly message. None of the prompts says what applies to inappropriate content or a student who is not well, and the answer is not checked. | A shared safety section in all four prompts (hints, order, description, insert text). Ask Anthropic for their child-safety system prompt. A field in the answer saying the student may need help, so the app shows its own fixed text. |
 | Monitoring and reporting | ❌ | A hint can be removed but not reported. Hints are saved in the notebook. | **Report** in the speech bubble, which creates a text to review and send to an adult yourself. A server with logs is needed only if the service is sold. |
-| Guidance for students on safe use | ❌ | Help explains the buttons, not that the AI can be wrong or what not to write. | A short part in Help: *How the AI tutor works*. It can be wrong, do the sums yourself, write nothing private, talk to an adult. |
+| Guidance for students on safe use | ❌ | Help says that the AI can be wrong, but not what not to write. | A short part in Help: *How the AI tutor works*. It can be wrong, do the sums yourself, write nothing private, talk to an adult. |
 | Follow laws on children and personal data, and say so openly | ❌ | The README describes where data is saved. There is no privacy text in the app. | A privacy page in the app: what, why, to whom and for how long. See *Laws* below. |
-| Say that it is an AI | 🟡 | The button says "Fråga handledaren" (Ask the tutor) and Help does not say it is an AI. Settings mentions Claude, but the student rarely goes there. | "AI tutor" in the button's tooltip and in Help, a small AI label in the speech bubble and a notice before the first question. |
+| Say that it is an AI | 🟡 | The button says "Fråga handledaren" (Ask the tutor). Help says that it is an AI, but the button does not. Settings mentions Claude, but the student rarely goes there. | "AI tutor" in the button's tooltip, a small AI label in the speech bubble and a notice before the first question. |
 
 **What already protects:** nothing is sent until the student presses, the tutor does not give the answer, AI text is marked in the notebook, hints can be removed, the student's audio is never saved, reading aloud is off from the start and notebooks are on the device or in your own Drive.
 
