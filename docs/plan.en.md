@@ -1,0 +1,124 @@
+# Plan for further work
+
+[På svenska](plan.md)
+
+**This is a plan.** Only what is marked *Done* has been built. Lasting decisions are in the [design principles](../DESIGN-PRINCIPLES.md). Status as of 30 December 2026. The app's button names are given in Swedish.
+
+| Part | Done when | Status |
+|---|---|---|
+| 1. The same voice everywhere | An explanogram sounds the same in the Claude app on iPad, in the artifact on a computer and in the web app | Built (PR 16 and 18), not tried with a real Google key |
+| 2. Architecture description | `docs/arkitektur.md` describes all five versions and the web service | Not started |
+| 3. Dragging between pages | Handwriting and images can be dragged to another page | Done (PR 21) |
+| 4. Cut, copy, paste | Works with and without a keyboard, with no extra icons | Not built |
+| 5. Colour theme and semantic colours | Colours are variables, and a test checks contrast | Not built |
+| 6. Your own pen colours | The student chooses three pens and is warned about colours that are too light | Chosen, not built |
+
+## 1. The same voice everywhere
+
+The audio is created once, reviewed by an adult and saved with the explanogram. Every environment plays the same file. Claude's voice exists on computers but not in the Claude app on iPad, and cannot be saved as a file.
+
+- MP3, mono, 32 kbit/s: 245 kB per minute.
+- One audio file per explanogram, next to the notebook. Audio longer than about 2.7 minutes is split in two, because of the limit of the Drive connector.
+- The audio is fetched on Play and stored on the device where possible.
+- If a phrase changes, only that phrase's audio is redone. Until then the device voice reads the whole explanogram.
+- The phrases are saved as text in the explanogram, so the audio can be redone with another voice.
+
+**Not decided:** which voice (Google Kore, Google WaveNet, Azure or a recorded one). The proposal is to stay with Kore. Google needs to answer whether pre-made audio may be played to students under 18.
+
+**Hints from the tutor** (the speech bubbles after *Fråga*, "Ask") are created on the spot and have no pre-made audio. Proposal: the device voice reads them everywhere, also on computers, and Claude's voice can be chosen in Settings.
+
+## 2. Architecture description
+
+`docs/arkitektur.md` is written in Swedish and English, laid out like the [HFA-DS architecture](https://github.com/larswpettersson/hfa-ds/blob/main/docs/arkitektur.md): requirements first, then the choices, with component and sequence diagrams. Sections: basic idea, the versions, components, flows, data model, web service, running in Kubernetes, security and decision log.
+
+Four questions need a decision before the web service is built further:
+
+- **Sign-in.** Everyone is the same test user today. The service must not be exposed until this is solved.
+- **Concurrent changes.** With two tabs, the last save wins.
+- **Images.** They are stored in the notebook. Moving them to S3 is prepared but not built.
+- **Database changes.** There are no real migrations.
+
+## 3. Dragging between pages
+
+Done. The behaviour is described in [principle 13](../DESIGN-PRINCIPLES.md).
+
+## 4. Cut, copy and paste
+
+No new icons in the toolbar. **Duplicera** (Duplicate) becomes a menu with Cut, Copy and Duplicate. **Paste** appears where you tapped, when there is something to paste.
+
+![The menu, the Paste button and a calculation being dragged to the next page](bilder/klipp-ut-och-klistra-in.png)
+
+- Paste is also always under More (⋯), greyed out when nothing is copied.
+- Ctrl+X, Ctrl+C and Ctrl+V work with a keyboard.
+- What you paste is selected straight away.
+- The clipboard survives switching notebooks, but not reloading the page.
+- The tutor's hints are not copied.
+- The pie menu does not change. All eight places are taken.
+
+## 5. Colour theme and semantic colours
+
+Themat gets the brand profile in [HFA-DS design principles, section 3.4](https://github.com/larswpettersson/hfa-ds/blob/main/docs/designprinciper.md), with values from [brand-tokens.json](https://github.com/larswpettersson/larswpettersson.se/blob/main/brand-tokens.json). The profile only styles surfaces and buttons ([principle 16](../DESIGN-PRINCIPLES.md)).
+
+| Used for | Today | Profile colour |
+|---|---|---|
+| Background around the paper | `#E7E5E4` | `#F4F3FA` |
+| Toolbar, menus and dialogs | `#FAFAF9`, `#FFFFFF` | `#FDFDFF` |
+| Primary buttons and selected tool | `#0F766E` | `#5958A8` (Iris) |
+| Links and focus | several blues | `#4F4E8E` |
+| Interface text | `#1F2937` | `#1B1A33` |
+| Interface lines | `#D6D3D1` | `#8987AE` |
+
+- The paper, the grid and the pens do not change.
+- The tutor stays turquoise and gets its own variable, separate from the button colour, which has the same value today.
+- No dark theme.
+
+### Proposal: how the app guides towards semantic colours
+
+Not decided. The student always chooses.
+
+1. Each ready colour has a suggested meaning, shown in the palette: **black** and **blue** for writing and calculating, **red** for what matters or what you corrected, **green** for the answer, **orange** and **purple** for showing what belongs together.
+2. The text is one line under the chosen colour. No boxes to close and nothing blocked.
+3. An explanogram in Help shows the same calculation with and without meaningful colours.
+4. Later, the student or an adult can write their own meanings.
+
+Start with 1 and 2, and try it with a student before building more.
+
+## 6. Your own pen colours
+
+Three pens in the toolbar, and the same pens in the same places in the pie menu. The student chooses colour and width for each. Black, blue and red are the defaults.
+
+### How to change
+
+1. Tap the pen you want to change.
+2. Tap the **colour palette**, right after the pens.
+3. Choose colour and width. The pen and its place in the pie menu change at once.
+
+With the eraser or lasso selected, the palette opens for the last used pen. The panel has six ready colours, four places for your own and **Återställ** (Reset). The choice is saved on the device, and what is already written keeps its colour.
+
+![Three pens and a palette button in the toolbar, and the panel the palette opens](bilder/fargpalett.png)
+
+### Colours and contrast
+
+![Six ready colours with contrast against white, and the warning for a colour that is too light](bilder/pennfarger.png)
+
+- The ready colours are black, blue, red, green, orange and purple. All have at least 5.0:1 against white. Colin Ware puts red, green, yellow, blue, black and white first for colour coding ([Information Visualization, chapter 4](https://courses.grainger.illinois.edu/cs519/fa2017/InfoVisPerceptionForDesign-Chapter4.pdf)). White does not show on paper and yellow is too light.
+- Your own colour below 4.5:1 gives a warning with **Use anyway** and **Make darker**.
+- Turquoise cannot be chosen, nor a colour close to it.
+- Each colour has a name for screen readers and the pie menu's receipt. If two pens are nearly alike, the panel says so.
+
+### Room in the toolbar
+
+The toolbar gets one more button. It fits on one row on an iPad down to a width of 768 points. At 744 points, 4 points are missing. On a phone something else has to move to More.
+
+**Proposal:** the notebook name in the toolbar shows at most eight letters and an ellipsis. The list that opens shows the full name.
+
+### The code
+
+The colours are in `src/penColors.ts`. The pie menu finds pens by name today and should use their place instead. A test computes the contrast. The artifact needs trying, since the choice there may only last until the page is reloaded.
+
+## Not decided
+
+- The app's name. Themat is used for now.
+- Which voice reads the explanograms.
+- Whether the device voice should read hints on computers too.
+- Whether the app should suggest meanings for colours (part 5).

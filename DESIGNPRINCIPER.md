@@ -1,5 +1,7 @@
 # Designprinciper för Themat
 
+[In English](DESIGN-PRINCIPLES.md). Det som är planerat men inte byggt står i [planen](docs/plan.md).
+
 Themat är ett handskrivet anteckningsblock för en högstadieelev, med en handledare som ställer frågor i marginalen. Principerna gäller alla versioner: webbappen, versionen utan Google, offlinefilen och artefakten i Claude. Vid tveksamhet: välj det som känns mest som papper och penna.
 
 ## 1. Som papper och penna
@@ -165,6 +167,17 @@ Det här är en checklista, inte juridisk rådgivning.
 4. Anthropic har svarat skriftligt.
 5. En vårdnadshavare har läst integritetstexten och sagt ja. Den vuxna som släpper in eleven noterar datum och vilken version av texten det gällde, utanför appen.
 
+## 16. Färg bär mening
+- **Profilen styr ytor och knappar, aldrig innehåll eller betydelse.** Bakgrunden runt papperet och primära och sekundära knappar får följa en färgprofil. Pennfärger, handledarens färg, rätt och fel, varningar och markeringar har egna variabler som profilen inte ändrar.
+- **Innehållet är först och främst funktionellt** och använder semantiska färger, alltså färger med en innebörd. Eleven väljer fritt. Appen kan föreslå och förklara, men tvingar inte.
+- Turkos betyder handledaren. Byts den ska den nya färgen ha en motivering utifrån vad den betyder.
+- **Kontrast.** En pennfärg bör ha minst 4,5:1 mot det vita papperet, och de färdiga färgerna ska ha det. Väljer eleven en ljusare färg varnar appen. Knappar och färgprickar har minst 3:1.
+- Färgen är aldrig den enda signalen ([WCAG 1.4.1](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)).
+
+## 17. Språk
+- All designdokumentation finns på **svenska och engelska**. Den svenska texten gäller om de skiljer sig, och båda ändras i samma pull request.
+- Appens texter är tills vidare bara på svenska.
+
 ## Att göra (beslutat, inte byggt)
 - **Dela explanogram.** Som video eller länk, och vem som gör och tittar (eleven, förälder, lärare). Utreds.
 - **Text och LaTeX i blocket.** Utöver bilder ska man kunna klistra in text och formler. Formatet får ett textelement (`text` eller `latex`). Handledarens anteckningar är redan text.
@@ -173,4 +186,4 @@ Det här är en checklista, inte juridisk rådgivning.
   - Themats eget format behålls som huvudformat.
   - En separat konverterare Themat ⇄ InkML byggs, så att handskriften kan tas med till andra program.
 - **Fler val i raden vid markeringen:** kopiera, byta färg och förklara (explanogram för det inringade).
-- **Egna färgfavoriter:** de tre pennplatserna i snabbmenyn och färgmenyn blir favoriter som eleven väljer själv, med en färgväljare (RGB/HSV). Platserna ligger kvar.
+- **Egna färgfavoriter:** tre pennor i raden och en färgpalett. Samma pennor ligger i snabbmenyn, på samma platser. Se [planen, del 6](docs/plan.md#6-egna-pennfärger).

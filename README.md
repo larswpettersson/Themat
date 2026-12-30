@@ -317,6 +317,8 @@ Skriptet kontrollerar att inget i `forbidden` står i tipset och kontrollerar an
 
 ## Idéer framåt
 
+Det som är planerat står i [planen](docs/plan.md) ([in English](docs/plan.en.md)). Designprinciperna finns även [på engelska](DESIGN-PRINCIPLES.md).
+
 Se också *Att göra* i [DESIGNPRINCIPER.md](DESIGNPRINCIPER.md): kompakt filformat med tid för explanogram, text och LaTeX i blocket, fler val vid markeringen och export till InkML.
 
 - En andra kontroll av varje tips ("avslöjar det svaret?") innan det visas.
