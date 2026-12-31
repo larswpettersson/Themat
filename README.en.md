@@ -278,9 +278,9 @@ Test types: e2e = end-to-end, enhet = unit, artefakt = artifact, eval = evaluati
 | K-CLIP-01 | Cut removes the selection, a lasso tap on an empty spot shows Paste, and it lands there, selected. Undo goes one step at a time | e2e |
 | K-CLIP-02 | What was copied can be pasted on another page and in another notebook | e2e |
 | K-CLIP-03 | Ctrl+X and Ctrl+V put it back in the same spot; the next Ctrl+V puts the copy next to it | e2e |
-| K-CLIP-04 | Paste under Mer is greyed out until something is copied; the button at the tap goes away with Esc or another tool; coming from the pen, the pen is back when the selection is released | e2e |
+| K-CLIP-04 | Paste under Mer is greyed out until something is copied; the button at the tap goes away with Esc or another tool; coming from the pen, the pen is back after Esc | e2e |
 | K-CLIP-05 | If you have scrolled away from the tapped spot, the paste lands on the page you see | e2e |
-| K-CLIP-06 | A tap on an empty spot shows Paste even when the same tap brings the pen back | e2e |
+| K-CLIP-06 | After a paste from the pen, a tap on an empty spot shows Paste, and the lasso stays | e2e |
 | K-CLIP-07 | The device clipboard is marked even when the page may not write to it, and Ctrl+X, Ctrl+V and Delete touch nothing behind a dialog | e2e |
 | K-HINT-10 | What the tutor says is correct gets a handwritten R next to it, in a place on the page without writing and task images, which the bubble does not cover | e2e + enhet |
 | K-FIG-01 | If the pen is held still at the end, a line, rectangle or ellipse is straightened before lifting. A trembling or slowly drifting hand, and a slowly drawn stroke, do not prevent it. Undo brings back the hand-drawn one. Ordinary writing, small shapes and a stroke that is continued are not corrected | e2e + enhet |

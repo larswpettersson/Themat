@@ -130,7 +130,7 @@ function markSystemClipboard() {
     /* då prövas det andra sättet */
   }
   document.removeEventListener("copy", mark);
-  // Går inget av dem gäller urklippet i appen ändå.
+  // Går inget av dem klistras det kopierade ändå in, om inte en äldre bild ligger i enhetens urklipp.
   if (!marked) void navigator.clipboard?.writeText(CLIP_MARK).catch(() => {});
 }
 
@@ -384,7 +384,7 @@ interface State {
    * mitt i det som syns av sidan.
    */
   paste(at?: State["pasteAt"]): void;
-  /** Visa knappen Klistra in vid (x, y), om det finns något att klistra in. */
+  /** Ett tryck med lassot på en tom plats: släpp markeringen, och visa Klistra in vid (x, y) om det finns något att klistra in. */
   offerPaste(pageIndex: number, x: number, y: number): void;
   /** Välj en plats på sidan, för att infoga text eller fråga där. */
   selectPoint(pageIndex: number, x: number, y: number): void;
@@ -962,7 +962,8 @@ export const useStore = create<State>()((set, get) => ({
     if (!notebook || !selection) return;
     get().checkpoint();
     const ids = new Set(selection.ids);
-    set({ notebook: erasePage(notebook, selection.pageIndex, (e) => ids.has(e.id)), selection: null, ...toolBack(get()) });
+    // Lassot är kvar, så att man kan radera flera saker i rad.
+    set({ notebook: erasePage(notebook, selection.pageIndex, (e) => ids.has(e.id)), selection: null });
   },
 
   duplicateSelection() {
@@ -1043,7 +1044,10 @@ export const useStore = create<State>()((set, get) => ({
   },
 
   offerPaste(pageIndex, x, y) {
-    if (get().clipboard) set({ pasteAt: { pageIndex, x, y } });
+    const { clipboard, tool } = get();
+    if (!clipboard || tool !== "lassoSelect") return get().clearSelection();
+    // Lassot är kvar, även om man kom från pennan: ett penndrag får aldrig börja på knappen.
+    set({ selection: null, pasteAt: { pageIndex, x, y } });
   },
 
   selectPoint(pageIndex, x, y) {

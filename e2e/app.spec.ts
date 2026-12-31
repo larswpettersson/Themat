@@ -1044,6 +1044,15 @@ test("K-LASSO-15: lassot är kvar efter Radera, så att man kan radera flera sak
     await expect(strokes).toHaveCount(left);
     await expect(lasso).toHaveAttribute("aria-pressed", "true");
   }
+  // Även när det valda kom från en inklistring från pennan.
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Penna 1" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Control+v");
+  await bar.getByRole("button", { name: "Radera" }).click();
+  await expect(strokes).toHaveCount(2);
+  await expect(lasso).toHaveAttribute("aria-pressed", "true");
 });
 
 test("K-CLIP-01: klipp ut och tryck på en tom plats för att klistra in där", async ({ page }) => {
@@ -1164,7 +1173,7 @@ test("K-CLIP-05: har man scrollat bort från den tryckta platsen hamnar det inkl
   }
 });
 
-test("K-CLIP-06: ett tryck på en tom plats visar Klistra in även direkt efter en inklistring från pennan", async ({ page }) => {
+test("K-CLIP-06: efter en inklistring från pennan visar ett tryck på en tom plats Klistra in, med lassot kvar", async ({ page }) => {
   await draw(page, [100, 100], [300, 140]);
   const strokes = page.locator('path[data-author="student"]');
   await page.keyboard.press("Control+a");
@@ -1174,9 +1183,12 @@ test("K-CLIP-06: ett tryck på en tom plats visar Klistra in även direkt efter 
   await expect(strokes).toHaveCount(2);
   const box = await boxOf(page.getByTestId("page").first());
   await page.mouse.click(box.x + box.width / 2, box.y + 500);
-  await expect(page.getByRole("button", { name: "Penna 1" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Lasso", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByTestId("paste-button").click();
   await expect(strokes).toHaveCount(3);
+  // Esc lämnar lassot, och pennan är tillbaka.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Penna 1" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("K-CLIP-07: det kopierade märker enhetens urklipp även när sidan inte får skriva dit, och Ctrl+X rör inget bakom en dialog", async ({ page, context }) => {

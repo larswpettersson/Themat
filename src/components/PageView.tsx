@@ -1194,8 +1194,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   const tapWithLasso = (x: number, y: number, pointer: string) => {
     if (isPalm(pointer)) return;
     if (selectObjectAt(x, y, pointer) || insideChosen(elements, selection, x, y)) return;
-    useStore.getState().clearSelection();
-    // Tryck på en tom plats: där går det att klistra in.
+    // Tryck på en tom plats: markeringen släpps, och där går det att klistra in.
     useStore.getState().offerPaste(index, x, y);
   };
 
