@@ -160,6 +160,20 @@ export function isInView(pageIndex: number, box: Box): boolean {
   return x < v.right && x + box.w * k > v.left && y < v.bottom && y + box.h * k > v.top;
 }
 
+/** Den del av sidan som syns, i sidpixlar. null om inget av den gör det. */
+export function visiblePart(pageIndex: number): Box | null {
+  const page = document.querySelector(`svg.page[data-page-index="${pageIndex}"]`);
+  if (!page) return null;
+  const v = viewRect();
+  const r = page.getBoundingClientRect();
+  const k = r.width / PAGE_W;
+  const left = Math.max(v.left, r.left);
+  const top = Math.max(v.top, r.top);
+  const w = Math.min(v.right, r.right) - left;
+  const h = Math.min(v.bottom, r.bottom) - top;
+  return w > 0 && h > 0 ? { x: (left - r.left) / k, y: (top - r.top) / k, w: w / k, h: h / k } : null;
+}
+
 /** Ctrl + hjul (och nyp på Chromebookens styrplatta) zoomar kring muspekaren. */
 export function useWheelZoom(ref: RefObject<HTMLElement | null>, enabled: boolean) {
   useEffect(() => {

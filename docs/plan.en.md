@@ -6,16 +6,18 @@
 
 | Part | Done when | Status |
 |---|---|---|
-| 1. The same voice everywhere | An explanogram sounds the same in the Claude app on iPad, in the artifact on a computer and in the web app | Built (PR 16 and 18), not tried with a real Google key |
+| 1. The same voice everywhere | An explanogram sounds the same in the Claude app on iPad, in the artifact on a computer and in the web app | Built (PR 16 and 18), not tried with a real Google key. Paused |
 | 2. Architecture description | `docs/arkitektur.md` describes all five versions and the web service | Not started |
 | 3. Dragging between pages | Handwriting and images can be dragged to another page | Done (PR 21) |
-| 4. Cut, copy, paste | Works with and without a keyboard, with no extra icons | Not built |
+| 4. Cut, copy, paste | Works with and without a keyboard, with no extra icons | Done |
 | 5. Colour theme and semantic colours | Colours are variables, and a test checks contrast | Not built |
 | 6. Your own pen colours | The student chooses three pens and is warned about colours that are too light | Chosen, not built |
 | 7. Entirely without AI | Nobody without AI meets buttons that only give an error | The basics work, the AI buttons still show |
 | 8. Tutoring at a distance | Two people can talk over the same notebook, and it becomes an explanogram | Being explored, nothing decided |
 
 ## 1. The same voice everywhere
+
+**Paused 30 December 2026.** Trying Create voice and getting ready-made sound to play can wait.
 
 The audio is created once, reviewed by an adult and saved with the explanogram. Every environment plays the same file. Claude's voice exists on computers but not in the Claude app on iPad, and cannot be saved as a file.
 
@@ -46,7 +48,7 @@ Done. The behaviour is described in [principle 13](../DESIGN-PRINCIPLES.md).
 
 ## 4. Cut, copy and paste
 
-No new icons in the toolbar. **Duplicera** (Duplicate) becomes a menu with Cut, Copy and Duplicate. **Paste** appears where you tapped, when there is something to paste.
+Done. No new icons in the toolbar. **Duplicera** (Duplicate) becomes a menu with Cut, Copy and Duplicate. **Paste** appears where you tapped, when there is something to paste.
 
 ![The menu, the Paste button and a calculation being dragged to the next page](bilder/klipp-ut-och-klistra-in.png)
 

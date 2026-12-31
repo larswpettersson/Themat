@@ -25,6 +25,7 @@ import {
 } from "../ruler";
 import { beforeHold, dragHandle, findShape, frameCorners, handlesOf, HOLD_MS, resting, shapePoints, type Handle, type Rest } from "../shapes";
 import { RulerView } from "./RulerView";
+import { MORE } from "./toolHelp";
 import { confirmDialog } from "../platform";
 import { LONG_PRESS_MS, LONG_PRESS_SLOP } from "../longPress";
 import { anchorAt, dragZoom, pageAtHeight, pagesEl, animateZoom, showBox, viewRect, zoomAnchored, type Anchor } from "../zoom";
@@ -411,6 +412,29 @@ function LiveStroke({
   return <path d={strokePath(points, size, pressure, done)} fill={color} data-testid={done ? "live-shape" : undefined} />;
 }
 
+/** Knappen Klistra in, strax under platsen man tryckte på, eller över den nära sidans nederkant. */
+function PasteButton({ at: { pageIndex, x, y } }: { at: { pageIndex: number; x: number; y: number } }) {
+  const t = MORE.paste;
+  return (
+    <>
+      <span className="paste-spot no-print" style={{ left: `${(x / PAGE_W) * 100}%`, top: `${(y / PAGE_H) * 100}%` }} aria-hidden />
+      <button
+        type="button"
+        className={`paste-button primary no-print${y > PAGE_H - PASTE_BELOW ? " above" : ""}`}
+        data-testid="paste-button"
+        style={{ left: `clamp(72px, ${(x / PAGE_W) * 100}%, 100% - 72px)`, top: `${(y / PAGE_H) * 100}%` }}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => useStore.getState().paste({ pageIndex, x, y })}
+      >
+        <t.icon size={20} strokeWidth={1.8} aria-hidden /> {t.label}
+      </button>
+    </>
+  );
+}
+
+/** Så nära nederkanten får knappen inte plats under trycket, i sidpixlar. */
+const PASTE_BELOW = 140;
+
 /** Markören där text ska infogas. */
 function Caret({ at: [x, y], color }: { at: [number, number]; color: string }) {
   const h = CARET_H / 2;
@@ -550,6 +574,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   // Raden står bara överst på första sidan, som titeln på ett papper.
   const header = useStore((s) => (index === 0 && s.notebook ? headerOf(s.notebook) : ""));
   const selectedId = useStore((s) => s.selectedId);
+  const pasteAt = useStore((s) => (s.pasteAt?.pageIndex === index ? s.pasteAt : null));
   const pendingLasso = useStore((s) => (s.lasso?.pageIndex === index ? s.lasso : null));
   /** Pekaren är över något som går att välja eller dra. */
   const [canGrab, setCanGrab] = useState(false);
@@ -967,6 +992,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       fingerScroll.current = null;
     }
     const s = useStore.getState();
+    if (s.pasteAt) useStore.setState({ pasteAt: null });
     if (s.carry) {
       // Ett andra finger medan något dras gör ingenting.
       if (!e.isPrimary) return;
@@ -1167,7 +1193,9 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
   /** Ett tryck med lassot väljer det man trycker på. Bredvid släpps markeringen, men inte mitt i en vald ring. Det skapar aldrig något. */
   const tapWithLasso = (x: number, y: number, pointer: string) => {
     if (isPalm(pointer)) return;
-    if (!selectObjectAt(x, y, pointer) && !insideChosen(elements, selection, x, y)) useStore.getState().clearSelection();
+    if (selectObjectAt(x, y, pointer) || insideChosen(elements, selection, x, y)) return;
+    // Tryck på en tom plats: markeringen släpps, och där går det att klistra in.
+    useStore.getState().offerPaste(index, x, y);
   };
 
   // Tar även emot pointercancel: avbryter systemet ett penndrag sparas det som hann
@@ -1387,6 +1415,7 @@ export const PageView = memo(function PageView({ index, elements }: { index: num
       {sizing && !placing && (
         <ImageHandles index={index} els={chosen} box={sizing} areas={tool === "lassoSelect" ? (selection?.areas ?? null) : null} toPage={toPage} />
       )}
+      {pasteAt && !showing && <PasteButton at={pasteAt} />}
       {only?.shape && !placing && <ShapeHandles index={index} id={only.id} shape={only.shape} toPage={toPage} />}
       {hints.map((hint) => {
         const b = bubbleBox(hint.box);

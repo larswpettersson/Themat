@@ -109,10 +109,10 @@ Themat is a handwritten notebook for a student in lower secondary school, with a
 - One order per page and one button (▶), no choice between "real" and "AI".
 
 ## 13. Select first, choose then
-- There is a single lasso. It is the only way to point out part of the page. **The lasso selects and adjusts.** It creates nothing new, but the selection can be duplicated.
+- There is a single lasso. It is the only way to point out part of the page. **The lasso selects and adjusts.** It creates nothing new, but the selection can be copied, moved and duplicated.
 - Writing is circled, or chosen **one stroke at a time with a tap**. That is needed when something else is close. Another tap removes the stroke. Explanation boxes and images are always chosen with a tap, so they do not come along by mistake.
 - **The selection shows exactly what is chosen:** the shape you drew remains, and the chosen strokes get a faint blue edge. A nearly straight frame or ellipse is tidied, but never so that other writing gets chosen. A hand pointer shows what can be grabbed.
-- When something is circled, a row appears below it with what you can do: **?** (ask), **write a question or description** (keyboard or handwriting), **say a question**, **zoom**, **select all**, **duplicate** and **delete**. Afterwards the pen is back.
+- When something is circled, a row appears below it with what you can do: **?** (ask), **write a question or description** (keyboard or handwriting), **say a question**, **zoom**, **select all**, **cut and copy** (with cut, copy and duplicate) and **delete**. After a question or description the pen is back. After delete and cut the lasso stays. **Paste** appears where you tap an empty spot with the lasso, and is always under More.
 - The row is always fully on screen, even when the selection reaches the edge.
 
 - Further circles are **added**. A tap outside releases everything. **Select all** takes the whole page.

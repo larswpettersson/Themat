@@ -5,6 +5,7 @@ import {
   CircleDot,
   CircleHelp,
   CloudDownload,
+  ClipboardPaste,
   Copy,
   Ellipsis,
   Eraser,
@@ -156,6 +157,12 @@ export const MORE = {
     help: "Öppna ett block från Google Drive.",
     when: !ARTEFACT && GOOGLE,
   },
+  paste: {
+    label: "Klistra in",
+    icon: ClipboardPaste,
+    tip: "Klistra in (Ctrl+V)",
+    help: "Lägger in det kopierade. Eller tryck med lassot på en tom plats.",
+  },
   pan: {
     label: "Bläddra",
     icon: MoveVertical,
@@ -227,10 +234,10 @@ export const SELECTION = {
     help: "Väljer allt på sidan.",
   },
   copy: {
-    label: "Duplicera",
+    label: "Klipp ut och kopiera",
     icon: Copy,
-    tip: "Duplicera det valda (Ctrl+D)",
-    help: "Gör en kopia som du kan dra dit den ska.",
+    tip: "Klipp ut, kopiera eller duplicera",
+    help: "Klipp ut, Kopiera eller Duplicera det valda.",
   },
   delete: {
     label: "Radera",

@@ -1,3 +1,4 @@
+import { Copy, CopyPlus, Scissors } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { placeBar, selectionBounds } from "../selection";
 import { canSpeak, listen, type Listening } from "../speech";
@@ -243,14 +244,38 @@ function Bar() {
         </Popover>
         <BarButton t={SELECTION.all} onClick={() => s().selectAll()} />
         <span className="sep" />
-        {copyable && <BarButton t={SELECTION.copy} onClick={() => s().duplicateSelection()} />}
+        {copyable && (
+          <Popover label={SELECTION.copy.label} tip={SELECTION.copy.tip} trigger={<SELECTION.copy.icon size={20} strokeWidth={1.8} aria-hidden />} menuLabel="Klipp ut och kopiera" inline>
+            {(close) =>
+              [
+                { label: "Klipp ut", icon: Scissors, key: "Ctrl+X", run: () => s().cutSelection() },
+                { label: "Kopiera", icon: Copy, key: "Ctrl+C", run: () => s().copySelection() },
+                { label: "Duplicera", icon: CopyPlus, key: "Ctrl+D", run: () => s().duplicateSelection() },
+              ].map((o) => (
+                <button
+                  key={o.label}
+                  role="menuitem"
+                  className="menu-item"
+                  onClick={() => {
+                    close();
+                    o.run();
+                  }}
+                >
+                  <o.icon size={18} strokeWidth={1.8} aria-hidden />
+                  <span>{o.label}</span>
+                  <kbd className="menu-key" aria-hidden>
+                    {o.key}
+                  </kbd>
+                </button>
+              ))
+            }
+          </Popover>
+        )}
         <BarButton
           t={SELECTION.delete}
           disabled={selection.ids.length === 0}
-          onClick={() => {
-            s().deleteSelection();
-            s().doneWithLasso();
-          }}
+          // Lassot är kvar, så att man kan radera flera saker i rad.
+          onClick={() => s().deleteSelection()}
         />
       </div>
       {asking && (
